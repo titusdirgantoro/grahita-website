@@ -1,3 +1,4 @@
+import detailStyles from "./order-detail.module.css";
 import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { ApiClientError, api, buatIdempotencyKey } from "@grahita/api-client";
@@ -329,9 +330,17 @@ export function PanelPembayaranAdmin({
     }
   }, [batal, nominal, alasan, orderId, pembayaran.balance.journal_version, tampilkan, onBerubah]);
 
+  const depositAmount = pembayaran.is_lunas && pembayaran.settlement
+    ? pembayaran.settlement.deposit_amount : pembayaran.committed_deposit;
+  const depositRatio = pembayaran.current_total > 0
+    ? Math.min(100, Math.max(0, depositAmount / pembayaran.current_total * 100)) : 0;
+
   return (
     <Card>
       <CardHead title="Pembayaran" />
+      <div className={detailStyles.paymentBar} aria-hidden="true">
+        <span style={{ width: depositRatio + "%" }} /><span style={{ flex: 1 }} />
+      </div>
       {pembayaran.revision_payment_state ? (
         <Notice tone="warning">
           {pembayaran.revision_payment_state === "revision_underpayment"
@@ -339,7 +348,7 @@ export function PanelPembayaranAdmin({
             : "Revisi menurunkan total: selisih transfer menunggu keputusan Superadmin."}
         </Notice>
       ) : null}
-      <div className={styles.metaGrid}>
+      <div className={detailStyles.paymentRows}>
         <div>
           <div className="muted small">Total kini</div>
           <div className="tabular">{rupiah.format(pembayaran.current_total)}</div>

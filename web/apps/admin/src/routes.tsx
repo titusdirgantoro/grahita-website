@@ -12,6 +12,7 @@ import {
 import { AdminShell, Button, SkeletonList, type ShellLinkProps } from "@grahita/ui";
 
 import { SessionProvider, useSesi } from "./session";
+import { OrderSearch } from "./pages/order-search";
 import { useAdminTheme } from "./admin-theme";
 import { NAV_ADMIN } from "./nav";
 import { HalamanLupa, HalamanMasuk } from "./pages/auth";
@@ -87,8 +88,9 @@ function ShellLayout() {
       account={{ nama: pengguna.nama, role: peran }}
       Link={RouterLink}
       onLogout={() => void keluar()}
-      topLeft={
-        pathname === "/" || pathname === "/pesanan" ? (
+      topLeft={<>
+        <OrderSearch />
+        {pathname === "/" || pathname === "/pesanan" ? (
           <>
             <FilterCabangTopbar ke={pathname === "/" ? "/" : "/pesanan"} />
             <Button
@@ -99,8 +101,8 @@ function ShellLayout() {
               onClick={() => void navigate({ to: "/cabang", search: { tambah: true } })}
             />
           </>
-        ) : undefined
-      }
+        ) : null}
+      </>}
       topCenter={pathname === "/" ? <FilterPeriodeDashboard /> : undefined}
       topRight={
         <Button

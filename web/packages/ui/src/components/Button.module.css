@@ -5,7 +5,7 @@
   gap: 8px;
   height: var(--h-control);
   padding: 0 var(--btn-pad-x);
-  border-radius: var(--radius-control);
+  border-radius: var(--button-radius, var(--radius-control));
   border: 1px solid transparent;
   cursor: pointer;
   font-weight: var(--btn-weight);

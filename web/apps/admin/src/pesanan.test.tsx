@@ -440,6 +440,40 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     expect(screen.getByText("Invoice")).toBeDefined();
   });
 
+  it("tab redesign mempertahankan semua kolom rincian, log dan email serta navigasi keyboard", async () => {
+    stubPesanan({ detail: DETAIL_DONE_UJI });
+    render(<RouterProvider router={buatRouter("/pesanan/" + DETAIL_ID)} />);
+    await screen.findByText("Bio Magnetik");
+    const table = screen.getByRole("table", { name: "Order line pesanan" });
+    for (const name of ["No", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs", "Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket"]) {
+      expect(within(table).getByRole("columnheader", { name })).toBeDefined();
+    }
+    const rincian = screen.getByRole("tab", { name: "Rincian" });
+    fireEvent.keyDown(rincian, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Dokumen" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button", { name: "Unduh" })).toBeDefined();
+    fireEvent.click(screen.getByRole("tab", { name: "Riwayat" }));
+    expect(screen.getByRole("table", { name: "Log verifikasi pesanan" })).toBeDefined();
+    expect(screen.getByText("Pesanan dikirim oleh Grahita Bandung")).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Riwayat" }), { key: "End" });
+    expect(screen.getByRole("button", { name: "Kirim ulang" })).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Email" }), { key: "Home" });
+    expect(screen.getByRole("table", { name: "Order line pesanan" })).toBeDefined();
+    expect(screen.getByDisplayValue("Sudah dihubungi cabang")).toBeDefined();
+  });
+
+  it("pencarian header memakai filter pesanan yang sudah ada", async () => {
+    const { panggilan } = stubPesanan();
+    const router = buatRouter("/pesanan/" + DETAIL_ID);
+    render(<RouterProvider router={router} />);
+    await screen.findByText("Bio Magnetik");
+    const input = screen.getByRole("searchbox", { name: "Cari pesanan dari header" });
+    fireEvent.change(input, { target: { value: "2026-10" } });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/pesanan"));
+    await waitFor(() => expect(panggilan.some((url) => url.includes("cari=2026-10"))).toBe(true));
+  });
+
   it("hasil AI cocok ditampilkan terpisah saat pesanan masih menunggu verifikasi admin", async () => {
     stubPesanan({ detail: {
       ...DETAIL_UJI, verif_status: "belum", alasan_review: undefined,
@@ -520,6 +554,7 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     await screen.findByText("Invoice ke cabang");
 
+    fireEvent.click(screen.getByRole("tab", { name: "Email" }));
     fireEvent.click(screen.getByRole("button", { name: "Kirim ulang" }));
 
     await waitFor(() => {
@@ -537,6 +572,7 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     await screen.findByText("Invoice");
 
+    fireEvent.click(screen.getByRole("tab", { name: "Dokumen" }));
     fireEvent.click(screen.getByRole("button", { name: "Unduh" }));
 
     await waitFor(() => {
@@ -551,6 +587,7 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     const { posts, panggilan } = stubPesanan({ detail: { ...DETAIL_UJI, status: "done" } });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
 
+    fireEvent.click(await screen.findByRole("tab", { name: "Dokumen" }));
     const tombol = await screen.findByRole("button", { name: "Buat dokumen" });
     fireEvent.click(tombol);
 
@@ -634,6 +671,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     expect(teksSelisih()).toContain("Rp 0");
 
     const sebelum = panggilan.filter((u) => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => {
@@ -708,6 +746,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     fireEvent.change(within(dialog).getByLabelText("Untuk pesanan"), { target: { value: "150000" } });
     expect(within(dialog).getByText(/hanya Superadmin/)).toBeDefined();
     fireEvent.change(within(dialog).getByLabelText(/Disetujui/), { target: { value: "150000" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => expect(posts.some((p) => p.url === URL_VERIFY)).toBe(true));
@@ -827,6 +866,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
 
     fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
     await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => {
@@ -856,6 +896,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
     await screen.findByRole("dialog");
     const sebelum = panggilan.filter((u) => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => {
@@ -875,6 +916,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
 
     fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
     await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     const menunggu = await screen.findByRole("button", { name: "Mengirim…" });

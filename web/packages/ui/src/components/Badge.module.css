@@ -5,7 +5,7 @@
   min-height: 24px;
   max-width: 100%;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--badge-radius, 8px);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
