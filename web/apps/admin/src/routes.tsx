@@ -12,6 +12,7 @@ import {
 import { AdminShell, Button, SkeletonList, type ShellLinkProps } from "@grahita/ui";
 
 import { SessionProvider, useSesi } from "./session";
+import { useAdminTheme } from "./admin-theme";
 import { NAV_ADMIN } from "./nav";
 import { HalamanLupa, HalamanMasuk } from "./pages/auth";
 import { LandingPage } from "./pages/public/LandingPage";
@@ -60,6 +61,7 @@ function RouterLink({ to, className, active, children, title, "aria-label": aria
  */
 function ShellLayout() {
   const { status, pengguna, peran, keluar } = useSesi();
+  useAdminTheme(status === "masuk" && !!pengguna);
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Guard the committed page, not a destination still loading (e.g. /lupa).

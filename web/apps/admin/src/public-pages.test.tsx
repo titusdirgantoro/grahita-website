@@ -20,6 +20,7 @@ describe("Halaman publik admin dari dokumen referensi", () => {
     const { router } = open("/");
     expect(await screen.findByRole("heading", { name: "Kelola seluruh cabang Grahita dari satu dasbor." })).toBeDefined();
     expect(document.documentElement.dataset.publicPage).toBe("landing");
+    expect(document.documentElement.hasAttribute("data-admin-workspace")).toBe(false);
     expect(screen.getAllByRole("link", { name: /Masuk ke admin portal/ }).every((link) => link.getAttribute("href") === "/masuk")).toBe(true);
     await router.navigate({ to: "/lupa" });
     await waitFor(() => expect(document.documentElement.dataset.publicPage).toBeUndefined());
@@ -69,8 +70,12 @@ describe("Halaman publik admin dari dokumen referensi", () => {
     finish!(json({ data: { user } }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     expect(await screen.findByRole("complementary")).toBeDefined();
+    expect(document.documentElement.hasAttribute("data-admin-workspace")).toBe(true);
     expect(document.documentElement.dataset.publicPage).toBeUndefined();
     expect(screen.queryByText("Siap masuk ke dasbor?")).toBeNull();
+    await router.navigate({ to: "/lupa" });
+    await screen.findByRole("link", { name: "Kembali ke halaman masuk" });
+    expect(document.documentElement.hasAttribute("data-admin-workspace")).toBe(false);
   });
 
   it("menampilkan penolakan server dan mengaktifkan ulang form", async () => {

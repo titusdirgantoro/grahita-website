@@ -133,7 +133,7 @@ export function GrafikBulanan({
                 <>
                   {gelembung ? (
                     <>
-                      <rect x={cx - 32} y={by} width={64} height={24} rx={12} fill="#fff" filter={`url(#${pola}-bayang)`} />
+                      <rect x={cx - 32} y={by} width={64} height={24} rx={12} fill="var(--surface)" filter={`url(#${pola}-bayang)`} />
                       <text x={cx} y={by + 16} textAnchor="middle" className={styles.gelembung}>
                         {gelembung}
                       </text>
@@ -309,7 +309,7 @@ export function GrafikHarian({ nilai, indeksHariIni, bulan }: { nilai: number[];
         <line x1={px} x2={px} y1={atas - 6} y2={dasar} strokeDasharray="3 3" strokeWidth={1.2} className={styles.garisTinta} />
         <circle cx={px} cy={py} r={4} className={styles.titikTinta} />
         <g transform={`translate(${Math.min(Math.max(px, 70), lebar - 50)},${py - 4})`}>
-          <rect x={-38} y={-30} width={76} height={24} rx={8} fill="#fff" filter={`url(#${pola}-bayang)`} />
+          <rect x={-38} y={-30} width={76} height={24} rx={8} fill="var(--surface)" filter={`url(#${pola}-bayang)`} />
           <text y={-13} textAnchor="middle" className={styles.gelembung} data-testid="tip-harian">
             {`${tgl(aktif)} · ${nilai[aktif] ?? 0}`}
           </text>

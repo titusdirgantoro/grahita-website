@@ -1,0 +1,116 @@
+/* Authenticated admin only. The public reference pages and branch portal retain
+   their own palettes. Semantic foreground/background pairs avoid light-on-light
+   controls when --ink becomes the heading color in this dark workspace. */
+:root[data-portal="admin"][data-admin-workspace] {
+  color-scheme: dark;
+  --canvas: #0b0a26;
+  --canvas-bg: #0b0a26;
+  --surface: #1d1745;
+  --surface-sunken: #251d50;
+  --line: #3e3565;
+  --line-strong: #71638f;
+  --hatch: #392b61;
+  --text: #f2efff;
+  --ink: #f2efff;
+  --text-muted: #beb7dc;
+  --text-subtle: #b0a6cf;
+  --primary: #fedb03;
+  --primary-fg: #2a1250;
+  --solid-bg: #fedb03;
+  --solid-fg: #2a1250;
+  --brand-50: #271f50;
+  --brand-100: #35275b;
+  --brand-200: #59418a;
+  --brand-300: #9972d6;
+  --brand-500: #cbb8f2;
+  --brand-700: #d8c8ff;
+  --brand-900: #efe9ff;
+  --accent-100: #51451c;
+  --accent-300: #e7c638;
+  --avatar-bg: #443069;
+  --avatar-fg: #fff0a6;
+  --seg-bg: #151030;
+  --seg-active-bg: #3c2b64;
+  --seg-active-fg: #fff0a6;
+  --seg-active-border: #917444;
+  --success-bg: #173c35;
+  --success-fg: #93e6bd;
+  --success: #70cea7;
+  --warning-bg: #41361d;
+  --warning-fg: #f5d872;
+  --warning: #e7c638;
+  --danger-bg: #46223d;
+  --danger-fg: #ffa8b6;
+  --danger: #ff849d;
+  --info-bg: #252c56;
+  --info-fg: #b8c9ff;
+  --info: #a3b8f5;
+  --chart-critical: #ee92ac;
+  --shadow-float: 0 18px 55px -16px rgb(0 0 0 / .65);
+  --radius-control: 12px;
+  --h-control: 40px;
+  --btn-weight: 600;
+  --card-title-weight: 600;
+  --page-h1-weight: 650;
+  --card-surface: linear-gradient(160deg, rgba(36, 28, 82, .94), rgba(21, 16, 51, .96));
+  --card-border: 1px solid rgba(203, 184, 242, .2);
+  --card-shadow: 0 14px 38px -22px rgb(0 0 0 / .65), inset 0 1px 0 rgb(255 255 255 / .04);
+  --shell-surface: linear-gradient(180deg, rgba(35, 26, 76, .97), rgba(16, 13, 44, .98));
+  --nav-active-bg: linear-gradient(135deg, #fedb03, #f1d353);
+  --nav-active-fg: #2a1250;
+  --modal-surface: #211945;
+  --overlay-bg: rgb(6 4 22 / .78);
+  --toast-surface: #352653;
+  --toast-fg: #f2efff;
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 256 256'%3E%3Cpath fill='%23cbb8f2' d='M213.66 101.66l-80 80a8 8 0 0 1-11.32 0l-80-80a8 8 0 0 1 11.32-11.32L128 164.69l74.34-74.35a8 8 0 0 1 11.32 11.32Z'/%3E%3C/svg%3E");
+  --switch-active: #fedb03;
+  --switch-thumb-active: #2a1250;
+}
+
+html[data-admin-workspace] body {
+  background: radial-gradient(1100px 700px at 20% 70%, rgba(106,60,192,.26), transparent 60%),
+    radial-gradient(800px 500px at 90% 0%, rgba(254,219,3,.055), transparent 60%),
+    linear-gradient(160deg,#14103a,#0b0a26 60%);
+  background-attachment: fixed;
+}
+
+html[data-admin-workspace] body::before {
+  content: "";
+  position: fixed;
+  inset: -24px;
+  pointer-events: none;
+  background-image: radial-gradient(circle, #cbb8f2 1px, transparent 1.5px),
+    radial-gradient(circle, #fedb03 1px, transparent 1.5px);
+  background-size: 171px 193px, 257px 229px;
+  background-position: 13px 31px, 89px 113px;
+  opacity: .14;
+  animation: workspace-float 48s ease-in-out infinite alternate;
+}
+
+html[data-admin-workspace] #root { position: relative; isolation: isolate; }
+html[data-admin-workspace] :focus-visible { outline-color: #fedb03; }
+html[data-admin-workspace] input::placeholder,
+html[data-admin-workspace] textarea::placeholder { color: #aea3cc; opacity: 1; }
+html[data-admin-workspace] input:focus,
+html[data-admin-workspace] textarea:focus,
+html[data-admin-workspace] select:focus { border-color: #fedb03; }
+html[data-admin-workspace] input[type="checkbox"],
+html[data-admin-workspace] input[type="radio"] { accent-color: #fedb03; }
+html[data-admin-workspace] input:-webkit-autofill {
+  -webkit-text-fill-color: #f2efff;
+  -webkit-box-shadow: 0 0 0 1000px #251d50 inset;
+  caret-color: #f2efff;
+}
+html[data-admin-workspace] button,
+html[data-admin-workspace] a { transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+html[data-admin-workspace] ::selection { background: #fedb03; color: #2a1250; }
+
+@keyframes workspace-float {
+  to { transform: translate3d(12px, -20px, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-admin-workspace] body::before { animation: none; }
+}
+@media print {
+  html[data-admin-workspace] body::before { display: none; }
+}

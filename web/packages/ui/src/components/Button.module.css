@@ -20,7 +20,7 @@
 
 .primary {
   background: var(--primary);
-  color: #fff;
+  color: var(--primary-fg, #fff);
 }
 
 .primary:hover {

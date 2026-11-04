@@ -8,7 +8,9 @@
 
 .side {
   width: 232px;
-  background: var(--surface);
+  background: var(--shell-surface, var(--surface));
+  border: var(--card-border, 0);
+  box-shadow: var(--card-shadow, none);
   border-radius: var(--radius-panel);
   padding: 18px 14px;
   display: flex;
@@ -74,8 +76,8 @@
 }
 
 .nav a[aria-current="page"] {
-  background: var(--ink);
-  color: #fff;
+  background: var(--nav-active-bg, var(--ink));
+  color: var(--nav-active-fg, #fff);
 }
 
 .nav a[aria-current="page"] .ic {
@@ -221,7 +223,7 @@
     display: block;
     position: fixed;
     inset: 0;
-    background: rgb(20 20 25 / 0.35);
+    background: var(--overlay-bg, rgb(20 20 25 / 0.35));
     z-index: 45;
   }
 

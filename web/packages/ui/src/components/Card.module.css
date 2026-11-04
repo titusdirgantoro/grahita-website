@@ -1,5 +1,7 @@
 .card {
-  background: var(--surface);
+  background: var(--card-surface, var(--surface));
+  border: var(--card-border, 0);
+  box-shadow: var(--card-shadow, none);
   border-radius: var(--radius-card);
   padding: 20px;
   min-width: 0;

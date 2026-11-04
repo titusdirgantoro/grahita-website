@@ -30,9 +30,9 @@
 }
 
 .tabs a[aria-current="page"] {
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
+  background: var(--solid-bg, var(--ink));
+  color: var(--solid-fg, var(--surface));
+  border-color: var(--solid-bg, var(--ink));
 }
 
 .toc a {

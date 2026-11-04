@@ -56,8 +56,8 @@
 }
 
 .rev {
-  background: var(--ink);
-  color: #fff;
+  background: var(--solid-bg, var(--ink));
+  color: var(--solid-fg, #fff);
 }
 
 .chip,
@@ -86,9 +86,9 @@
 
 .chip[aria-pressed="true"],
 .chipGroup[data-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  background: var(--solid-bg, var(--ink));
+  border-color: var(--solid-bg, var(--ink));
+  color: var(--solid-fg, #fff);
 }
 
 .chip:disabled,
