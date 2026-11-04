@@ -14,6 +14,7 @@ import { AdminShell, Button, SkeletonList, type ShellLinkProps } from "@grahita/
 import { SessionProvider, useSesi } from "./session";
 import { NAV_ADMIN } from "./nav";
 import { HalamanLupa, HalamanMasuk } from "./pages/auth";
+import { LandingPage } from "./pages/public/LandingPage";
 import { ProfilAdminPage } from "./pages/shell-pages";
 import { ReportingPage } from "./pages/reporting";
 import { DashboardPage, FilterPeriodeDashboard, type FilterDashboard } from "./pages/dashboard";
@@ -61,10 +62,12 @@ function ShellLayout() {
   const { status, pengguna, peran, keluar } = useSesi();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Guard the committed page, not a destination still loading (e.g. /lupa).
+  const matchedPathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? "/" });
 
   useEffect(() => {
-    if (status === "belum") void navigate({ to: "/masuk", replace: true });
-  }, [status, navigate]);
+    if (status === "belum" && matchedPathname !== "/") void navigate({ to: "/masuk", replace: true });
+  }, [status, navigate, matchedPathname]);
 
   if (status === "memuat") {
     return (
@@ -73,7 +76,7 @@ function ShellLayout() {
       </div>
     );
   }
-  if (!pengguna) return null;
+  if (!pengguna) return pathname === "/" ? <LandingPage /> : null;
 
   return (
     <AdminShell
