@@ -1,0 +1,92 @@
+
+html[data-public-page="login"]{ --font-body:"Plus Jakarta Sans Variable",system-ui,sans-serif; --font-head:"Plus Jakarta Sans Variable",system-ui,sans-serif;
+    --text:#22123f; --muted:#6e6487; --title:#4d2980; --label:#22123f; --accent:#6a3cc0;
+    --card-bg:#ffffff; --card-border:#ece6f6; --card-shadow:0 30px 70px -24px rgba(77,41,128,.3);
+    --field-bg:#f7f5fc; --field-border:transparent; --field-text:#22123f; --placeholder:#a39bbb; --icon:#9d93b8; --field-focus-bg:#fff;
+    --focus:#6a3cc0; --focus-ring:rgba(106,60,192,.14); --focus-ring-strong:rgba(254,219,3,.9); --autofill:#f7f5fc; --toggle-hover:rgba(77,41,128,.07);
+    --btn-bg:#4d2980; --btn-text:#fff; --btn-shadow:0 14px 28px -12px rgba(77,41,128,.6);
+    --link:#6a3cc0; --warn:#9a6a00; --danger:#c62f45;
+    --token-bg:#fffbe3; --token-border:#e4c600; --token-text:#4d2980; --token-hover:#fff0a1;
+
+    --bg:#f5f1ff; --page-bg:radial-gradient(1000px 600px at 50% 110%, rgba(106,60,192,.22), transparent 60%), radial-gradient(700px 500px at 10% 0%, rgba(254,219,3,.25), transparent 60%), linear-gradient(180deg,#ffffff,#f5f1ff);
+    --card-radius:28px; --card-shadow:0 30px 70px -26px rgba(77,41,128,.35);
+  }
+  html[data-public-page="login"] .layout{display:flex; flex-direction:column; align-items:center; padding:18px 16px 0}
+  html[data-public-page="login"] .brand{position:absolute; top:22px; left:40px; display:flex; flex-direction:column; align-items:flex-start; gap:8px}
+  html[data-public-page="login"] .brand img{height:60px}
+  html[data-public-page="login"] .tag{font-size:11.5px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#6a3cc0}
+  html[data-public-page="login"] .auth{width:100%; max-width:400px; margin-top:4px}
+  html[data-public-page="login"] .card{padding:22px 26px 16px}
+  html[data-public-page="login"] .card form{gap:13px; margin-top:18px}
+  html[data-public-page="login"] .card .foot{margin-top:14px; padding-top:12px}
+  html[data-public-page="login"] .card h2{text-align:center; font-size:23px} html[data-public-page="login"] .card .sub{text-align:center}
+  html[data-public-page="login"] .hint{position:fixed; left:40px; bottom:22px; font-size:12.5px; color:#6e6487}
+  html[data-public-page="login"] .hint b{color:#4d2980}
+  @media (max-width:980px){ html[data-public-page="login"] .brand{position:static; align-items:center} html[data-public-page="login"] .brand img{height:48px} html[data-public-page="login"] .card{padding:22px 20px 16px} html[data-public-page="login"] .hint{display:none} }
+
+  html[data-public-page="login"] .divider{display:flex; align-items:center; gap:12px; color:var(--muted); font-size:12px; margin:2px 0}
+  html[data-public-page="login"] .divider::before,html[data-public-page="login"] .divider::after{content:""; flex:1; height:1px; background:var(--card-border)}
+  html[data-public-page="login"] .btn-token{display:flex; align-items:center; justify-content:center; gap:10px; height:48px; border-radius:var(--field-radius,14px); text-decoration:none; font-weight:700; font-size:14.5px;
+    color:var(--token-text); background:var(--token-bg); border:1.5px dashed var(--token-border); transition:background .2s, transform .15s, border-style .2s}
+  html[data-public-page="login"] .btn-token:hover{transform:translateY(-1px); border-style:solid; background:var(--token-hover)}
+  html[data-public-page="login"] .btn-token svg{width:18px; height:18px}
+  html[data-public-page="login"] .btn-token:focus-visible{outline:3px solid var(--focus-ring-strong); outline-offset:3px}
+
+  html[data-public-page="login"] *{box-sizing:border-box;margin:0;padding:0}
+  html[data-public-page="login"],html[data-public-page="login"] body{height:100%}
+  html[data-public-page="login"] body{font-family:var(--font-body); color:var(--text); background:var(--page-bg); background-color:var(--bg); overflow-x:hidden; -webkit-font-smoothing:antialiased}
+  html[data-public-page="login"] #scene{position:fixed; inset:0; width:100vw; height:100vh; display:block; z-index:0; opacity:0; transition:opacity 1.2s ease}
+  html[data-public-page="login"] #scene.ready{opacity:1}
+  html[data-public-page="login"].no-webgl #scene{display:none}
+  html[data-public-page="login"] .layer{position:fixed; inset:0; z-index:0; pointer-events:none}
+  html[data-public-page="login"] .layout{position:relative; z-index:1; min-height:100vh}
+
+  /* ---------- kartu login (dipakai semua opsi) ---------- */
+  html[data-public-page="login"] .card{position:relative; background:var(--card-bg); border:1px solid var(--card-border); border-radius:var(--card-radius,24px);
+    padding:34px 32px 26px; box-shadow:var(--card-shadow); backdrop-filter:var(--card-blur,none); -webkit-backdrop-filter:var(--card-blur,none);
+    animation:rise .9s cubic-bezier(.2,.8,.2,1) both .15s; width:100%}
+  @keyframes rise{from{opacity:0; transform:translateY(18px)}to{opacity:1; transform:none}}
+  html[data-public-page="login"] .card-logo{display:flex; justify-content:center; margin-bottom:18px}
+  html[data-public-page="login"] .card-logo img{height:78px; width:auto}
+  html[data-public-page="login"] .card h2{font-family:var(--font-head); font-size:26px; font-weight:700; letter-spacing:-.02em; color:var(--title)}
+  html[data-public-page="login"] .card .sub{margin-top:6px; color:var(--muted); font-size:14.5px; line-height:1.5}
+  html[data-public-page="login"] form{margin-top:24px; display:grid; gap:16px}
+  html[data-public-page="login"] .field label{display:block; font-size:13px; font-weight:600; margin-bottom:8px; color:var(--label)}
+  html[data-public-page="login"] .control{position:relative}
+  html[data-public-page="login"] .control svg.lead{position:absolute; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; color:var(--icon); pointer-events:none; transition:color .2s}
+  html[data-public-page="login"] .control input{width:100%; height:50px; padding:0 46px 0 44px; font:inherit; font-size:15px; color:var(--field-text);
+    background:var(--field-bg); border:1px solid var(--field-border); border-radius:var(--field-radius,14px); outline:none;
+    transition:border-color .2s, background .2s, box-shadow .2s}
+  html[data-public-page="login"] .control input::placeholder{color:var(--placeholder)}
+  html[data-public-page="login"] .control input:focus{border-color:var(--focus); box-shadow:0 0 0 4px var(--focus-ring); background:var(--field-focus-bg, var(--field-bg))}
+  html[data-public-page="login"] .control:focus-within svg.lead{color:var(--focus)}
+  html[data-public-page="login"] .control input:-webkit-autofill{-webkit-text-fill-color:var(--field-text); -webkit-box-shadow:0 0 0 1000px var(--autofill) inset; caret-color:var(--field-text)}
+  html[data-public-page="login"] .toggle{position:absolute; right:8px; top:50%; transform:translateY(-50%); width:34px; height:34px; border:0; border-radius:10px; background:transparent; color:var(--icon); cursor:pointer; display:grid; place-items:center}
+  html[data-public-page="login"] .toggle:hover{color:var(--title); background:var(--toggle-hover)}
+  html[data-public-page="login"] .toggle svg{width:18px; height:18px}
+  html[data-public-page="login"] .caps{display:none; margin-top:7px; font-size:12px; color:var(--warn)}
+  html[data-public-page="login"] .caps.show{display:block}
+  html[data-public-page="login"] .row{display:flex; justify-content:flex-end; font-size:13.5px; margin-top:-4px}
+  html[data-public-page="login"] .link{color:var(--link); font-weight:600; text-decoration:none}
+  html[data-public-page="login"] .link:hover{text-decoration:underline}
+  html[data-public-page="login"] .btn{position:relative; overflow:hidden; height:52px; border:0; border-radius:var(--field-radius,14px); cursor:pointer; font:inherit; font-size:15.5px; font-weight:700;
+    color:var(--btn-text); background:var(--btn-bg); box-shadow:var(--btn-shadow); display:flex; align-items:center; justify-content:center; gap:10px;
+    transition:transform .15s ease, box-shadow .2s, filter .2s}
+  html[data-public-page="login"] .btn:hover{transform:translateY(-1px); filter:brightness(1.05)}
+  html[data-public-page="login"] .btn:focus-visible{outline:3px solid var(--focus-ring-strong); outline-offset:3px}
+  html[data-public-page="login"] .btn svg{width:18px; height:18px; transition:transform .2s}
+  html[data-public-page="login"] .btn:hover svg{transform:translateX(3px)}
+  html[data-public-page="login"] .btn .spinner{display:none; width:18px; height:18px; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; animation:spin .7s linear infinite}
+  html[data-public-page="login"] .btn.loading .label, html[data-public-page="login"] .btn.loading svg{display:none}
+  html[data-public-page="login"] .btn.loading .spinner{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  html[data-public-page="login"] .status{font-size:13px; color:var(--muted); text-align:center}
+  html[data-public-page="login"] .status:empty{display:none}
+  html[data-public-page="login"] .status.error{color:var(--danger)}
+  html[data-public-page="login"] .foot{margin-top:20px; padding-top:16px; border-top:1px solid var(--card-border); display:flex; align-items:center; justify-content:center; gap:8px; font-size:12.5px; color:var(--muted); text-align:center}
+  html[data-public-page="login"] .foot svg{flex:none; width:14px; height:14px; color:var(--accent)}
+  @media (prefers-reduced-motion: reduce){ html[data-public-page="login"] *,html[data-public-page="login"] *::before,html[data-public-page="login"] *::after{animation:none !important; transition:none !important} }
+
+
+html[data-public-page="login"] body {font-size:16px;line-height:normal;}
+html[data-public-page="login"] .num {text-align:initial;font-variant-numeric:normal;}
