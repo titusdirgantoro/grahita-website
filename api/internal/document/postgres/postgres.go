@@ -22,6 +22,7 @@ import (
 	"github.com/grahita/portal/api/internal/db/sqlc"
 	"github.com/grahita/portal/api/internal/document"
 	"github.com/grahita/portal/api/internal/platform/database"
+	"github.com/grahita/portal/api/internal/platform/documentevents"
 	"github.com/grahita/portal/api/internal/platform/pgtypes"
 )
 
@@ -310,6 +311,19 @@ func (r *Repo) SaveAll(ctx context.Context, req document.SaveRequest) ([]documen
 		final.BranchID = d.BranchID
 		final.OrderNomor = d.OrderNomor
 		out = append(out, final)
+	}
+
+	// PostgreSQL delivers NOTIFY only after this transaction commits, so the
+	// worker cannot announce files before their metadata is visible to the API.
+	notified := make(map[string]bool)
+	for _, d := range out {
+		if notified[d.OrderID] {
+			continue
+		}
+		if _, err := tx.Exec(ctx, "SELECT pg_notify($1, $2)", documentevents.Channel, d.OrderID); err != nil {
+			return nil, fmt.Errorf("notify documents: %w", err)
+		}
+		notified[d.OrderID] = true
 	}
 
 	if err := tx.Commit(ctx); err != nil {

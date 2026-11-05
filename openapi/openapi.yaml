@@ -3033,6 +3033,33 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /api/v1/admin/orders/{id}/documents/events:
+    parameters:
+      - $ref: "#/components/parameters/OrderIdPath"
+    get:
+      tags: [admin]
+      operationId: streamAdminOrderDocuments
+      summary: Notifikasi realtime dokumen pesanan melalui SSE
+      description: |
+        Khusus Manager dan Superadmin. Mengirim event documents-changed saat
+        terhubung dan setelah dokumen tersimpan. Klien memuat ulang detail
+        melalui endpoint terotorisasi. Koneksi ulang selalu menyinkronkan
+        snapshot terbaru; heartbeat bukan polling status dokumen.
+      responses:
+        "200":
+          description: Stream event documents-changed dan heartbeat
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/admin/orders/{id}/documents:
     parameters:
       - $ref: "#/components/parameters/OrderIdPath"

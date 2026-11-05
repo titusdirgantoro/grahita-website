@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -586,6 +586,10 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
 
   it.each(["done", "approved_unpaid"] as const)("memperbarui dokumen otomatis pada status %s hingga versi berjalan lengkap", async (status) => {
     let siap = false;
+    const stream = new EventTarget() as EventTarget & { close: ReturnType<typeof vi.fn> };
+    stream.close = vi.fn();
+    const source = vi.fn(function () { return stream; });
+    vi.stubGlobal("EventSource", source);
     const lama = { ...DETAIL_DONE_UJI, status, versi: 1 };
     const lengkap = ["invoice_pdf", "surat_jalan_pdf", "surat_jalan_xlsx"].map((jenis, i) => ({
       id: `baru-${i}`, jenis, versi: 1, ukuran_byte: 1234, created_at: "2026-10-01T06:00:00Z",
@@ -597,12 +601,16 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     fireEvent.click(await screen.findByRole("tab", { name: "Dokumen" }));
     expect(screen.getByText(/Invoice dan surat jalan sedang dibuat otomatis/)).toBeDefined();
     // Dokumen lama tidak boleh menghentikan pemantauan versi baru.
+    expect(source).toHaveBeenCalledTimes(1);
+    expect(source).toHaveBeenCalledWith(`/api/v1/admin/orders/${DETAIL_ID}/documents/events`);
     siap = true;
+    act(() => { stream.dispatchEvent(new Event("documents-changed")); });
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Unduh" })).toHaveLength(3), { timeout: 5000 });
     expect(screen.queryByText(/Invoice dan surat jalan sedang dibuat otomatis/)).toBeNull();
     expect(screen.getByText("Dokumen tersedia")).toBeDefined();
     const jumlah = panggilan.filter(u => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
-    await new Promise(resolve => setTimeout(resolve, 3200));
+    expect(stream.close).toHaveBeenCalledTimes(1);
+    act(() => { stream.dispatchEvent(new Event("documents-changed")); });
     expect(panggilan.filter(u => u.endsWith(`/admin/orders/${DETAIL_ID}`))).toHaveLength(jumlah);
     expect(posts).toHaveLength(0);
     unmount();

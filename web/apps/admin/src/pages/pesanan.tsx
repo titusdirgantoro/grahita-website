@@ -822,17 +822,30 @@ export function PesananDetailAdminPage() {
   const menungguDokumen = Boolean(data && data.id === id
     && (data.status === "done" || data.status === "approved_unpaid")
     && !dokumenPesananSiap(data));
-  // Worker membuat dokumen setelah transaksi verifikasi selesai. Pantau GET
-  // hingga semua berkas versi ini tersedia, tanpa memicu render/email ulang.
+  const [koneksiDokumenTerputus, setKoneksiDokumenTerputus] = useState(false);
+  // Satu koneksi SSE saat menunggu dokumen. Event awal dan koneksi ulang
+  // menyinkronkan snapshot; tidak ada timer yang menanyakan status dokumen.
   useEffect(() => {
-    if (!menungguDokumen || memuat) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
+    setKoneksiDokumenTerputus(false);
+    if (!menungguDokumen) return;
+    if (typeof EventSource === "undefined") {
+      setKoneksiDokumenTerputus(true);
+      return;
+    }
+    const stream = new EventSource(`/api/v1/admin/orders/${encodeURIComponent(id)}/documents/events`);
+    stream.onopen = () => setKoneksiDokumenTerputus(false);
+    stream.onerror = () => setKoneksiDokumenTerputus(true);
+    const sinkronkan = () => {
+      setKoneksiDokumenTerputus(false);
       muatUlang();
       muatEmail();
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [id, menungguDokumen, memuat, muatUlang, muatEmail]);
+    };
+    stream.addEventListener("documents-changed", sinkronkan);
+    return () => {
+      stream.removeEventListener("documents-changed", sinkronkan);
+      stream.close();
+    };
+  }, [id, menungguDokumen, muatUlang, muatEmail]);
   // Rincian deposit/settlement (C3/C4): sumber kebenaran alokasi aktif lintas
   // versi dan journal_version untuk koreksi.
   const { data: bayar, muatUlang: muatBayar } = useApi<PembayaranPesanan>(
@@ -1521,10 +1534,15 @@ export function PesananDetailAdminPage() {
               }
             />
             {menungguDokumen ? (
-              <Notice tone={galat ? "warning" : "info"}>
+              <Notice tone={galat || koneksiDokumenTerputus ? "warning" : "info"}>
                 <span role="status">{galat
-                  ? "Status dokumen belum dapat diperbarui. Sistem akan mencoba lagi otomatis."
-                  : "Invoice dan surat jalan sedang dibuat otomatis. Daftar dokumen akan diperbarui tanpa perlu memuat ulang halaman."}</span>
+                  ? "Status dokumen belum dapat dimuat. Muat ulang status untuk mencoba lagi."
+                  : koneksiDokumenTerputus
+                  ? "Koneksi realtime terputus. Sistem mencoba menyambungkan kembali; pembuatan dokumen tetap berjalan."
+                  : "Invoice dan surat jalan sedang dibuat otomatis. Daftar dokumen akan langsung diperbarui saat dokumen siap."}</span>
+                {galat || koneksiDokumenTerputus ? (
+                  <Button variant="secondary" onClick={muatUlang}>Muat ulang status</Button>
+                ) : null}
               </Notice>
             ) : null}
             {data.dokumen.length === 0 ? (menungguDokumen ? null : (

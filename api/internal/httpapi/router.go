@@ -179,6 +179,7 @@ func NewRouter(d Deps) http.Handler {
 					// pesanan dan pembuatan/penyegaran dokumen versi berjalan.
 					// Idempoten — aman dipanggil berulang.
 					r.Get("/orders/{id}/documents", a.adapt(a.orderDocuments))
+					r.Get("/orders/{id}/documents/events", a.adapt(a.adminDocumentEvents))
 					r.Post("/orders/{id}/documents", a.adapt(a.adminOrderDocuments))
 				})
 				// Verifikasi pembayaran manual (F1-18): kapabilitas sendiri
