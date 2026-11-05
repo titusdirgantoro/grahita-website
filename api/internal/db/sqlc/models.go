@@ -1117,7 +1117,7 @@ type MasterImportApplyChange struct {
 type MasterImportApplyRun struct {
 	ID                 string      `json:"id"`
 	AttemptID          string      `json:"attempt_id"`
-	ActorID            string      `json:"actor_id"`
+	ActorID            pgtype.UUID `json:"actor_id"`
 	PreviewHash        string      `json:"preview_hash"`
 	IdempotencyKey     string      `json:"idempotency_key"`
 	Status             string      `json:"status"`
@@ -1139,14 +1139,14 @@ type MasterImportArtifact struct {
 }
 
 type MasterImportAttempt struct {
-	ID               string    `json:"id"`
-	ArtifactID       string    `json:"artifact_id"`
-	ActorID          string    `json:"actor_id"`
-	PreviewHash      string    `json:"preview_hash"`
-	Counts           []byte    `json:"counts"`
-	Status           string    `json:"status"`
-	CreatedAt        time.Time `json:"created_at"`
-	NormalizedSource []byte    `json:"normalized_source"`
+	ID               string      `json:"id"`
+	ArtifactID       string      `json:"artifact_id"`
+	ActorID          pgtype.UUID `json:"actor_id"`
+	PreviewHash      string      `json:"preview_hash"`
+	Counts           []byte      `json:"counts"`
+	Status           string      `json:"status"`
+	CreatedAt        time.Time   `json:"created_at"`
+	NormalizedSource []byte      `json:"normalized_source"`
 }
 
 type MasterImportIdentity struct {
@@ -1267,6 +1267,21 @@ type PasswordResetToken struct {
 	UsedAt    *time.Time `json:"used_at"`
 	CreatedAt time.Time  `json:"created_at"`
 	RevokedAt *time.Time `json:"revoked_at"`
+}
+
+type PaymentAiAssessment struct {
+	ID                     string         `json:"id"`
+	OrderID                string         `json:"order_id"`
+	OrderVersion           int32          `json:"order_version"`
+	BranchAllowlistVersion int64          `json:"branch_allowlist_version"`
+	ProofSetFingerprint    []byte         `json:"proof_set_fingerprint"`
+	Result                 string         `json:"result"`
+	Reason                 pgtype.Text    `json:"reason"`
+	TotalRead              pgtype.Int8    `json:"total_read"`
+	Confidence             pgtype.Numeric `json:"confidence"`
+	ProofCount             int32          `json:"proof_count"`
+	Note                   string         `json:"note"`
+	CreatedAt              time.Time      `json:"created_at"`
 }
 
 type PaymentProof struct {
