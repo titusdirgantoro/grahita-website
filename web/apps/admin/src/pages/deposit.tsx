@@ -239,7 +239,8 @@ export function RincianSettlement({
       </div>
       {bukti.map((b) => (
         <div key={b.id} className={styles.row} style={{ gap: 8, alignItems: "flex-end" }}>
-          <Field label={`Disetujui · ${b.nama_file}`} htmlFor={`split-ok-${b.id}`}>
+          <Field label={`Disetujui · ${b.nama_file}`} htmlFor={`split-ok-${b.id}`}
+            hint="Nominal transfer pada bukti yang Anda setujui.">
             <Input
               id={`split-ok-${b.id}`}
               inputMode="numeric"
@@ -248,7 +249,8 @@ export function RincianSettlement({
               onChange={(e) => onSplit(b.id, { approved: e.target.value })}
             />
           </Field>
-          <Field label="Untuk pesanan" htmlFor={`split-order-${b.id}`}>
+          <Field label="Untuk pesanan" htmlFor={`split-order-${b.id}`}
+            hint="Bagian transfer untuk membayar pesanan ini, setelah deposit terpakai.">
             <Input
               id={`split-order-${b.id}`}
               inputMode="numeric"
