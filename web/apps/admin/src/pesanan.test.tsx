@@ -180,6 +180,7 @@ interface StubUji {
 function stubPesanan(opsi?: {
   total?: number;
   detail?: PesananDetail;
+  detailBerikutnya?: () => PesananDetail;
   grup?: FilterPesanan["grup"];
   /** Galat yang dikembalikan POST /verify (mis. 409 ORDER_ALREADY_DONE). */
   verifyGagal?: { status: number; code: string; message: string };
@@ -340,7 +341,7 @@ function stubPesanan(opsi?: {
         });
       }
       if (url.includes(`/admin/orders/${DETAIL_ID}`)) {
-        return json({ data: opsi?.detail ?? DETAIL_UJI });
+        return json({ data: opsi?.detailBerikutnya?.() ?? opsi?.detail ?? DETAIL_UJI });
       }
       if (url.includes("/admin/orders")) {
         const halaman = halamanUji(total);
@@ -582,6 +583,30 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     // Kunci storage tidak pernah dipakai UI: tautan datang dari endpoint download.
     expect(panggilan.some((u) => u.includes("storage_key"))).toBe(false);
   });
+
+  it.each(["done", "approved_unpaid"] as const)("memperbarui dokumen otomatis pada status %s hingga versi berjalan lengkap", async (status) => {
+    let siap = false;
+    const lama = { ...DETAIL_DONE_UJI, status, versi: 1 };
+    const lengkap = ["invoice_pdf", "surat_jalan_pdf", "surat_jalan_xlsx"].map((jenis, i) => ({
+      id: `baru-${i}`, jenis, versi: 1, ukuran_byte: 1234, created_at: "2026-10-01T06:00:00Z",
+    }));
+    const { panggilan, posts } = stubPesanan({
+      detailBerikutnya: () => siap ? { ...lama, dokumen: lengkap } : lama,
+    });
+    const { unmount } = render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Dokumen" }));
+    expect(screen.getByText(/Invoice dan surat jalan sedang dibuat otomatis/)).toBeDefined();
+    // Dokumen lama tidak boleh menghentikan pemantauan versi baru.
+    siap = true;
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Unduh" })).toHaveLength(3), { timeout: 5000 });
+    expect(screen.queryByText(/Invoice dan surat jalan sedang dibuat otomatis/)).toBeNull();
+    expect(screen.getByText("Dokumen tersedia")).toBeDefined();
+    const jumlah = panggilan.filter(u => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
+    await new Promise(resolve => setTimeout(resolve, 3200));
+    expect(panggilan.filter(u => u.endsWith(`/admin/orders/${DETAIL_ID}`))).toHaveLength(jumlah);
+    expect(posts).toHaveLength(0);
+    unmount();
+  }, 12000);
 
   it("tombol buat dokumen hanya untuk pesanan Done dan idempoten lewat endpoint admin", async () => {
     const { posts, panggilan } = stubPesanan({ detail: { ...DETAIL_UJI, status: "done" } });

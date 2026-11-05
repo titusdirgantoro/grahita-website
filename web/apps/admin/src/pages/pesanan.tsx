@@ -40,7 +40,7 @@ import {
 } from "./deposit";
 import styles from "./admin-pages.module.css";
 import detail from "./order-detail.module.css";
-import { OrderProgress, OrderTabs, type OrderTab } from "./order-detail-layout";
+import { dokumenPesananSiap, OrderProgress, OrderTabs, type OrderTab } from "./order-detail-layout";
 import riwayat from "./riwayat.module.css";
 
 /**
@@ -819,6 +819,20 @@ export function PesananDetailAdminPage() {
     data?.status === "submitted",
   );
   const { data: emails, muatUlang: muatEmail } = useApi<EmailPesanan[]>(`/admin/orders/${id}/emails`);
+  const menungguDokumen = Boolean(data && data.id === id
+    && (data.status === "done" || data.status === "approved_unpaid")
+    && !dokumenPesananSiap(data));
+  // Worker membuat dokumen setelah transaksi verifikasi selesai. Pantau GET
+  // hingga semua berkas versi ini tersedia, tanpa memicu render/email ulang.
+  useEffect(() => {
+    if (!menungguDokumen || memuat) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      muatUlang();
+      muatEmail();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [id, menungguDokumen, memuat, muatUlang, muatEmail]);
   // Rincian deposit/settlement (C3/C4): sumber kebenaran alokasi aktif lintas
   // versi dan journal_version untuk koreksi.
   const { data: bayar, muatUlang: muatBayar } = useApi<PembayaranPesanan>(
@@ -1321,7 +1335,7 @@ export function PesananDetailAdminPage() {
       </>
     );
   }
-  if (galat || !data) {
+  if ((galat && !menungguDokumen) || !data) {
     return (
       <>
         <PageHead title="Detail pesanan" sub="Tidak ditemukan" />
@@ -1506,9 +1520,16 @@ export function PesananDetailAdminPage() {
                 ) : undefined
               }
             />
-            {data.dokumen.length === 0 ? (
+            {menungguDokumen ? (
+              <Notice tone={galat ? "warning" : "info"}>
+                <span role="status">{galat
+                  ? "Status dokumen belum dapat diperbarui. Sistem akan mencoba lagi otomatis."
+                  : "Invoice dan surat jalan sedang dibuat otomatis. Daftar dokumen akan diperbarui tanpa perlu memuat ulang halaman."}</span>
+              </Notice>
+            ) : null}
+            {data.dokumen.length === 0 ? (menungguDokumen ? null : (
               <p className="muted small">Belum ada dokumen. Invoice &amp; surat jalan lahir setelah verifikasi.</p>
-            ) : (
+            )) : (
               <ul className={styles.daftarPolos}>
                 {data.dokumen.map((d) => (
                   <li key={d.id} className={styles.barisDokumen}>

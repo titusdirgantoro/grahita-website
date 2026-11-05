@@ -38,12 +38,16 @@ export function OrderTabs({ value, onChange }: { value: OrderTab; onChange: (val
 }
 
 /** Summarize real states only; AI matching is never treated as approval. */
+export function dokumenPesananSiap(order: Pick<PesananDetail, "versi" | "dokumen">): boolean {
+  return ["invoice_pdf", "surat_jalan_pdf", "surat_jalan_xlsx"].every((jenis) =>
+    order.dokumen.some((doc) => doc.versi === order.versi && doc.jenis === jenis),
+  );
+}
+
 export function OrderProgress({ order }: { order: PesananDetail }) {
   const submitted = order.status !== "draft";
   const approved = order.status === "done" || order.status === "approved_unpaid";
-  const currentDocs = order.dokumen.filter((doc) => doc.versi === order.versi);
-  const docsReady = currentDocs.some((doc) => doc.jenis === "invoice_pdf")
-    && currentDocs.some((doc) => doc.jenis === "surat_jalan_pdf" || doc.jenis === "surat_jalan_xlsx");
+  const docsReady = dokumenPesananSiap(order);
   const review = order.verif_status === "perlu_review" && !approved;
   const steps = [
     { label: "Dikirim cabang", sub: order.submitted_at ? formatWaktu(order.submitted_at) : submitted ? "Pesanan diterima" : "Masih draft", state: submitted ? "done" : "current" },
