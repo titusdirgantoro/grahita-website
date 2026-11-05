@@ -26,8 +26,9 @@
 		Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
 		# CSP ketat: SPA memakai aset self-host (tidak ada CDN pihak ketiga),
 		# API same-origin, font/ikon dari bundle. style-src 'unsafe-inline'
-		# masih dibutuhkan token CSS yang disuntik Vite.
-		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		# masih dibutuhkan token CSS yang disuntik Vite. Pratinjau bukti memakai
+		# presigned URL dari host penyimpanan produksi; izinkan hanya sebagai gambar.
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob: https://grahita-files.tiusclaw.com; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
 	}
 }
