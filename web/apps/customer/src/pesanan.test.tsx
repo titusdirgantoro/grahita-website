@@ -151,6 +151,8 @@ function fetchPesanan(
     rekeningGagalSetelah?: number;
     tundaRekeningGagalMs?: number;
     submitBankUnavailable?: boolean;
+    submitProofPersistedFailure?: boolean;
+    proofsUnavailable?: boolean;
     uploadBankUnavailable?: boolean;
     /** Flag cash_and_carry cabang sesi: pesanan dibayar dari saldo deposit. */
     cabangCNC?: boolean;
@@ -172,7 +174,8 @@ function fetchPesanan(
 ) {
   const panggilan: Panggilan[] = [];
   const daftar = opsi.daftar ?? [draft, terkirim];
-  const bukti = opsi.bukti ?? [];
+  const bukti = [...(opsi.bukti ?? [])];
+  let proofSubmitFailure = opsi.submitProofPersistedFailure ?? false;
   const rekening = opsi.rekening ?? [
     { id: "ba-1", bank: "BCA", nama_pemilik: "PT Grahita", nomor: "1234567890", display_nomor: "••••7890" },
   ];
@@ -237,6 +240,11 @@ function fetchPesanan(
       }
       // Kirim pesanan (F1-14): multipart ke /orders/{id}/submit.
       if (input.endsWith("/orders/o1/submit") && init?.method === "POST") {
+        if (proofSubmitFailure) {
+          proofSubmitFailure = false;
+          bukti.push({ id: "saved-retry", order_id: "o1", nama_file: "retry.png", sha256: "01".repeat(32), mime_type: "image/png", ukuran_byte: 1 });
+          return json({ error: { code: "INTERNAL_ERROR", message: "Penjadwal belum tersedia." } }, 500);
+        }
         if (opsi.submitBankUnavailable) {
           return json({ error: { code: "BRANCH_BANK_ACCOUNT_UNAVAILABLE", message: "Rekening tujuan berubah." } }, 409);
         }
@@ -264,7 +272,7 @@ function fetchPesanan(
         }
         return json({ data: bukti }, 201);
       }
-      if (input.endsWith("/proofs")) return json({ data: bukti });
+      if (input.endsWith("/proofs")) return opsi.proofsUnavailable ? json({ error: { code: "UNAVAILABLE", message: "Bukti gagal dimuat" } }, 503) : json({ data: bukti });
       if (input.includes("/proofs/") && input.endsWith("/download")) {
         return json({ data: { url: "https://storage.test/bukti/abc.jpg?sig=1", expires_in: 300, nama_file: "transfer.jpg", mime_type: "image/jpeg" } });
       }
@@ -970,5 +978,51 @@ describe("Customer Portal — bukti transfer (F1-13)", () => {
 
     expect(screen.queryByRole("heading", { name: "Bukti transfer" })).toBeNull();
     expect(panggilan.some((p) => p.url.includes("/proofs"))).toBe(false);
+  });
+});
+
+
+describe("Retry submit dengan bukti draft tersimpan", () => {
+  it("memakai bukti tersimpan saat modal dibuka tanpa mengunggah ulang", async () => {
+    const calls = fetchPesanan({ bukti: [{ id: "saved", nama_file: "tersimpan.png", sha256: "01".repeat(32) }] });
+    render(<RouterProvider router={buatRouter("/pesanan/o1")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kirim pesanan" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("tersimpan.png");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kirim pesanan" }));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(true));
+    const form = calls.find((c) => c.url.endsWith("/submit"))?.init?.body as FormData;
+    expect(form.get("payment_mode")).toBe("transfer");
+    expect(form.getAll("file")).toEqual([]);
+  });
+
+  it("setelah submit500 merekonsiliasi hash bukti tersimpan dan retry tanpa file duplikat", async () => {
+    const calls = fetchPesanan({ submitProofPersistedFailure: true });
+    vi.stubGlobal("crypto", { subtle: { digest: vi.fn(async () => new Uint8Array(32).fill(1).buffer) } });
+    render(<RouterProvider router={buatRouter("/pesanan/o1")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kirim pesanan" }));
+    const dialog = await screen.findByRole("dialog");
+    const file = new File(["a"], "retry.png", { type: "image/png" });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => new Uint8Array([1]).buffer });
+    fireEvent.change(await within(dialog).findByLabelText(/Bukti transfer \(JPG/), { target: { files: [file] } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kirim pesanan" }));
+    await within(dialog).findByText("retry.png");
+    await waitFor(() => expect(within(dialog).queryByText(/Berkas baru:/)).toBeNull());
+    expect(within(dialog).getByText("Penjadwal belum tersedia.")).toBeDefined();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kirim pesanan" }));
+    await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/submit"))).toHaveLength(2));
+    const forms = calls.filter((c) => c.url.endsWith("/submit")).map((c) => c.init?.body as FormData);
+    expect(forms[0].getAll("file")).toHaveLength(1);
+    expect(forms[1].getAll("file")).toHaveLength(0);
+  });
+
+  it("gagal membaca bukti menahan submit dan menyediakan pemuatan ulang", async () => {
+    const calls = fetchPesanan({ proofsUnavailable: true });
+    render(<RouterProvider router={buatRouter("/pesanan/o1")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kirim pesanan" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("button", { name: "Muat ulang bukti" });
+    expect((within(dialog).getByRole("button", { name: "Kirim pesanan" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(false);
   });
 });

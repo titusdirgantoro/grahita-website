@@ -640,6 +640,48 @@ function ModalKirim({
   const saldo = useApi<RingkasanDeposit>("/deposit", open && cnc);
   const { data: rekening, memuat: memuatRekening, galat: galatRekening, muatUlang: muatRekening } = useApi<RekeningPembayaran[]>("/bank-accounts", open);
   const [berkas, setBerkas] = useState<File[]>([]);
+  const [buktiTersimpan, setBuktiTersimpan] = useState<BuktiTransfer[] | null>(null);
+  const [memuatBukti, setMemuatBukti] = useState(false);
+  const [galatBukti, setGalatBukti] = useState<string | null>(null);
+  const [versiBerkas, setVersiBerkas] = useState(0);
+
+  useEffect(() => {
+    if (!open) return;
+    let aktif = true;
+    setBuktiTersimpan(null);
+    setBerkas([]);
+    setVersiBerkas((v) => v + 1);
+    setMemuatBukti(true);
+    setGalatBukti(null);
+    api.get<BuktiTransfer[]>(`/orders/${pesanan.id}/proofs`)
+      .then((hasil) => { if (aktif) setBuktiTersimpan(hasil); })
+      .catch(() => { if (aktif) setGalatBukti("Bukti tersimpan belum dapat diperiksa. Coba muat ulang sebelum mengirim."); })
+      .finally(() => { if (aktif) setMemuatBukti(false); });
+    return () => { aktif = false; };
+  }, [open, pesanan.id]);
+
+  async function periksaBuktiTersimpan() {
+    setMemuatBukti(true);
+    setGalatBukti(null);
+    try {
+      const hasil = await api.get<BuktiTransfer[]>(`/orders/${pesanan.id}/proofs`);
+      setBuktiTersimpan(hasil);
+      // Upload may have committed before submit failed. Only remove an exact
+      // content match; keep any files that were not saved so they can be retried.
+      const belumTersimpan = await Promise.all(berkas.map(async (file) => {
+        try {
+          const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+          const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+          return hasil.some((b) => b.sha256.toLowerCase() === hash) ? null : file;
+        } catch { return file; }
+      }));
+      setBerkas(belumTersimpan.filter((file): file is File => file !== null));
+      setVersiBerkas((v) => v + 1);
+    } catch {
+      setGalatBukti("Bukti tersimpan belum dapat diperiksa. Muat ulang bukti sebelum mencoba lagi.");
+    } finally { setMemuatBukti(false); }
+  }
+
   const [galat, setGalat] = useState<string | null>(null);
   const [mengirim, setMengirim] = useState(false);
 
@@ -648,7 +690,8 @@ function ModalKirim({
   const wajibBukti = selectedMode === "transfer" || (cnc && sisa > 0);
   const transferTersedia = !memuatRekening && !galatRekening && (rekening?.length ?? 0) > 0;
   const tempoSiap = !tempo || (tempoInfo.data !== null && !tempoInfo.memuat && !tempoInfo.galat && !tempoInfo.data.hold_active);
-  const siap = cabang !== null && selectedMode !== "" && (!cnc || saldo.data !== null) && tempoSiap;
+  const siap = cabang !== null && selectedMode !== "" && (!cnc || saldo.data !== null) && tempoSiap
+    && (!wajibBukti || (!memuatBukti && !galatBukti && buktiTersimpan !== null));
 
   function tutup() {
     if (mengirim) return;
@@ -658,7 +701,7 @@ function ModalKirim({
 
   async function kirim() {
     if (!siap) return;
-    if (wajibBukti && berkas.length === 0) {
+    if (wajibBukti && berkas.length === 0 && !buktiTersimpan?.length) {
       setGalat(
         cnc
           ? "Saldo deposit belum menutup seluruh pesanan. Unggah bukti transfer untuk sisanya (JPG, PNG, atau PDF)."
@@ -678,6 +721,7 @@ function ModalKirim({
       onSukses();
     } catch (err) {
       setGalat(galatPesan(err));
+      await periksaBuktiTersimpan();
       if (err instanceof ApiClientError && err.code === "DEPOSIT_CHANGED") saldo.muatUlang();
       if (err instanceof ApiClientError && err.code === "BRANCH_BANK_ACCOUNT_UNAVAILABLE") {
         tandaiRekeningTidakSegar();
@@ -789,13 +833,26 @@ function ModalKirim({
           </Notice>
         ) : null}
 
+        {wajibBukti && memuatBukti ? <p role="status">Memeriksa bukti tersimpan…</p> : null}
+        {wajibBukti && galatBukti ? <Notice tone="danger">{galatBukti}
+          <Button variant="secondary" onClick={() => void periksaBuktiTersimpan()} disabled={memuatBukti}>Muat ulang bukti</Button>
+        </Notice> : null}
+        {wajibBukti && Boolean(buktiTersimpan?.length) ? <Notice tone="info">
+          Bukti berikut sudah tersimpan dan akan dipakai saat mengirim. Tidak perlu mengunggah ulang.
+          <ul>{buktiTersimpan?.map((b) => <li key={b.id}>{b.nama_file}</li>)}</ul>
+        </Notice> : null}
+        {wajibBukti && berkas.length > 0 ? <div>
+          <p className="muted small">Berkas baru: {berkas.map((f) => f.name).join(", ")}</p>
+          <Button variant="secondary" disabled={mengirim} onClick={() => { setBerkas([]); setVersiBerkas((v) => v + 1); }}>Batalkan pilihan berkas baru</Button>
+        </div> : null}
         {siap && wajibBukti ? (
           <Field
-            label={cnc ? "Bukti transfer sisa pembayaran (JPG/PNG/PDF)" : "Bukti transfer (JPG/PNG/PDF, minimal satu berkas)"}
+            label={buktiTersimpan?.length ? "Tambah bukti lain (opsional)" : cnc ? "Bukti transfer sisa pembayaran (JPG/PNG/PDF)" : "Bukti transfer (JPG/PNG/PDF, minimal satu berkas)"}
             htmlFor="berkas-kirim"
             hint="Boleh beberapa berkas bila pembayaran dicicil."
           >
             <Input
+              key={versiBerkas}
               id="berkas-kirim"
               type="file"
               multiple

@@ -1665,6 +1665,7 @@ export function PesananDetailAdminPage() {
             <PanelPembayaranAdmin
               orderId={id}
               pembayaran={bayar}
+              bolehAlokasi={!data.is_tempo}
               onBerubah={() => {
                 muatBayar();
                 muatUlang();
@@ -2113,8 +2114,6 @@ export function PesananDetailAdminPage() {
                     {b.line_no === 0 ? <Badge tone="rev">Baru</Badge> : null}
                     {b.serial_number ? <div className="muted small">{b.serial_number}</div> : null}
                   </td>
-                  <td><Input aria-label={`Keterangan ${b.nama}`} maxLength={250} value={b.keterangan}
-                    placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: e.target.value })} /></td>
                   <td>
                     <Input
                       aria-label={`Nama Instansi ${b.nama} baris ${b.kunci}`}
@@ -2124,6 +2123,8 @@ export function PesananDetailAdminPage() {
                       onChange={(e) => ubahBaris(b.kunci, { nama_instansi: e.target.value })}
                     />
                   </td>
+                  <td><Input aria-label={`Keterangan ${b.nama}`} maxLength={250} value={b.keterangan}
+                    placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: e.target.value })} /></td>
                   <td className="num">
                     <Input
                       aria-label={`Qty ${b.nama}`}
