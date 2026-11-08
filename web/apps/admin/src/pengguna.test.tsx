@@ -209,7 +209,9 @@ describe("Admin Portal — /pengguna (F1-05)", () => {
         (p) => p.url.endsWith("/admin/users/admin/adm-undang") && p.init?.method === "PUT",
       );
       expect(put).toBeDefined();
-      expect(JSON.parse(String(put?.init?.body))).toMatchObject({
+      // Email hanya untuk undangan; endpoint update menolak field tak dikenal.
+      expect(JSON.parse(String(put?.init?.body))).toEqual({
+        nama: "Dewi Lestari",
         role: "superadmin",
         notif_invoice: true,
         notif_surat_jalan: false,

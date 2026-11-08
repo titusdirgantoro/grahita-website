@@ -133,13 +133,33 @@ func (r *Repo) CreateDraft(ctx context.Context, branchID, createdBy, catatan str
 
 // UpdateDraft mengganti catatan dan seluruh baris draft. Baris diganti utuh
 // (bukan diff) sehingga hasilnya sama dengan yang dilihat editor.
-func (r *Repo) UpdateDraft(ctx context.Context, id, branchID, catatan string, lines []order.Line) (order.Order, error) {
+func (r *Repo) UpdateDraft(ctx context.Context, id, branchID, catatan string, lines []order.Line, expectedUpdatedAt time.Time) (order.Order, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return order.Order{}, fmt.Errorf("mulai transaksi ubah draft: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	// Lock and compare within this transaction, before replacing ANY lines.
+	// A service-level comparison alone races with a second editor saving.
+	var status string
+	var updatedAt, nextUpdatedAt time.Time
+	if err := tx.QueryRow(ctx, `SELECT status::text, updated_at, transaction_timestamp() FROM orders
+		WHERE id = $1::uuid AND branch_id = $2::uuid FOR UPDATE`, id, branchID).Scan(&status, &updatedAt, &nextUpdatedAt); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return order.Order{}, order.ErrNotFound
+		}
+		return order.Order{}, fmt.Errorf("kunci versi draft: %w", err)
+	}
+	if status != order.StatusDraft {
+		return order.Order{}, order.ErrLocked
+	}
+	// The existing orders trigger writes transaction_timestamp(). Reject a
+	// non-advancing timestamp (clock rollback or same-microsecond writes) so
+	// two successful saves can never share or regress the concurrency token.
+	if expectedUpdatedAt.IsZero() || !updatedAt.Equal(expectedUpdatedAt) || !nextUpdatedAt.After(updatedAt) {
+		return order.Order{}, order.ErrDraftChanged
+	}
 	q := r.q.WithTx(tx)
 	if _, err := q.UpdateOrderDraft(ctx, sqlc.UpdateOrderDraftParams{
 		Catatan:  pgtypes.Text(catatan),

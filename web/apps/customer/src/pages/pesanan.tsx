@@ -1068,6 +1068,8 @@ export function PesananEditorPage({ id }: { id?: string }) {
   const [galat, setGalat] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
   const [siap, setSiap] = useState(false);
+  const [versiDraft, setVersiDraft] = useState<string>();
+  const [konflikDraft, setKonflikDraft] = useState(false);
 
   // Isi editor dari draft yang sedang diubah (hanya baris produk).
   useEffect(() => {
@@ -1077,6 +1079,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
       .map((l, i) => ({ kunci: i + 1, productId: l.product_id as string, qty: l.qty, namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "", useExpress: l.use_express ?? Boolean(l.express_per_pcs) }));
     setBaris(barisAwal.length > 0 ? barisAwal : [{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", useExpress: false }]);
     setCatatan(pesanan.data.catatan ?? "");
+    setVersiDraft(pesanan.data.updated_at);
     setSiap(true);
   }, [id, pesanan.data, siap]);
 
@@ -1141,11 +1144,37 @@ export function PesananEditorPage({ id }: { id?: string }) {
         lines: dipakai.map((b) => ({ product_id: b.productId, qty: Number(b.qty), nama_instansi: b.namaInstansi.trim(), keterangan: b.keterangan.trim(), use_express: b.useExpress })),
       };
       const hasil = id
-        ? await api.put<Pesanan>(`/orders/${id}`, body)
+        ? await api.put<Pesanan>(`/orders/${id}`, { ...body, expected_updated_at: versiDraft })
         : await api.post<Pesanan>("/orders", body);
       await navigate({ to: "/pesanan/$id", params: { id: hasil.id } });
     } catch (err) {
       setGalat(galatPesan(err));
+      if (err instanceof ApiClientError && err.code === "DRAFT_CHANGED") setKonflikDraft(true);
+      setMenyimpan(false);
+    }
+  }
+
+  async function muatDraftTerbaru() {
+    if (!id) return;
+    setMenyimpan(true);
+    try {
+      const terbaru = await api.get<Pesanan>(`/orders/${id}`);
+      if (terbaru.status !== "draft") {
+        setGalat("Pesanan ini sudah dikirim. Buka detail pesanan untuk melihat status terbaru.");
+        return;
+      }
+      setBaris((terbaru.lines ?? []).filter((l) => l.jenis === "product" && l.product_id).map((l, i) => ({
+        kunci: i + 1, productId: l.product_id as string, qty: l.qty,
+        namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "",
+        useExpress: l.use_express ?? Boolean(l.express_per_pcs),
+      })));
+      setCatatan(terbaru.catatan ?? "");
+      setVersiDraft(terbaru.updated_at);
+      setKonflikDraft(false);
+      setGalat(null);
+    } catch (err) {
+      setGalat(galatPesan(err));
+    } finally {
       setMenyimpan(false);
     }
   }
@@ -1362,6 +1391,17 @@ export function PesananEditorPage({ id }: { id?: string }) {
         </Card>
 
         {galat ? <Notice tone="danger">{galat}</Notice> : null}
+        {konflikDraft && id ? (
+          <Notice tone="warning">
+            <p>Isian Anda tetap ada di editor ini. Salin perubahan yang ingin dipertahankan, lalu muat draft terbaru dan terapkan kembali perubahan tersebut.</p>
+            <div className={styles.tools}>
+              <a href={`/pesanan/${id}`} target="_blank" rel="noreferrer" className="btn btn-secondary">Lihat draft terbaru di tab baru</a>
+              <Button variant="secondary" disabled={menyimpan} onClick={() => void muatDraftTerbaru()}>
+                Muat ulang dan buang perubahan lokal
+              </Button>
+            </div>
+          </Notice>
+        ) : null}
 
         <Card className={styles.stickyTotal}>
           <div className={styles.totalBar}>
@@ -1378,7 +1418,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
               <Button
                 variant="primary"
                 icon="check-circle"
-                disabled={menyimpan || memuat}
+                disabled={menyimpan || memuat || konflikDraft || (Boolean(id) && !versiDraft)}
                 onClick={() => void simpan()}
               >
                 {menyimpan ? "Menyimpan…" : "Simpan draft"}

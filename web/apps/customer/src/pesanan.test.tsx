@@ -49,6 +49,7 @@ const draft = {
   total: 300000,
   jumlah_item: 3,
   created_at: "2026-10-07T02:00:00Z",
+  updated_at: "2026-10-07T02:00:00.123456Z",
 };
 
 const draftLengkap = {
@@ -163,6 +164,7 @@ function fetchPesanan(
     saldoDeposit?: number;
     /** submitDepositBerubah menjawab submit pertama dengan 409 DEPOSIT_CHANGED. */
     submitDepositBerubah?: boolean;
+    draftConflict?: boolean;
     /**
      * tundaDaftarMs menunda balasan GET /orders. Dipakai uji regresi anggaran
      * tunggu (F1-11): rantai sesi → daftar menempuh dua putaran, jadi balasan
@@ -259,6 +261,7 @@ function fetchPesanan(
         return json({ data: setelahKirim ? terkirim : (opsi.detail ?? draftLengkap) });
       }
       if (input.endsWith("/orders/o1") && init?.method === "PUT") {
+        if (opsi.draftConflict) return json({ error: { code: "DRAFT_CHANGED", message: "Draft telah berubah." } }, 409);
         return json({ data: { ...draftLengkap, total: 200000 } });
       }
       if (input.endsWith("/orders/o1") && init?.method === "DELETE") {
@@ -410,6 +413,21 @@ describe("Customer Portal — detail pesanan (F1-11)", () => {
 });
 
 describe("Customer Portal — editor pesanan (F1-11)", () => {
+  it("menjaga isian tab lama saat konflik dan memuat ulang hanya atas pilihan pengguna", async () => {
+    fetchPesanan({ draftConflict: true });
+    render(<RouterProvider router={buatRouter("/pesanan/o1/ubah")} />);
+    const instansi = await screen.findByLabelText("Nama Instansi baris 1");
+    fireEvent.change(instansi, { target: { value: "Perubahan lokal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    expect(await screen.findByText("Draft telah berubah.")).toBeDefined();
+    expect((screen.getByLabelText("Nama Instansi baris 1") as HTMLInputElement).value).toBe("Perubahan lokal");
+    expect((screen.getByRole("button", { name: "Simpan draft" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("link", { name: "Lihat draft terbaru di tab baru" }).getAttribute("target")).toBe("_blank");
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang dan buang perubahan lokal" }));
+    await waitFor(() => expect((screen.getByLabelText("Nama Instansi baris 1") as HTMLInputElement).value).toBe("TK A"));
+    expect((screen.getByRole("button", { name: "Simpan draft" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("memilih Expres per baris dan memperbarui total sesuai qty", async () => {
     const panggilan = fetchPesanan();
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
@@ -527,6 +545,7 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
       const kirim = panggilan.find((p) => p.init?.method === "PUT");
       expect(kirim?.url.endsWith("/orders/o1")).toBe(true);
       expect(JSON.parse(String(kirim?.init?.body))).toEqual({
+        expected_updated_at: draft.updated_at,
         catatan: "dikirim pagi",
         lines: [{ product_id: "p1", qty: 4, nama_instansi: "TK A", keterangan: "", use_express: false }],
       });

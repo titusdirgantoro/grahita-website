@@ -74,7 +74,8 @@ func TestSertifikatMenambahTepatSatuBarisPackaging(t *testing.T) {
 	// Mengubah draft (editor mengirim daftar baris final) TIDAK boleh
 	// menggandakan baris packaging: baris itu selalu disusun ulang server.
 	ubah, err := svc.UpdateDraft(ctx, aktorCabang("br-a"), o.ID, DraftInput{
-		Lines: []LineInput{{NamaInstansi: "Instansi Uji", ProductID: "p3", Qty: 9}},
+		ExpectedUpdatedAt: o.UpdatedAt,
+		Lines:             []LineInput{{NamaInstansi: "Instansi Uji", ProductID: "p3", Qty: 9}},
 	})
 	if err != nil {
 		t.Fatalf("ubah draft sertifikat: %v", err)

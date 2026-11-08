@@ -75,7 +75,9 @@ var (
 	// baru saja berpindah status, sehingga cabang tidak boleh mengubahnya.
 	ErrLocked = errors.New("pesanan sudah dikirim sehingga tidak dapat diubah atau dihapus")
 	// ErrInvalidData dikembalikan bila isi draft tidak lolos validasi.
-	ErrInvalidData = errors.New("data pesanan tidak valid")
+	ErrInvalidData          = errors.New("data pesanan tidak valid")
+	ErrDraftChanged         = errors.New("draft telah diubah sejak editor dibuka")
+	ErrDraftVersionRequired = fmt.Errorf("%w: versi draft yang ditampilkan wajib dikirim", ErrInvalidData)
 	// ErrEmptyLines dikembalikan bila draft dikirim tanpa satu pun baris.
 	ErrEmptyLines = errors.New("pesanan harus punya minimal satu baris produk")
 	// ErrProductNotSold dikembalikan bila produk yang dipilih tidak punya baris
@@ -205,8 +207,9 @@ type LineInput struct {
 
 // DraftInput adalah isi draft yang dikirim klien.
 type DraftInput struct {
-	Catatan string
-	Lines   []LineInput
+	ExpectedUpdatedAt time.Time
+	Catatan           string
+	Lines             []LineInput
 }
 
 // Filter adalah penyaring daftar pesanan. Status kosong berarti semua status.
@@ -242,7 +245,7 @@ type Repository interface {
 	// CreateDraft menyimpan draft baru beserta barisnya dalam satu transaksi.
 	CreateDraft(ctx context.Context, branchID, createdBy, catatan string, lines []Line) (Order, error)
 	// UpdateDraft mengganti catatan dan seluruh baris draft (bukan diff).
-	UpdateDraft(ctx context.Context, id, branchID, catatan string, lines []Line) (Order, error)
+	UpdateDraft(ctx context.Context, id, branchID, catatan string, lines []Line, expectedUpdatedAt time.Time) (Order, error)
 	// DeleteDraft menghapus draft milik cabang tersebut; ErrNotFound bila tidak
 	// ada, bukan miliknya, atau sudah bukan draft.
 	DeleteDraft(ctx context.Context, id, branchID string) error
@@ -346,6 +349,12 @@ func (s *Service) UpdateDraft(ctx context.Context, actor auth.Actor, id string, 
 	if cur.Status != StatusDraft {
 		return Order{}, ErrLocked
 	}
+	if in.ExpectedUpdatedAt.IsZero() {
+		return Order{}, ErrDraftVersionRequired
+	}
+	if !cur.UpdatedAt.Equal(in.ExpectedUpdatedAt) {
+		return Order{}, ErrDraftChanged
+	}
 	// branchID dipakai lagi di klausa WHERE repository supaya status draft
 	// diperiksa ulang di database.
 	branchID, err := branchActor(actor)
@@ -356,7 +365,7 @@ func (s *Service) UpdateDraft(ctx context.Context, actor auth.Actor, id string, 
 	if err != nil {
 		return Order{}, err
 	}
-	updated, err := s.repo.UpdateDraft(ctx, cur.ID, branchID, catatan, lines)
+	updated, err := s.repo.UpdateDraft(ctx, cur.ID, branchID, catatan, lines, in.ExpectedUpdatedAt)
 	if errors.Is(err, ErrNotFound) {
 		// Berpindah status (mis. disubmit) setelah pemeriksaan di atas.
 		return Order{}, ErrLocked

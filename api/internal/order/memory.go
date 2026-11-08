@@ -241,18 +241,25 @@ func (m *Memory) CreateDraft(_ context.Context, branchID, createdBy, catatan str
 }
 
 // UpdateDraft mengganti catatan dan seluruh baris draft.
-func (m *Memory) UpdateDraft(_ context.Context, id, branchID, catatan string, lines []Line) (Order, error) {
+func (m *Memory) UpdateDraft(_ context.Context, id, branchID, catatan string, lines []Line, expectedUpdatedAt time.Time) (Order, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	idx := m.cari(id, branchID)
 	if idx < 0 || m.orders[idx].Status != StatusDraft {
 		return Order{}, ErrNotFound
 	}
+	if expectedUpdatedAt.IsZero() || !m.orders[idx].UpdatedAt.Equal(expectedUpdatedAt) {
+		return Order{}, ErrDraftChanged
+	}
 	m.orders[idx].Catatan = catatan
 	m.orders[idx].Lines = lines
 	m.orders[idx].Total, m.orders[idx].JumlahItem = hitung(lines)
 	m.orders[idx].IsSertifikat = adaPackaging(lines)
-	m.orders[idx].UpdatedAt = time.Now().UTC()
+	nextUpdatedAt := time.Now().UTC()
+	if !nextUpdatedAt.After(m.orders[idx].UpdatedAt) {
+		nextUpdatedAt = m.orders[idx].UpdatedAt.Add(time.Nanosecond)
+	}
+	m.orders[idx].UpdatedAt = nextUpdatedAt
 	return m.publik(m.orders[idx]), nil
 }
 

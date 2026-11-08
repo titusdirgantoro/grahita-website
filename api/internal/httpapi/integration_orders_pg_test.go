@@ -95,7 +95,7 @@ func TestPGDraftOrderSiklusLengkap(t *testing.T) {
 	// Ubah draft: baris diganti seluruhnya dan total ikut dihitung ulang —
 	// baik oleh service maupun trigger order_lines_recalc di database.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/orders/"+id,
-		fmt.Sprintf(`{"catatan":"dikirim sore","lines":[{"product_id":%q,"nama_instansi":"Instansi Uji","qty":5}]}`, produkA), cookiesA, csrfA)
+		fmt.Sprintf(`{"expected_updated_at":%q,"catatan":"dikirim sore","lines":[{"product_id":%q,"nama_instansi":"Instansi Uji","qty":5}]}`, draft["updated_at"], produkA), cookiesA, csrfA)
 	if status != http.StatusOK {
 		t.Fatalf("ubah draft harus 200, dapat %d (%v)", status, body)
 	}
@@ -494,4 +494,61 @@ func TestPGSertifikatPackagingDanSnapshotSetelan(t *testing.T) {
 		t.Fatalf("campuran sertifikat+reguler lewat HTTP harus 400, dapat %d (%v)", status, body)
 	}
 	assertErrorShape(t, body, "VALIDATION_FAILED")
+}
+
+// Both writers use the same browser snapshot. PostgreSQL must allow only one,
+// including when both service-level checks ran before either transaction saved.
+func TestPGDraftConcurrentEditorsRejectLostUpdate(t *testing.T) {
+	f := newPGFixture(t)
+	ctx := context.Background()
+	cookies, csrf := pgLogin(t, f.srv, "a@example.test", "rahasia123")
+	var productID string
+	if err := f.pool.QueryRow(ctx, `SELECT id FROM products WHERE kode = 'P-01'`).Scan(&productID); err != nil {
+		t.Fatal(err)
+	}
+	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/orders", fmt.Sprintf(`{"lines":[{"product_id":%q,"nama_instansi":"Awal","qty":1}]}`, productID), cookies, csrf)
+	if status != http.StatusCreated {
+		t.Fatalf("create %d: %v", status, body)
+	}
+	draft := dataMap(t, body)
+	id := draft["id"].(string)
+	endpoint := f.srv.URL + "/api/v1/orders/" + id
+	type result struct {
+		status int
+		body   map[string]any
+	}
+	results := make(chan result, 2)
+	start := make(chan struct{})
+	for qty := 2; qty <= 3; qty++ {
+		go func(qty int) {
+			<-start
+			code, res, _ := apiReq(t, http.DefaultClient, http.MethodPut, endpoint, fmt.Sprintf(`{"expected_updated_at":%q,"catatan":"writer-%d","lines":[{"product_id":%q,"nama_instansi":"Changed","qty":%d}]}`, draft["updated_at"], qty, productID, qty), cookies, csrf)
+			results <- result{code, res}
+		}(qty)
+	}
+	close(start)
+	one, two := <-results, <-results
+	if one.status == http.StatusConflict {
+		one, two = two, one
+	}
+	if one.status != http.StatusOK || two.status != http.StatusConflict {
+		t.Fatalf("want 200/409, got %+v %+v", one, two)
+	}
+	assertErrorShape(t, two.body, "DRAFT_CHANGED")
+	winner := dataMap(t, one.body)
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodGet, endpoint, "", cookies, "")
+	current := dataMap(t, body)
+	if current["catatan"] != winner["catatan"] || current["total"] != winner["total"] || current["updated_at"] != winner["updated_at"] {
+		t.Fatalf("loser changed winner: %v vs %v", current, winner)
+	}
+	// Even an old client that omits the precondition must never overwrite.
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, endpoint, fmt.Sprintf(`{"lines":[{"product_id":%q,"nama_instansi":"Missing token","qty":1}]}`, productID), cookies, csrf)
+	if status != http.StatusBadRequest {
+		t.Fatalf("missing version: %d %v", status, body)
+	}
+	// A fresh GET token permits an intentional subsequent edit.
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, endpoint, fmt.Sprintf(`{"expected_updated_at":%q,"lines":[{"product_id":%q,"nama_instansi":"Recovered","qty":4}]}`, current["updated_at"], productID), cookies, csrf)
+	if status != http.StatusOK || dataMap(t, body)["total"] != float64(400000) {
+		t.Fatalf("recovery: %d %v", status, body)
+	}
 }

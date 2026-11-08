@@ -596,6 +596,11 @@ paths:
         Pesanan `submitted`/`done` dijawab `409 ORDER_LOCKED` (PRD CP-ORD-09),
         dan pemeriksaan status diulang di klausa `WHERE` repository sehingga
         submit yang berjalan bersamaan tidak bisa ditembus.
+        `expected_updated_at` wajib berisi nilai `updated_at` persis dari GET
+        draft saat editor dibuka (pertahankan presisi pecahan detik). Server
+        mengunci baris dan membandingkan nilai ini sebelum menulis. Draft yang
+        sudah berubah dijawab `409 DRAFT_CHANGED` tanpa mengubah data; klien
+        harus mempertahankan isian lokal dan meminta pengguna meninjau ulang.
 
         Baris dikirim ulang UTUH (bukan diff) sehingga baris biaya packaging
         pesanan Sertifikat selalu disusun ulang server — tepat satu baris, qty
@@ -604,7 +609,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/OrderDraftInput" }
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/OrderDraftInput"
+                - type: object
+                  required: [expected_updated_at]
       responses:
         "200":
           description: Draft terbaru
@@ -4879,6 +4888,10 @@ components:
       required: [lines]
       additionalProperties: false
       properties:
+        expected_updated_at:
+          type: string
+          format: date-time
+          description: Wajib untuk PUT, tidak diperlukan saat POST. Salin updated_at dari GET tanpa mengurangi presisi.
         catatan: { type: string, maxLength: 500 }
         lines:
           type: array
