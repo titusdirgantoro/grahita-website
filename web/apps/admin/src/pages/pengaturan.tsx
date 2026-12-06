@@ -425,7 +425,6 @@ function PengaturanContent() {
     <>
       <PageHead title="Pengaturan" sub="Konstanta sistem (Superadmin)" />
       <div className={styles.stack}>
-        <TetapanBackup />
         {ocrStatus?.provider === "gemini" ? <TetapanGemini status={ocrStatus} refresh={muatStatusOCR} /> : null}
         <Card>
           <CardHead title="Nilai tersimpan" />
@@ -541,6 +540,7 @@ function PengaturanContent() {
             </Form>
           </Card>
         ) : null}
+        <TetapanBackup />
       </div>
     </>
   );

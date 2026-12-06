@@ -93,6 +93,8 @@ describe("Admin Portal — /pengaturan (F1-21)", () => {
     // Judul bagian backup dan jadwal harian 02:00 WIB (muncul setelah data tiba).
     expect(await screen.findByText("Backup harian")).toBeDefined();
     expect(await screen.findByText(/setiap hari 02:00 WIB/)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Ubah pengaturan" })).toBeDefined();
+    expect(screen.getAllByRole("heading", { level: 2 }).at(-1)?.textContent).toBe("Backup harian");
 
     // Retensi: 30 harian, 12 bulanan, WAL 7 hari, bukti transfer TANPA batas.
     expect(
