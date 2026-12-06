@@ -20,25 +20,25 @@ func reportsUnavailable() error {
 // exportLaporanRequest adalah body POST /api/v1/admin/reports/export:
 // filter yang sama dengan GET (PRD §4.7 AP-REP-02) dalam bentuk JSON.
 type exportLaporanRequest struct {
-	Dari    string   `json:"dari" validate:"omitempty,datetime=2006-01-02"`
-	Sampai  string   `json:"sampai" validate:"omitempty,datetime=2006-01-02"`
-	Cabang  []string `json:"cabang"`
-	Status  string   `json:"status"`
-	Jenis   string   `json:"jenis"`
-	Cnc     *bool    `json:"cnc"`
-	Pi      *bool    `json:"pi"`
+	Dari   string   `json:"dari" validate:"omitempty,datetime=2006-01-02"`
+	Sampai string   `json:"sampai" validate:"omitempty,datetime=2006-01-02"`
+	Cabang []string `json:"cabang"`
+	Status string   `json:"status"`
+	Jenis  string   `json:"jenis"`
+	Cnc    *bool    `json:"cnc"`
+	Pi     *bool    `json:"pi"`
 }
 
 // Filter mengubah body menjadi filter domain.
 func (r exportLaporanRequest) Filter() report.Filter {
 	return report.Filter{
-		Dari:    r.Dari,
-		Sampai:  r.Sampai,
-		Cabang:  r.Cabang,
-		Status:  r.Status,
-		Jenis:   r.Jenis,
-		Cnc:     r.Cnc,
-		Pi:      r.Pi,
+		Dari:   r.Dari,
+		Sampai: r.Sampai,
+		Cabang: r.Cabang,
+		Status: r.Status,
+		Jenis:  r.Jenis,
+		Cnc:    r.Cnc,
+		Pi:     r.Pi,
 	}
 }
 

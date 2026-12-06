@@ -1,4 +1,57 @@
 -- +goose Up
+-- migration-check: allow-constraint-replacement
+-- Verify the transfer-only checks before extending them to Deposit repayments.
+ALTER TABLE tempo_receipts
+  ADD CONSTRAINT __c1_expected_tempo_receipts_declared_amount_check CHECK (declared_amount > 0) NOT VALID,
+  ADD CONSTRAINT __c1_expected_tempo_receipt_verified CHECK ((
+    (status = 'verified' AND verified_amount IS NOT NULL AND verified_by IS NOT NULL AND verified_at IS NOT NULL)
+    OR (status <> 'verified' AND verified_amount IS NULL AND verified_by IS NULL AND verified_at IS NULL)
+  ) IS TRUE) NOT VALID;
+
+ALTER TABLE branch_deposit_transactions
+  ADD CONSTRAINT __c1_expected_branch_deposit_transaction_sign CHECK ((
+    (kind IN ('topup_credit','overpay_credit','allocation_reversal_credit') AND amount > 0)
+    OR (kind IN ('order_allocation_debit','topup_reversal_debit','overpay_reversal_debit') AND amount < 0)
+  ) IS TRUE) NOT VALID,
+  ADD CONSTRAINT __c1_expected_branch_deposit_transaction_order_fields CHECK ((
+    (kind IN ('order_allocation_debit','allocation_reversal_credit','overpay_credit','overpay_reversal_debit')
+      AND order_id IS NOT NULL AND order_version IS NOT NULL)
+    OR (kind IN ('topup_credit','topup_reversal_debit') AND order_id IS NULL AND order_version IS NULL)
+  ) IS TRUE) NOT VALID;
+
+-- +goose StatementBegin
+DO $$
+DECLARE
+  prior record;
+  actual_expr text;
+  expected_expr text;
+BEGIN
+  FOR prior IN
+    SELECT * FROM (VALUES
+      ('tempo_receipts'::regclass, 'tempo_receipts_declared_amount_check'),
+      ('tempo_receipts'::regclass, 'tempo_receipt_verified'),
+      ('branch_deposit_transactions'::regclass, 'branch_deposit_transaction_sign'),
+      ('branch_deposit_transactions'::regclass, 'branch_deposit_transaction_order_fields')
+    ) AS checks(table_id, constraint_name)
+  LOOP
+    SELECT pg_get_expr(conbin, conrelid, false) INTO actual_expr
+    FROM pg_constraint WHERE conrelid = prior.table_id AND conname = prior.constraint_name;
+    SELECT pg_get_expr(conbin, conrelid, false) INTO STRICT expected_expr
+    FROM pg_constraint WHERE conrelid = prior.table_id AND conname = '__c1_expected_' || prior.constraint_name;
+    IF actual_expr IS DISTINCT FROM expected_expr THEN
+      RAISE EXCEPTION 'Constraint % pada % berbeda dari skema yang diharapkan', prior.constraint_name, prior.table_id;
+    END IF;
+  END LOOP;
+END $$;
+-- +goose StatementEnd
+
+ALTER TABLE tempo_receipts
+  DROP CONSTRAINT __c1_expected_tempo_receipts_declared_amount_check,
+  DROP CONSTRAINT __c1_expected_tempo_receipt_verified;
+ALTER TABLE branch_deposit_transactions
+  DROP CONSTRAINT __c1_expected_branch_deposit_transaction_sign,
+  DROP CONSTRAINT __c1_expected_branch_deposit_transaction_order_fields;
+
 ALTER TABLE tempo_receipts
   ALTER COLUMN payment_proof_id DROP NOT NULL,
   ALTER COLUMN bank_account_id DROP NOT NULL,
