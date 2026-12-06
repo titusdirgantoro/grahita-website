@@ -492,12 +492,12 @@ func (f *pgFixture) hitungAudit(t *testing.T, entity, action, actorID string) in
 func TestPGCrudCabangKonflikEmailDanAudit(t *testing.T) {
 	f := newPGFixture(t)
 	ctx := context.Background()
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 
 	// ---- create ----
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/branches",
 		`{"nama":"Grahita Cabang F","nama_kepala":"Kepala F","email":"Cabang-F@Example.Test","telepon":"0812","is_cnc":true,"pajak_in":true}`,
-		cookiesMgr, csrfMgr)
+		cookiesSA, csrfSA)
 	if status != http.StatusCreated {
 		t.Fatalf("buat cabang harus 201, dapat %d (%v)", status, body)
 	}
@@ -532,24 +532,24 @@ func TestPGCrudCabangKonflikEmailDanAudit(t *testing.T) {
 		Scan(&actorNama, &entitas, &ipAda, &afterNama, &afterID); err != nil {
 		t.Fatalf("baca audit create: %v", err)
 	}
-	if actorNama != "Budi" || entitas != "branch" || !ipAda || afterNama != "Grahita Cabang F" || afterID != id {
+	if actorNama != "Rina" || entitas != "branch" || !ipAda || afterNama != "Grahita Cabang F" || afterID != id {
 		t.Errorf("audit create tidak sesuai: %s %s %v %s %s", actorNama, entitas, ipAda, afterNama, afterID)
 	}
 
 	// ---- konflik email (beda huruf besar/kecil, citext) ----
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/branches",
-		`{"nama":"Duplikat","nama_kepala":"Kepala","email":"CABANG-F@EXAMPLE.TEST"}`, cookiesMgr, csrfMgr)
+		`{"nama":"Duplikat","nama_kepala":"Kepala","email":"CABANG-F@EXAMPLE.TEST"}`, cookiesSA, csrfSA)
 	if status != http.StatusConflict {
 		t.Fatalf("email ganda harus 409, dapat %d (%v)", status, body)
 	}
 	assertErrorShape(t, body, "EMAIL_TAKEN")
-	if f.hitungAudit(t, "branch", "create", f.adminMgr) != 1 {
+	if f.hitungAudit(t, "branch", "create", f.adminSA) != 1 {
 		t.Error("permintaan yang ditolak tidak boleh menambah audit")
 	}
 
 	// Email milik akun admin juga ditolak (login mencari admin lebih dulu).
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/branches",
-		`{"nama":"Milik Admin","nama_kepala":"Kepala","email":"rina@example.test"}`, cookiesMgr, csrfMgr)
+		`{"nama":"Milik Admin","nama_kepala":"Kepala","email":"rina@example.test"}`, cookiesSA, csrfSA)
 	if status != http.StatusConflict {
 		t.Fatalf("email admin harus 409, dapat %d (%v)", status, body)
 	}
@@ -557,7 +557,7 @@ func TestPGCrudCabangKonflikEmailDanAudit(t *testing.T) {
 
 	// ---- filter daftar di database nyata ----
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodGet,
-		f.srv.URL+"/api/v1/admin/branches?aktif=true&q=Cabang+F", "", cookiesMgr, "")
+		f.srv.URL+"/api/v1/admin/branches?aktif=true&q=Cabang+F", "", cookiesSA, "")
 	if status != http.StatusOK {
 		t.Fatalf("daftar berfilter harus 200, dapat %d (%v)", status, body)
 	}
@@ -568,7 +568,7 @@ func TestPGCrudCabangKonflikEmailDanAudit(t *testing.T) {
 	// ---- ubah email cabang menyelaraskan email login akun cabang ----
 	// Cabang A sudah punya akun (f.userA) dengan alamat a@example.test.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/branches/"+f.branchA,
-		`{"nama_kepala":"Kepala A Baru","email":"cabang-a-baru@example.test","telepon":"0221","pajak_in":true}`, cookiesMgr, csrfMgr)
+		`{"nama_kepala":"Kepala A Baru","email":"cabang-a-baru@example.test","telepon":"0221","pajak_in":true}`, cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("ubah email cabang harus 200, dapat %d (%v)", status, body)
 	}
@@ -2038,13 +2038,12 @@ func TestPGTokenRegistrasiSHA256SekaliPakai(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("ubah token_hari harus 200, dapat %d (%v)", status, body)
 	}
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
 
 	// Cabang tanpa akun, siap menerima token.
 	id := insertBranch(t, ctx, f.pool, "Grahita Cabang G", "Kepala G", "cabang-g@example.test", true)
 
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/branches/"+id+"/token",
-		"", cookiesMgr, csrfMgr)
+		"", cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("generate token harus 200, dapat %d (%v)", status, body)
 	}
@@ -2092,7 +2091,7 @@ func TestPGTokenRegistrasiSHA256SekaliPakai(t *testing.T) {
 	}
 	// Daftar cabang menampilkan prefix-nya (bukan token aslinya).
 	_, list, _ := apiReq(t, http.DefaultClient, http.MethodGet,
-		f.srv.URL+"/api/v1/admin/branches?q=Cabang+G", "", cookiesMgr, "")
+		f.srv.URL+"/api/v1/admin/branches?q=Cabang+G", "", cookiesSA, "")
 	baris := list["data"].([]any)[0].(map[string]any)
 	if baris["token_prefix"] != prefix {
 		t.Errorf("daftar cabang harus memuat prefix token, dapat %v", baris["token_prefix"])
@@ -2103,7 +2102,7 @@ func TestPGTokenRegistrasiSHA256SekaliPakai(t *testing.T) {
 
 	// Generate ulang: token lama dicabut, token baru berlaku, tetap satu baris aktif.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/branches/"+id+"/token",
-		"", cookiesMgr, csrfMgr)
+		"", cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("generate ulang harus 200, dapat %d (%v)", status, body)
 	}
@@ -2139,7 +2138,7 @@ func TestPGTokenRegistrasiSHA256SekaliPakai(t *testing.T) {
 	}
 
 	// Dua mutasi token tercatat audit, yang kedua memuat token lama di before.
-	if n := f.hitungAudit(t, "branch", "token_generate", f.adminMgr); n != 2 {
+	if n := f.hitungAudit(t, "branch", "token_generate", f.adminSA); n != 2 {
 		t.Errorf("harus ada 2 audit token_generate, dapat %d", n)
 	}
 	var beforePrefix string
@@ -2183,7 +2182,7 @@ func TestPGTokenRegistrasiSHA256SekaliPakai(t *testing.T) {
 
 	// Cabang yang sudah punya akun tidak butuh token; cabang nonaktif juga.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/branches/"+f.branchA+"/token",
-		"", cookiesMgr, csrfMgr)
+		"", cookiesSA, csrfSA)
 	if status != http.StatusConflict {
 		t.Fatalf("cabang berakun harus 409, dapat %d (%v)", status, body)
 	}
@@ -2191,7 +2190,7 @@ func TestPGTokenRegistrasiSHA256SekaliPakai(t *testing.T) {
 
 	nonaktif := insertBranch(t, ctx, f.pool, "Grahita Cabang H", "Kepala H", "cabang-h@example.test", false)
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/branches/"+nonaktif+"/token",
-		"", cookiesMgr, csrfMgr)
+		"", cookiesSA, csrfSA)
 	if status != http.StatusConflict {
 		t.Fatalf("cabang nonaktif harus 409, dapat %d (%v)", status, body)
 	}

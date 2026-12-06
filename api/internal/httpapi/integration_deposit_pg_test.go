@@ -432,7 +432,7 @@ func TestPGDepositAntreanDetailRiwayatDanBuktiTerekonsiliasi(t *testing.T) {
 		t.Fatalf("sumber nominal transaksi cabang salah: %v", txAPI)
 	}
 
-	status, body = depositReq(t, http.MethodGet, f.srv.URL+"/api/v1/admin/deposits", "", cookiesMgr, "", "")
+	status, body = depositReq(t, http.MethodGet, f.srv.URL+"/api/v1/admin/deposits", "", cookiesSA, "", "")
 	if status != http.StatusOK {
 		t.Fatalf("antrean cabang admin: %d (%v)", status, body)
 	}
@@ -460,7 +460,7 @@ func TestPGDepositAntreanDetailRiwayatDanBuktiTerekonsiliasi(t *testing.T) {
 		t.Fatalf("filter needs_review admin salah: %d (%v)", status, body)
 	}
 
-	status, body = depositReq(t, http.MethodGet, f.srv.URL+"/api/v1/admin/deposits/"+f.branchA, "", cookiesMgr, "", "")
+	status, body = depositReq(t, http.MethodGet, f.srv.URL+"/api/v1/admin/deposits/"+f.branchA, "", cookiesSA, "", "")
 	detail := dataObj(body)
 	if status != http.StatusOK || detail["reconciled"] != true || len(detail["topups"].([]any)) != 3 ||
 		len(detail["transactions"].([]any)) != 1 || num(detail["available_balance"]) != 140000 {
@@ -668,10 +668,10 @@ func TestPGDepositTambahAlokasiSubmittedCabangDanAdmin(t *testing.T) {
 	}
 	versi = num(dataObj(res)["balance"].(map[string]any)["journal_version"])
 
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	adminURL := f.srv.URL + "/api/v1/admin/orders/" + orderAdmin + "/deposit-allocations"
 	bodyTanpaAlasan := fmt.Sprintf(`{"amount":50000,"expected_journal_version":%d,"expected_order_version":0}`, versi)
-	status, res = depositReq(t, http.MethodPost, adminURL, bodyTanpaAlasan, cookiesMgr, csrfMgr, "dep09-admin-tanpa-alasan")
+	status, res = depositReq(t, http.MethodPost, adminURL, bodyTanpaAlasan, cookiesSA, csrfSA, "dep09-admin-tanpa-alasan")
 	if status != http.StatusBadRequest {
 		t.Fatalf("alokasi admin tanpa alasan harus 400, dapat %d (%v)", status, res)
 	}
@@ -681,7 +681,7 @@ func TestPGDepositTambahAlokasiSubmittedCabangDanAdmin(t *testing.T) {
 
 	alasan := "Permintaan cabang melalui layanan pelanggan"
 	bodyAdmin := fmt.Sprintf(`{"amount":50000,"expected_journal_version":%d,"expected_order_version":0,"reason":%q}`, versi, alasan)
-	status, res = depositReq(t, http.MethodPost, adminURL, bodyAdmin, cookiesMgr, csrfMgr, "dep09-admin")
+	status, res = depositReq(t, http.MethodPost, adminURL, bodyAdmin, cookiesSA, csrfSA, "dep09-admin")
 	if status != http.StatusCreated || num(dataObj(res)["remaining_due"]) != 50000 {
 		t.Fatalf("alokasi admin beralasan harus 201 dan menyisakan 50000, dapat %d (%v)", status, res)
 	}
@@ -692,7 +692,7 @@ func TestPGDepositTambahAlokasiSubmittedCabangDanAdmin(t *testing.T) {
 
 	status, res = depositReq(t, http.MethodPost, adminURL,
 		fmt.Sprintf(`{"amount":50000,"expected_journal_version":%d,"expected_order_version":0,"reason":"Alasan berbeda"}`, versi-1),
-		cookiesMgr, csrfMgr, "dep09-admin")
+		cookiesSA, csrfSA, "dep09-admin")
 	if status != http.StatusConflict || errCode(res) != "IDEMPOTENCY_KEY_REUSED" {
 		t.Fatalf("key admin dengan alasan berbeda harus 409 IDEMPOTENCY_KEY_REUSED, dapat %d (%v)", status, res)
 	}
@@ -702,7 +702,7 @@ func TestPGDepositTambahAlokasiSubmittedCabangDanAdmin(t *testing.T) {
 		amount                         int64
 	}{
 		{orderCabang, "branch", f.userA, "", -40000},
-		{orderAdmin, "admin", f.adminMgr, alasan, -50000},
+		{orderAdmin, "admin", f.adminSA, alasan, -50000},
 	} {
 		var amount int64
 		var kind, actorID, reason string
@@ -743,13 +743,13 @@ func TestPGDepositReversalAdmin(t *testing.T) {
 	if status != http.StatusForbidden {
 		t.Fatalf("cabang tidak boleh reversal, dapat %d", status)
 	}
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
-	status, res = depositReq(t, http.MethodPost, url, fmt.Sprintf(`{"amount":20000,"expected_journal_version":%d}`, versi), cookiesMgr, csrfMgr, "rev-0")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
+	status, res = depositReq(t, http.MethodPost, url, fmt.Sprintf(`{"amount":20000,"expected_journal_version":%d}`, versi), cookiesSA, csrfSA, "rev-0")
 	if status != http.StatusBadRequest {
 		t.Fatalf("reversal tanpa alasan harus 400, dapat %d (%v)", status, res)
 	}
 	status, res = depositReq(t, http.MethodPost, url,
-		fmt.Sprintf(`{"amount":20000,"expected_journal_version":%d,"reason":"Koreksi sebagian"}`, versi), cookiesMgr, csrfMgr, "rev-1")
+		fmt.Sprintf(`{"amount":20000,"expected_journal_version":%d,"reason":"Koreksi sebagian"}`, versi), cookiesSA, csrfSA, "rev-1")
 	if status != http.StatusOK || num(dataObj(res)["reversed_amount"]) != 20000 || num(dataObj(res)["active_amount"]) != 40000 {
 		t.Fatalf("reversal parsial salah: %d (%v)", status, res)
 	}
@@ -758,7 +758,7 @@ func TestPGDepositReversalAdmin(t *testing.T) {
 		t.Fatalf("saldo setelah reversal 20000 harus 60000, dapat %d", saldo)
 	}
 	status, res = depositReq(t, http.MethodPost, url,
-		fmt.Sprintf(`{"amount":50000,"expected_journal_version":%d,"reason":"Terlalu besar"}`, versi), cookiesMgr, csrfMgr, "rev-2")
+		fmt.Sprintf(`{"amount":50000,"expected_journal_version":%d,"reason":"Terlalu besar"}`, versi), cookiesSA, csrfSA, "rev-2")
 	if status != http.StatusConflict || errCode(res) != "REVERSAL_EXCEEDS_AVAILABLE" {
 		t.Fatalf("reversal melebihi bagian aktif harus 409 REVERSAL_EXCEEDS_AVAILABLE, dapat %d (%v)", status, res)
 	}
@@ -766,11 +766,11 @@ func TestPGDepositReversalAdmin(t *testing.T) {
 	// Reverse seluruh sisa aktif. Retry dengan key/payload sama harus replay,
 	// tanpa kredit kedua. Sumber transaksi dan audit tetap terhubung.
 	fullBody := fmt.Sprintf(`{"amount":40000,"expected_journal_version":%d,"reason":"Batalkan seluruh sisa alokasi"}`, versi)
-	status, full := depositReq(t, http.MethodPost, url, fullBody, cookiesMgr, csrfMgr, "rev-full")
+	status, full := depositReq(t, http.MethodPost, url, fullBody, cookiesSA, csrfSA, "rev-full")
 	if status != http.StatusOK || num(dataObj(full)["reversed_amount"]) != 60000 || num(dataObj(full)["active_amount"]) != 0 {
 		t.Fatalf("reversal seluruh sisa salah: %d (%v)", status, full)
 	}
-	status, res = depositReq(t, http.MethodPost, url, fullBody, cookiesMgr, csrfMgr, "rev-full")
+	status, res = depositReq(t, http.MethodPost, url, fullBody, cookiesSA, csrfSA, "rev-full")
 	if status != http.StatusOK || dataObj(res)["replayed"] != true {
 		t.Fatalf("retry reversal seluruh harus replay, dapat %d (%v)", status, res)
 	}
@@ -795,7 +795,7 @@ func TestPGDepositReversalAdmin(t *testing.T) {
 	}
 	pasangPointerVerifikasiDone(t, f.pool, f.adminSA, f.bankDefault, orderID, "2026-10-3001", 0)
 	status, res = depositReq(t, http.MethodPost, url,
-		fmt.Sprintf(`{"amount":10000,"expected_journal_version":%d,"reason":"Setelah Done"}`, versi), cookiesMgr, csrfMgr, "rev-3")
+		fmt.Sprintf(`{"amount":10000,"expected_journal_version":%d,"reason":"Setelah Done"}`, versi), cookiesSA, csrfSA, "rev-3")
 	if status != http.StatusConflict || errCode(res) != "ORDER_ALREADY_DONE" {
 		t.Fatalf("reversal order Done harus 409 ORDER_ALREADY_DONE, dapat %d (%v)", status, res)
 	}

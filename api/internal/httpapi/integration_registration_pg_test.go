@@ -47,9 +47,9 @@ func TestPGPendaftaranAkunCabangLengkapDanBisaLogin(t *testing.T) {
 	// Cabang baru tanpa akun; token dibuat lewat API admin (F1-06) sehingga
 	// kedua kartu benar-benar bertemu di satu alur.
 	branch := insertBranch(t, ctx, f.pool, "Grahita Cabang Registrasi", "Kepala Registrasi", "cabang-reg@example.test", true)
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost,
-		f.srv.URL+"/api/v1/admin/branches/"+branch+"/token", "", cookiesMgr, csrfMgr)
+		f.srv.URL+"/api/v1/admin/branches/"+branch+"/token", "", cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("generate token harus 200, dapat %d (%v)", status, body)
 	}
