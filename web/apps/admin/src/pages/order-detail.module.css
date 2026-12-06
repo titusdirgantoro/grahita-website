@@ -1,38 +1,85 @@
 .page { min-width: 0; }
 .header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  margin: 0 -32px;
-  padding: 16px 32px;
+  padding: 4px 0 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  background: rgb(17 13 48 / .94);
-  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
 .heading { display: grid; gap: 6px; min-width: 0; flex: 1 1 300px; }
 .breadcrumb { color: var(--text-muted); font-size: 13px; }
-.breadcrumb a { color: var(--primary); text-decoration: none; }
+.breadcrumb a {
+  display: inline-flex; align-items: center; min-height: 44px; margin-right: 4px;
+  color: var(--primary); text-decoration: none;
+}
 .breadcrumb a:hover { text-decoration: underline; }
 .titleRow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .titleRow h1 { font-size: 24px; line-height: 32px; font-weight: 700; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions button { min-height: 44px; max-width: 100%; }
 .reviewAction { color: var(--danger-fg); border-color: #6e2d52; }
-.content { padding: 24px 0 32px; display: grid; gap: 20px; }
-.progress {
-  list-style: none; margin: 0; padding: 16px 20px;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+.content { padding: 16px 0 32px; display: grid; gap: 16px; }
+.summary {
+  display: grid;
+  gap: 10px;
+  padding: clamp(12px, 2.2vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
 }
-.progress li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.metrics, .contact {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.metrics dt, .contact dt {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.metrics dd, .contact dd {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.metrics .total {
+  font-size: clamp(19px, 2.2vw, 26px);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.reviewReason, .due {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.due { color: var(--text-muted); }
+.reviewReason { color: var(--danger-fg); }
+.paymentJump {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.paymentJump:hover { background: var(--surface-sunken); }
+.progress {
+  list-style: none; margin: 0; padding: 12px clamp(10px, 2vw, 16px);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  background: var(--surface-sunken); border: 1px solid var(--line); border-radius: 12px;
+}
+.progress li { display: flex; align-items: flex-start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .progress strong { display: block; font-size: 13px; line-height: 19px; font-weight: 600; }
 .progress small { display: block; color: var(--text-muted); font-size: 12px; line-height: 17px; }
 .stepMark {
-  flex: none; width: 30px; height: 30px; display: grid; place-items: center;
+  flex: none; width: 24px; height: 24px; display: grid; place-items: center;
   border: 2px solid var(--line); border-radius: 50%; font-size: 13px; font-weight: 700;
   color: var(--text-muted);
 }
@@ -43,11 +90,11 @@
 .progress [data-state="waiting"] strong { color: var(--text-muted); }
 .columns { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); gap: 20px; align-items: start; }
 .primary, .secondary { min-width: 0; }
-.secondary { display: grid; gap: 20px; }
+.secondary { display: grid; gap: 16px; scroll-margin-top: 16px; }
 .tabCard { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: clip; }
-.tabs { display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 4px; border-bottom: 1px solid var(--line); }
 .tabs button {
-  flex: none; padding: 14px 10px; min-height: 48px; border: 0;
+  min-width: 0; padding: 10px 4px; min-height: 48px; border: 0;
   border-bottom: 2px solid transparent; background: transparent;
   color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
@@ -56,12 +103,18 @@
 .tabs button:focus-visible { outline-offset: -4px; }
 .section { padding: 20px; min-width: 0; }
 .section + .section { border-top: 1px solid var(--line); }
-.items { padding: 0 20px 20px; min-width: 0; }
-.items > [role="region"] { border: 1px solid var(--line); border-radius: 14px; margin: 0; padding: 0 8px; }
-.items th { background: #1b1543; padding-top: 10px; }
-.items td { padding-block: 12px; }
-.branchNote { margin-top: 20px; padding: 12px 14px; border-radius: 14px; background: #18133f; }
+.items { min-width: 0; border-bottom: 1px solid var(--line); }
+.branchNote { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .branchNote p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.document {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  overflow-wrap: anywhere;
+}
+.document button { min-height: 44px; }
 .proofs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .proofs li { padding: 16px; background: #1b1543; border: 1px solid var(--line); border-radius: 14px; display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
 .proofs li > div { min-width: 0; }
@@ -73,6 +126,7 @@
 .aiMatch { background: #172c35; border-color: #29544d; }
 .aiMatch :global(.muted) { color: #a7d3c3; }
 .secondary form { display: grid; gap: 12px; }
+.proofForm { margin-top: 16px; }
 .secondary form > button { justify-self: end; max-width: 100%; }
 .secondary input[type="file"] { min-width: 0; max-width: 100%; }
 .paymentBar { display: flex; height: 10px; gap: 2px; border-radius: 999px; overflow: hidden; margin: 0 0 16px; background: var(--surface-sunken); }
@@ -88,19 +142,16 @@
   .progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 899px) {
-  .header { margin: 0 -16px; padding: 14px 16px; position: relative; }
   .columns { grid-template-columns: 1fr; }
   .content { padding-top: 16px; }
-  .progress { gap: 14px; padding: 16px; }
   .actions { width: 100%; }
   .actions button { flex: 1 1 auto; }
+  .section { padding: 14px; }
 }
 @media (max-width: 399px) {
-  .progress { grid-template-columns: 1fr; }
   .proofs li { flex-wrap: wrap; }
 }
 @media print {
-  .header { position: static; }
   .tabs { display: none; }
   .tabCard [hidden] { display: block; }
   .columns { grid-template-columns: 1fr; }
@@ -118,17 +169,20 @@
   .quickSearch { width: min(340px, calc(100vw - 160px)); }
   .quickSearch kbd { display: none; }
 }
-@media (min-width: 900px) {
-  /* Thirteen production columns remain available in a keyboard-scrollable table. */
-  .items table { min-width: 1180px; }
-  .items table thead { display: table-header-group; }
-  .items table tbody tr { display: table-row; }
-  .items table tbody td { display: table-cell; height: auto; padding: 12px 10px; border-bottom: 1px solid var(--line); overflow-wrap: normal; text-align: left; }
-  .items table tbody td:global(.num) { text-align: right; white-space: nowrap; }
-  .items table tbody td::before { display: none; }
-}
-
 .section ol { list-style: none; margin: 0; padding-left: 6px; gap: 0; }
 .section ol li { position: relative; padding: 0 0 20px 20px; border-left: 2px solid var(--line); }
 .section ol li:last-child { padding-bottom: 0; border-color: transparent; }
 .section ol li::before { content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #9873d2; left: -6px; top: 5px; }
+
+.depositApproved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3, 0.75rem);
+  font-weight: 600;
+}
+
+.depositApproved svg {
+  color: var(--success);
+  flex-shrink: 0;
+}

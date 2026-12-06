@@ -35,6 +35,14 @@ type fakeRepo struct {
 	rentang [][2]string
 }
 
+func (f *fakeRepo) HasilHarian(context.Context, Query) ([]Titik, error) {
+	return nil, nil
+}
+
+func (f *fakeRepo) HasilCabang(context.Context, Query) ([]BarisPeringkat, error) {
+	return nil, nil
+}
+
 func (f *fakeRepo) Ringkasan(_ context.Context, q Query) (HitunganPeriode, error) {
 	f.last = q
 	f.panggilan++
@@ -136,7 +144,7 @@ func TestRentangPeriodeMengikutiPrototypeDanZonaWIB(t *testing.T) {
 	for _, k := range kasus {
 		repo := &fakeRepo{}
 		svc := newSvc(repo)
-		d, err := svc.Get(context.Background(), manager(), Filter{Periode: k.periode})
+		d, err := svc.Get(context.Background(), superadmin(), Filter{Periode: k.periode})
 		if err != nil {
 			t.Fatalf("periode %s: %v", k.periode, err)
 		}
@@ -163,7 +171,7 @@ func TestBatasHariBisnisAsiaJakarta(t *testing.T) {
 		repo := &fakeRepo{}
 		var c clock.Clock = clock.Fixed(k.utc)
 		svc := NewService(repo, WithClock(c))
-		d, err := svc.Get(context.Background(), manager(), Filter{Periode: PeriodeHari})
+		d, err := svc.Get(context.Background(), superadmin(), Filter{Periode: PeriodeHari})
 		if err != nil {
 			t.Fatalf("jam %s: %v", k.utc, err)
 		}
@@ -174,55 +182,10 @@ func TestBatasHariBisnisAsiaJakarta(t *testing.T) {
 	}
 }
 
-func TestManagerTidakMenerimaNilaiRupiah(t *testing.T) {
-	repo := &fakeRepo{
-		periode: HitunganPeriode{
-			Jumlah: 4, Nilai: 900000,
-			TerverifikasiJumlah: 2, TerverifikasiNilai: 400000,
-			MenungguJumlah: 1, MenungguNilai: 250000,
-			PerluReviewJumlah: 1, PerluReviewNilai: 250000,
-		},
-		tren:      []Titik{{Kunci: "2026-10", Jumlah: 4, Nilai: 900000}},
-		harian:    []Titik{{Kunci: "2026-10-07", Jumlah: 4, Nilai: 900000}},
-		peringkat: []BarisPeringkat{{BranchID: "b-1", Nama: "Bandung", Jumlah: 4, Nilai: 900000}},
-	}
-	svc := newSvc(repo)
-	d, err := svc.Get(context.Background(), manager(), Filter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if d.Ringkasan.Jumlah != 4 {
-		t.Errorf("jumlah manager: %d", d.Ringkasan.Jumlah)
-	}
-	for nama, m := range map[string]Metrik{
-		"ringkasan":     d.Ringkasan,
-		"terverifikasi": d.Pembayaran.Terverifikasi,
-		"menunggu":      d.Pembayaran.Menunggu,
-		"perlu_review":  d.Pembayaran.PerluReview,
-	} {
-		if m.Nilai != nil {
-			t.Errorf("%s: Manager tidak boleh menerima nilai rupiah", nama)
-		}
-	}
-	for _, titik := range append(append([]TitikTren{}, d.TrenBulanan...), d.Harian...) {
-		if titik.Nilai != nil {
-			t.Errorf("titik %s: Manager tidak boleh menerima nilai rupiah", titik.Kunci)
-		}
-	}
-	for _, p := range d.PeringkatCabang {
-		if p.Nilai != nil {
-			t.Errorf("peringkat %s: Manager tidak boleh menerima nilai rupiah", p.Nama)
-		}
-	}
-
-	// Kunci `nilai` tidak boleh ada sama sekali pada JSON Manager.
-	raw, err := json.Marshal(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(raw), `"nilai"`) {
-		t.Errorf("respons Manager masih memuat kunci nilai: %s", raw)
+func TestManagerTidakBolehMembukaDashboard(t *testing.T) {
+	svc := newSvc(&fakeRepo{})
+	if _, err := svc.Get(context.Background(), manager(), Filter{}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("dashboard Manager harus ditolak: %v", err)
 	}
 }
 
@@ -270,7 +233,7 @@ func TestCabangDitolakDanFilterTidakDikenalDitolak(t *testing.T) {
 		{Cabang: "bukan-uuid"},
 	}
 	for _, f := range kasus {
-		_, err := svc.Get(context.Background(), manager(), f)
+		_, err := svc.Get(context.Background(), superadmin(), f)
 		if !errors.Is(err, ErrFilterInvalid) {
 			t.Errorf("filter %+v harus ditolak, dapat %v", f, err)
 		}
@@ -284,7 +247,7 @@ func TestFilterCabangSemuaDianggapTanpaFilter(t *testing.T) {
 	for _, nilai := range []string{"", " ", "semua", "SEMUA", "all"} {
 		repo := &fakeRepo{}
 		svc := newSvc(repo)
-		if _, err := svc.Get(context.Background(), manager(), Filter{Cabang: nilai}); err != nil {
+		if _, err := svc.Get(context.Background(), superadmin(), Filter{Cabang: nilai}); err != nil {
 			t.Fatalf("cabang %q: %v", nilai, err)
 		}
 		if repo.last.BranchID != "" {
@@ -294,7 +257,7 @@ func TestFilterCabangSemuaDianggapTanpaFilter(t *testing.T) {
 	repo := &fakeRepo{}
 	svc := newSvc(repo)
 	id := "3f2a1c9e-1111-4222-8333-444455556666"
-	if _, err := svc.Get(context.Background(), manager(), Filter{Cabang: id}); err != nil {
+	if _, err := svc.Get(context.Background(), superadmin(), Filter{Cabang: id}); err != nil {
 		t.Fatal(err)
 	}
 	if repo.last.BranchID != id {
@@ -305,7 +268,7 @@ func TestFilterCabangSemuaDianggapTanpaFilter(t *testing.T) {
 func TestChipDenganKunciStabil(t *testing.T) {
 	repo := &fakeRepo{chip: HitunganChip{Menunggu: 3, PerluReview: 1, EmailGagal: 4}}
 	svc := newSvc(repo, WithEmailGagal(sumberEmailGagal{ids: []string{"a", "b"}}))
-	d, err := svc.Get(context.Background(), manager(), Filter{})
+	d, err := svc.Get(context.Background(), superadmin(), Filter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +294,7 @@ func TestChipDenganKunciStabil(t *testing.T) {
 func TestEmailGagalGagalTertutupTanpaSumber(t *testing.T) {
 	repo := &fakeRepo{}
 	svc := newSvc(repo)
-	if _, err := svc.Get(context.Background(), manager(), Filter{}); err != nil {
+	if _, err := svc.Get(context.Background(), superadmin(), Filter{}); err != nil {
 		t.Fatal(err)
 	}
 	if repo.last.EmailGagalIDs == nil || len(repo.last.EmailGagalIDs) != 0 {
@@ -377,7 +340,7 @@ func TestTrenBulananDuaBelasBatangTerisiNol(t *testing.T) {
 func TestHarianSampaiHariIniTerisiNol(t *testing.T) {
 	repo := &fakeRepo{harian: []Titik{{Kunci: "2026-10-07", Jumlah: 3}}}
 	svc := newSvc(repo)
-	d, err := svc.Get(context.Background(), manager(), Filter{Periode: PeriodeTahun})
+	d, err := svc.Get(context.Background(), superadmin(), Filter{Periode: PeriodeTahun})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,5 +418,18 @@ func TestPembandingMengikutiPrevRangePrototype(t *testing.T) {
 		if len(repo.rentang) != 4 || repo.rentang[1] != k.pembanding || repo.rentang[2] != k.bulanLaluPenuh || repo.rentang[3] != k.bulanLaluSD {
 			t.Errorf("%s: rentang ringkasan %v", k.nama, repo.rentang)
 		}
+	}
+}
+
+func TestRingkasHasilMengisiHariTanpaProduk(t *testing.T) {
+	awal := time.Date(2026, 12, 1, 0, 0, 0, 0, clock.Jakarta())
+	got := ringkasHasil(Query{Dari: awal, Sampai: awal.AddDate(0, 0, 2)},
+		[]Titik{{Kunci: "2026-12-01", Jumlah: 7}, {Kunci: "2026-12-03", Jumlah: 2}},
+		[]BarisPeringkat{{BranchID: "b2", Nama: "Cabang B", Jumlah: 9}})
+	if got.Total != 9 || len(got.Harian) != 3 || got.Harian[1].Jumlah != 0 {
+		t.Fatalf("jumlah dan deret harian salah: %+v", got)
+	}
+	if len(got.Cabang) != 1 || got.Cabang[0].BranchID != "b2" || got.Cabang[0].Jumlah != 9 {
+		t.Fatalf("peringkat cabang salah: %+v", got.Cabang)
 	}
 }

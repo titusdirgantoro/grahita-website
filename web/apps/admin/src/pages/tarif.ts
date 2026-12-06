@@ -1,8 +1,8 @@
 /**
- * Komponen tarif sel matriks harga: HJM, P1, dan SPV
+ * Komponen tarif sel matriks harga: HJM, PI, dan SPV
  * (docs/design/master-impact-import.md §7).
  *
- * API menyimpan P1 sebagai rasio desimal 0–1 ("0.1"), sedangkan admin
+ * API menyimpan PI sebagai rasio desimal 0–1 ("0.1"), sedangkan admin
  * mengetik persen ("10" atau "2,5"). Konversi dilakukan dengan menggeser titik
  * desimal, bukan aritmetika float, supaya rasio yang dikirim persis sama
  * dengan yang diketik. Pratinjau tarif di sini hanya bantuan tampilan: tarif
@@ -38,7 +38,7 @@ export function rasioKePersen(rasio: string): string {
 }
 
 /**
- * hitungTarif menghitung round_half_up(HJM + HJM × P1 + SPV) ke Rupiah, sama
+ * hitungTarif menghitung round_half_up(HJM + HJM × PI + SPV) ke Rupiah, sama
  * seperti server (pembulatan sekali setelah ketiga komponen dijumlahkan).
  */
 export function hitungTarif(hjm: number, rasio: string, spv: number, express = 0): number | null {

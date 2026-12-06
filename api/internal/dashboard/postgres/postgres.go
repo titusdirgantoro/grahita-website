@@ -179,3 +179,29 @@ func (r *Repo) ProdukTerlaris(ctx context.Context, q dashboard.Query) ([]dashboa
 	}
 	return out, nil
 }
+
+func (r *Repo) HasilHarian(ctx context.Context, q dashboard.Query) ([]dashboard.Titik, error) {
+	rows, err := r.q.DashboardHasilHarian(ctx, sqlc.DashboardHasilHarianParams{
+		Dari: q.Dari, Sampai: q.Sampai, BranchID: pgtypes.UUID(q.BranchID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	points := make([]dashboard.Titik, 0, len(rows))
+	for _, row := range rows {
+		points = append(points, dashboard.Titik{Kunci: row.Kunci, Jumlah: row.Jumlah})
+	}
+	return points, nil
+}
+
+func (r *Repo) HasilCabang(ctx context.Context, q dashboard.Query) ([]dashboard.BarisPeringkat, error) {
+	rows, err := r.q.DashboardHasilCabang(ctx, sqlc.DashboardHasilCabangParams{Dari: q.Dari, Sampai: q.Sampai})
+	if err != nil {
+		return nil, err
+	}
+	ranking := make([]dashboard.BarisPeringkat, 0, len(rows))
+	for _, row := range rows {
+		ranking = append(ranking, dashboard.BarisPeringkat{BranchID: row.BranchID, Nama: row.Nama, Jumlah: row.Jumlah})
+	}
+	return ranking, nil
+}

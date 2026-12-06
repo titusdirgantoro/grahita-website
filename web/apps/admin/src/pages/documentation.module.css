@@ -87,6 +87,144 @@
   padding: 12px 14px;
 }
 
+.screenshots {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.screenshot {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-sunken);
+}
+
+.screenshot > summary {
+  align-content: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  color: var(--ink);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.screenshot > summary:hover,
+.screenshot > summary:active {
+  background: var(--surface);
+  text-decoration: underline;
+}
+
+.screenshot > summary:focus-visible,
+.screenshotLink:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.screenshotFigure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: clamp(14px, 3vw, 22px);
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 0 0 11px 11px;
+}
+
+.screenshotFrame {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.screenshotFrame img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.screenshotMarker {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid #ffcb05;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #17101e;
+}
+
+.screenshotMarker > span,
+.screenshotLegend li > span {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #17101e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.screenshotMarker > span {
+  position: absolute;
+  top: -6px;
+  left: -13px;
+  border: 1px solid #fff;
+}
+
+.screenshotCaption {
+  width: 100%;
+  max-width: 74ch;
+  font-size: 14px;
+}
+
+.screenshotLegend {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.screenshotLegend li {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.screenshotLegend strong {
+  color: var(--ink);
+}
+
+.screenshotLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  color: var(--ink);
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.screenshotLink:hover,
+.screenshotLink:active {
+  text-decoration-thickness: 2px;
+}
+
+@media (max-width: 520px) {
+  .screenshotMarker > span {
+    top: -6px;
+    left: -9px;
+    width: 15px;
+    height: 15px;
+    font-size: 10px;
+  }
+}
+
 .techGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -57,9 +57,10 @@ func ribuan(n int64) string {
 	return s
 }
 
-// ErrProofRequired dikembalikan bila bagian pesanan yang dibayar transfer
-// dikirim tanpa satu pun bukti: seluruh pesanan non-C&C, atau sisa pesanan C&C
-// yang tidak tertutup saldo deposit (PRD CP-ORD-04, CP-CNC-02).
+// ErrTempoDepositAmount reports an invalid part of a Tempo payment.
+var ErrTempoDepositAmount = fmt.Errorf("%w: nominal Deposit untuk Tempo melebihi saldo atau total pesanan", ErrInvalidData)
+
+// ErrProofRequired reports that a transfer balance has no proof.
 var ErrProofRequired = fmt.Errorf("%w: pesanan wajib disertai minimal satu bukti transfer", ErrInvalidData)
 
 // SubmitInput adalah pilihan yang datang dari klien saat submit. Server
@@ -68,7 +69,8 @@ var ErrProofRequired = fmt.Errorf("%w: pesanan wajib disertai minimal satu bukti
 type SubmitInput struct {
 	// PaymentMode dipilih untuk satu pesanan: transfer, deposit, atau tempo.
 	// Kosong hanya diterima bila cabang punya tepat satu opsi (klien lama).
-	PaymentMode string
+	PaymentMode        string
+	TempoDepositAmount int64
 	// ExpectedJournalVersion adalah versi saldo deposit yang dilihat cabang
 	// C&C saat menekan Kirim (GET /deposit); wajib untuk cabang C&C dan
 	// diabaikan untuk cabang lain. Bila saldo sudah berubah, submit ditolak
@@ -134,11 +136,12 @@ type SubmitRequest struct {
 	ActorID string
 	// IsCNC adalah flag cabang yang dibaca server: pesanan dibayar dari saldo
 	// deposit sebanyak PotonganDeposit (CP-CNC-02).
-	IsCNC        bool
-	IsTempo      bool
-	TanggalBayar int
+	IsCNC              bool
+	IsTempo            bool
+	TanggalBayar       int
+	TempoDepositAmount int64
 	// ExpectedJournalVersion adalah versi saldo deposit yang dilihat cabang;
-	// hanya berarti bila IsCNC.
+	// berlaku untuk Deposit dan pembayaran Tempo yang memakai Deposit.
 	ExpectedJournalVersion int64
 	// Tanggal adalah tanggal bisnis submit (tengah malam WIB, BR-04/BR-11).
 	Tanggal time.Time
@@ -178,6 +181,7 @@ type SubmitLine struct {
 	PIPerPcs       int64
 	ExpressPerPcs  int64
 	UseExpress     bool
+	ServiceLevel   string
 	SPVPerPcs      int64
 	AdaHargaCabang bool
 }
@@ -192,6 +196,7 @@ type SnapshotSubmit struct {
 	PIRatio       string
 	PIPerPcs      int64
 	ExpressPerPcs int64
+	ServiceFee    int64
 	SPVPerPcs     int64
 }
 
@@ -253,9 +258,13 @@ func SiapkanSubmit(lines []SubmitLine, biayaPackaging int64) ([]SnapshotSubmit, 
 			if !l.ProdukAda || !l.ProdukAktif || !l.AdaHargaCabang {
 				return nil, fmt.Errorf("%w: baris %d", ErrProductNotSold, i+1)
 			}
+			fee, err := serviceFee(l.ServiceLevel)
+			if err != nil {
+				return nil, err
+			}
 			harga := l.HargaCabang
 			expressPerPcs := l.ExpressPerPcs
-			if !l.UseExpress {
+			if !l.UseExpress || l.ServiceLevel != "" {
 				harga -= expressPerPcs
 				expressPerPcs = 0
 			}
@@ -268,6 +277,9 @@ func SiapkanSubmit(lines []SubmitLine, biayaPackaging int64) ([]SnapshotSubmit, 
 				sertifikat++
 			} else {
 				reguler++
+			}
+			if _, err := lineSubtotal(l.Qty, harga, fee); err != nil {
+				return nil, err
 			}
 			nama := l.ProdukNama
 			if nama == "" {
@@ -283,6 +295,7 @@ func SiapkanSubmit(lines []SubmitLine, biayaPackaging int64) ([]SnapshotSubmit, 
 				PIRatio:       l.PIRatio,
 				PIPerPcs:      l.PIPerPcs,
 				ExpressPerPcs: expressPerPcs,
+				ServiceFee:    fee,
 				SPVPerPcs:     l.SPVPerPcs,
 			})
 		default:
@@ -385,7 +398,10 @@ func (s *Service) Submit(ctx context.Context, actor auth.Actor, id string, in Su
 	}
 	cabangCNC, cabangTempo := mode == "deposit", mode == "tempo"
 	var expectedJournal int64
-	if cabangCNC {
+	if in.TempoDepositAmount < 0 || (in.TempoDepositAmount > 0 && !cabangTempo) {
+		return Order{}, ErrTempoDepositAmount
+	}
+	if cabangCNC || in.TempoDepositAmount > 0 {
 		if in.ExpectedJournalVersion == nil || *in.ExpectedJournalVersion < 0 {
 			return Order{}, ErrDepositVersionRequired
 		}
@@ -429,6 +445,7 @@ func (s *Service) Submit(ctx context.Context, actor auth.Actor, id string, in Su
 		IsCNC:                  cabangCNC,
 		IsTempo:                cabangTempo,
 		TanggalBayar:           tanggalBayar,
+		TempoDepositAmount:     in.TempoDepositAmount,
 		ExpectedJournalVersion: expectedJournal,
 		Tanggal:                tanggal,
 		BiayaPackaging:         biaya,

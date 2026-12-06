@@ -183,7 +183,7 @@ export function BerandaPage() {
             <Card>
               <div className={styles.kpi}>
                 <div>
-                  <p className={styles.lbl}>Total belanja bulan ini</p>
+                  <p className={styles.lbl}>Total Pesanan Bulan Ini</p>
                   <p className={`${styles.val} tabular`} data-testid="kpi-total-periode">
                     {rupiah.format(r.totalIni)}
                   </p>
@@ -257,7 +257,7 @@ export function BerandaPage() {
                 <span className={styles.sub}>
                   {r.menunggu.length > 0
                     ? "Admin Pusat sedang meninjau pesanan Anda."
-                    : "Invoice tersedia di Riwayat invoice setelah pesanan disetujui dan dokumen terbit."}
+                    : "Invoice tersedia dari detail pesanan setelah pesanan disetujui dan dokumen terbit."}
                 </span>
               </span>
             </button>
@@ -327,7 +327,7 @@ export function BerandaPage() {
                     <tr key={o.id}>
                       <td>
                         <b className="tabular">{o.nomor ?? "Draft"}</b>
-                        {o.is_cnc ? <Badge tone="cnc">C&amp;C</Badge> : null}
+                        {o.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
                       </td>
                       <td className="tabular muted">{tanggalRingkas(o.tanggal)}</td>
                       <td className="num">

@@ -20,7 +20,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   children?: ReactNode;
 }
 
-/** Badge meniru `.badge` + `b-*` prototype (status pesanan, C&C, revisi). */
+/** Badge meniru `.badge` + `b-*` prototype (status pesanan, Deposit, revisi). */
 export function Badge({ tone = "neutral", icon, children, className, ...rest }: BadgeProps) {
   return (
     <span className={cn(styles.badge, styles[tone], className)} {...rest}>

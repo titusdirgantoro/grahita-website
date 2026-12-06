@@ -62,6 +62,28 @@ func TestPDFBanyakBarisDenganGotenberg(t *testing.T) {
 			o.Lines = append(o.Lines, Line{LineNo: 2, Jenis: "packaging", Nama: "Biaya packaging",
 				Qty: 1, HargaSatuan: 4500, Subtotal: 4500})
 		}
+		if count == 22 {
+			// Angka yang lebar dan jadwal Tempo revisi harus tetap terbaca.
+			line := &o.Lines[count-1]
+			o.Total -= line.Subtotal
+			line.HargaSatuan = 125_000_000
+			line.HargaDasar = line.HargaSatuan
+			line.Qty = 10
+			line.Produksi = 1_250_000_000
+			line.PI = 62_500_000
+			line.Express = 150_000
+			line.BeaSPV = 150_000
+			line.Subtotal = line.Produksi + line.PI + line.Express + line.BeaSPV
+			o.Total += line.Subtotal
+			o.IsTempo = true
+			o.Versi = 2
+			o.TempoInitialPaid = 100_000_000
+			o.TempoDueDate = o.Tanggal.AddDate(0, 0, 21)
+			o.TempoDueParts = []TempoDuePart{
+				{DueDate: o.TempoDueDate, Amount: 500_000_000},
+				{DueDate: o.TempoDueDate.AddDate(0, 1, 0), Amount: o.Total - 500_000_000},
+			}
+		}
 		for _, doc := range []struct {
 			name string
 			html func(Order) ([]byte, error)

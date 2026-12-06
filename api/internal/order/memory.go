@@ -295,10 +295,13 @@ func (m *Memory) Submit(_ context.Context, req SubmitRequest) (Order, error) {
 	if o.Status != StatusDraft {
 		return Order{}, ErrLocked
 	}
-	if !req.IsCNC && m.proofs[o.ID] < 1 {
+	if !req.IsCNC && !req.IsTempo && m.proofs[o.ID] < 1 {
 		return Order{}, ErrProofRequired
 	}
-	if req.IsCNC && req.ExpectedJournalVersion != m.versiSaldo[o.BranchID] {
+	if req.IsTempo && m.proofs[o.ID] > 0 {
+		return Order{}, ErrTempoProofConflict
+	}
+	if (req.IsCNC || req.TempoDepositAmount > 0) && req.ExpectedJournalVersion != m.versiSaldo[o.BranchID] {
 		return Order{}, ErrDepositChanged
 	}
 
@@ -313,6 +316,7 @@ func (m *Memory) Submit(_ context.Context, req SubmitRequest) (Order, error) {
 			NamaLama:     l.Nama,
 			NamaInstansi: l.NamaInstansi,
 			UseExpress:   l.UseExpress,
+			ServiceLevel: l.ServiceLevel,
 		}
 		if l.Jenis == JenisProduct {
 			if p, ok := dijual[l.ProductID]; ok {
@@ -334,17 +338,23 @@ func (m *Memory) Submit(_ context.Context, req SubmitRequest) (Order, error) {
 		return Order{}, err
 	}
 	var potong int64
-	if req.IsCNC {
+	if req.IsCNC || req.TempoDepositAmount > 0 {
 		var total int64
 		for _, sn := range snapshots {
 			for _, l := range o.Lines {
 				if l.LineNo == sn.LineNo {
-					total += int64(l.Qty) * sn.HargaSatuan
+					total += int64(l.Qty)*sn.HargaSatuan + sn.ServiceFee
 				}
 			}
 		}
 		potong = PotonganDeposit(m.saldo[o.BranchID], total)
-		if total > potong && m.proofs[o.ID] < 1 {
+		if req.IsTempo {
+			if req.TempoDepositAmount > potong {
+				return Order{}, ErrTempoDepositAmount
+			}
+			potong = req.TempoDepositAmount
+		}
+		if req.IsCNC && total > potong && m.proofs[o.ID] < 1 {
 			return Order{}, ErrProofRequired
 		}
 	}
@@ -385,8 +395,9 @@ func (m *Memory) Submit(_ context.Context, req SubmitRequest) (Order, error) {
 
 			o.Lines[i].HargaSatuan = s.HargaSatuan
 			o.Lines[i].ExpressPerPcs = s.ExpressPerPcs
-			o.Lines[i].Express = int64(o.Lines[i].Qty) * s.ExpressPerPcs
-			o.Lines[i].Subtotal = int64(o.Lines[i].Qty) * s.HargaSatuan
+			o.Lines[i].ServiceFee = s.ServiceFee
+			o.Lines[i].Express = int64(o.Lines[i].Qty)*s.ExpressPerPcs + s.ServiceFee
+			o.Lines[i].Subtotal = int64(o.Lines[i].Qty)*s.HargaSatuan + s.ServiceFee
 			o.Lines[i].SerialNumber = serial[s.LineNo]
 		}
 	}
@@ -395,6 +406,7 @@ func (m *Memory) Submit(_ context.Context, req SubmitRequest) (Order, error) {
 	o.Nomor = nomor
 	o.Status = StatusSubmitted
 	o.IsCNC = req.IsCNC
+	o.IsTempo = req.IsTempo
 	o.Tanggal = req.Tanggal.Format(TanggalLayout)
 	if potong > 0 {
 		m.saldo[o.BranchID] -= potong
@@ -465,7 +477,7 @@ func (m *Memory) publik(o Order) Order {
 func hitung(lines []Line) (int64, int64) {
 	var total, item int64
 	for _, l := range lines {
-		total += int64(l.Qty) * l.HargaSatuan
+		total += int64(l.Qty)*l.HargaSatuan + l.ServiceFee
 		if l.Jenis == JenisProduct {
 			item += int64(l.Qty)
 		}

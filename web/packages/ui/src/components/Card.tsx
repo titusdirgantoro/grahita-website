@@ -11,7 +11,7 @@ export interface CardProps {
 
 /** Card adalah `.card` prototype (radius & padding mengikuti token portal). */
 export function Card({ children, className, as: Tag = "div" }: CardProps) {
-  return <Tag className={cn(styles.card, className)}>{children}</Tag>;
+  return <Tag className={cn(styles.card, className)} data-motion="surface">{children}</Tag>;
 }
 
 export interface CardHeadProps {

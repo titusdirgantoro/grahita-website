@@ -15,6 +15,7 @@ import {
   type ShellLink,
 } from "./nav";
 import styles from "./AdminShell.module.css";
+import { useContentEntrance } from "./useContentEntrance";
 
 export interface AdminShellAccount {
   nama: string;
@@ -79,6 +80,7 @@ export function AdminShell({
   topRight,
   profileTo = "/profil",
 }: AdminShellProps) {
+  const contentRef = useContentEntrance(active);
   const [ciut, setCiut] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const layarSempit = useMediaQuery("(max-width: 899px)");
@@ -193,7 +195,7 @@ export function AdminShell({
             <AvatarLink nama={account.nama} href={profileTo} label="Profil" />
           </div>
         </div>
-        <div className={styles.content}>{children}</div>
+        <div ref={contentRef} className={styles.content} data-content-motion>{children}</div>
       </main>
     </div>
   );

@@ -494,6 +494,71 @@ func TestApiSesiTidakBocorAntarSubdomain(t *testing.T) {
 	}
 }
 
+func TestApiLoginDanSesiSesuaiPortal(t *testing.T) {
+	const adminHost = "grahita-admin.example.test"
+	const branchHost = "grahita-branch.example.test"
+	as := newAuthServer(t, func(d *Deps) {
+		d.Config.AppEnv = "production"
+		d.Config.AdminHost = adminHost
+		d.Config.CustomerHost = branchHost
+		d.LoginLimiter = nil
+	})
+	for _, tc := range []struct {
+		nama, host, email, password, forwardedHost string
+		status                                     int
+	}{
+		{"superadmin di Admin", adminHost, "rina@example.test", "rahasia123", "", 200},
+		{"manager di Admin", adminHost, "budi@example.test", "rahasia123", "", 200},
+		{"cabang di Cabang", branchHost, "a@example.test", "rahasia123", "", 200},
+		{"cabang di Admin", adminHost, "a@example.test", "rahasia123", branchHost, 403},
+		{"superadmin di Cabang", branchHost, "rina@example.test", "rahasia123", adminHost, 403},
+		{"manager di Cabang", branchHost, "budi@example.test", "rahasia123", "", 403},
+		{"kata sandi salah", adminHost, "a@example.test", "tidakbenar123", "", 401},
+		{"host tidak dikenal", "lain.example.test", "a@example.test", "rahasia123", branchHost, 403},
+	} {
+		t.Run(tc.nama, func(t *testing.T) {
+			body := `{"email":"` + tc.email + `","password":"` + tc.password + `"}`
+			req := httptest.NewRequest(http.MethodPost, "https://"+tc.host+"/api/v1/auth/login", strings.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Forwarded-Host", tc.forwardedHost)
+			resp := httptest.NewRecorder()
+			as.router.ServeHTTP(resp, req)
+			if resp.Code != tc.status {
+				t.Fatalf("status = %d, ingin %d. Respons: %s", resp.Code, tc.status, resp.Body)
+			}
+
+			var cookie *http.Cookie
+			for _, candidate := range resp.Result().Cookies() {
+				if candidate.Name == testConfig().CookieName && candidate.Value != "" {
+					cookie = candidate
+				}
+			}
+			if (cookie != nil) != (tc.status == http.StatusOK) {
+				t.Fatal("cookie sesi hanya boleh diterbitkan ketika login berhasil")
+			}
+			if cookie == nil {
+				return
+			}
+			otherHost := adminHost
+			if tc.host == adminHost {
+				otherHost = branchHost
+			}
+			for _, check := range []struct {
+				host   string
+				status int
+			}{{otherHost, http.StatusUnauthorized}, {tc.host, http.StatusOK}} {
+				me := httptest.NewRequest(http.MethodGet, "https://"+check.host+"/api/v1/auth/me", nil)
+				me.AddCookie(cookie)
+				result := httptest.NewRecorder()
+				as.router.ServeHTTP(result, me)
+				if result.Code != check.status {
+					t.Errorf("/auth/me di %s = %d, ingin %d", check.host, result.Code, check.status)
+				}
+			}
+		})
+	}
+}
+
 func TestApiCabangNonaktifDanAdminBelumAktifDitolak(t *testing.T) {
 	as := newAuthServer(t, nil)
 
@@ -555,14 +620,19 @@ func TestApiAksesLintasCabangDanRole(t *testing.T) {
 		}
 	}
 
-	// Manager: boleh master cabang, dilarang pengaturan (bank/report/user admin
-	// memakai kapabilitas yang sama-sama tidak dimiliki Manager).
+	// Manager hanya boleh membaca pilihan cabang untuk filter pesanan.
 	cookieMgr, _ := login(t, as.srv, "budi@example.test")
-	status, _, _ = apiReq(t, http.DefaultClient, http.MethodGet, as.srv.URL+"/api/v1/admin/branches", "", cookieMgr, "")
+	status, pilihan, _ := apiReq(t, http.DefaultClient, http.MethodGet, as.srv.URL+"/api/v1/admin/branch-options", "", cookieMgr, "")
 	if status != http.StatusOK {
-		t.Errorf("manager harus boleh master cabang, dapat %d", status)
+		t.Fatalf("manager harus boleh mengambil pilihan cabang, dapat %d", status)
 	}
-	for _, path := range []string{"/api/v1/admin/settings"} {
+	for _, row := range pilihan["data"].([]any) {
+		fields := row.(map[string]any)
+		if len(fields) != 2 || fields["id"] == nil || fields["nama"] == nil {
+			t.Errorf("pilihan cabang tidak boleh memuat master atau saldo: %v", fields)
+		}
+	}
+	for _, path := range []string{"/api/v1/admin/branches", "/api/v1/admin/dashboard", "/api/v1/admin/deposits", "/api/v1/admin/deposits/br-a", "/api/v1/admin/settings"} {
 		status, body, _ := apiReq(t, http.DefaultClient, http.MethodGet, as.srv.URL+path, "", cookieMgr, "")
 		if status != http.StatusForbidden {
 			t.Errorf("manager pada %s harus 403, dapat %d (%v)", path, status, body)

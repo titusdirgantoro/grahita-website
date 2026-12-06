@@ -1,0 +1,102 @@
+.card {
+  min-width: 0;
+  padding: clamp(14px, 2.2vw, 22px);
+}
+
+.list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  min-width: 0;
+  padding: 12px 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-sunken);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-bottom: 10px;
+}
+
+.identity {
+  flex: 1 1 110px;
+  min-width: 0;
+}
+
+.identity h3 {
+  margin: 0 0 2px;
+  color: var(--ink);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.identity p,
+.amount span,
+.meta,
+.costs dt {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  display: grid;
+  justify-items: end;
+  margin-left: auto;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.item details {
+  border-top: 1px solid var(--line);
+}
+
+.item summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.item summary:hover,
+.item summary:active {
+  text-decoration: underline;
+}
+
+.item summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.costs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 14px;
+}
+
+.costs dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  grid-column: 1 / -1;
+  white-space: pre-wrap;
+}

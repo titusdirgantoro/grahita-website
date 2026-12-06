@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/grahita/portal/api/internal/platform/clock"
 )
 
 // Memory adalah repository dokumen in-memory untuk pengujian dan pemakaian
@@ -14,11 +16,13 @@ import (
 // tidak pernah menimpa baris yang sudah ada (unique order_id+jenis+versi) dan
 // mengembalikan baris finalnya.
 type Memory struct {
-	mu     sync.Mutex
-	orders map[string]Order
-	docs   []Document
-	seq    int
-	now    func() time.Time
+	mu               sync.Mutex
+	orders           map[string]Order
+	docs             []Document
+	seq              int
+	now              func() time.Time
+	deliveryNumbers  map[string][2]string
+	deliveryCounters map[string]int
 
 	// SaveErr memaksa SaveAll gagal (dipakai menguji pembersihan objek).
 	SaveErr error
@@ -30,7 +34,24 @@ type Memory struct {
 
 // NewMemory membuat repository dokumen in-memory yang kosong.
 func NewMemory() *Memory {
-	return &Memory{orders: map[string]Order{}, now: time.Now}
+	return &Memory{orders: map[string]Order{}, now: time.Now,
+		deliveryNumbers: map[string][2]string{}, deliveryCounters: map[string]int{}}
+}
+
+func (m *Memory) ReserveDeliveryNumber(_ context.Context, orderID, recipient string) (string, string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if reservation, exists := m.deliveryNumbers[orderID]; exists {
+		return reservation[0], reservation[1], nil
+	}
+	month := clock.PeriodeBulan(m.now())
+	if m.deliveryCounters[month] >= 999 {
+		return "", "", ErrDeliveryNumberLimit
+	}
+	m.deliveryCounters[month]++
+	number := fmt.Sprintf("%s-%03d", month, m.deliveryCounters[month])
+	m.deliveryNumbers[orderID] = [2]string{number, recipient}
+	return number, recipient, nil
 }
 
 // SetOrder menaruh satu snapshot pesanan supaya bisa dirender.

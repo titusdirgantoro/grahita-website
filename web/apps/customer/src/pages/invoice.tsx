@@ -1,5 +1,5 @@
-import { useState, type FormEvent, type ReactElement } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 
 import { ApiClientError, api } from "@grahita/api-client";
 import {
@@ -11,16 +11,15 @@ import {
   Field,
   Input,
   Notice,
-  PageHead,
   SkeletonList,
   Table,
 } from "@grahita/ui";
 
 import { useApi } from "../useApi";
-import styles from "./invoice.module.css";
+import styles from "./branch-workspace.module.css";
 
 /**
- * pInvoice — /invoice (PRD §3.8, §3.10 CP-ORD-10; kartu F1-19).
+ * Riwayat invoice di menu Pesanan (PRD §3.8, §3.10 CP-ORD-10).
  *
  * Daftar riwayat invoice cabang SESI dari GET /api/v1/invoices: nomor,
  * tanggal, total, versi (versi lama tetap tampil setelah revisi), dan tombol
@@ -92,10 +91,8 @@ export function sukuQuery(dari?: string, sampai?: string): string {
 
 /** labelVersi menjelaskan satu baris dokumen invoice (asli/revisi/versi lama). */
 function labelVersi(inv: Invoice): ReactElement {
-  // Tombol Dokumen di baris yang sama sudah bertuliskan "Belum tersedia",
-  // jadi kolom versi cukup tanda kosong seperti nilai kosong lain di portal.
   if (inv.versi_dokumen === null) {
-    return <span className="muted">—</span>;
+    return <span className="muted">Belum terbit</span>;
   }
   return (
     <>
@@ -109,36 +106,15 @@ function labelVersi(inv: Invoice): ReactElement {
   );
 }
 
-export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }) {
-  const navigate = useNavigate();
-  const [dDari, setDDari] = useState(dari ?? "");
-  const [dSampai, setDSampai] = useState(sampai ?? "");
+function useUnduhInvoice() {
   const [galatUnduh, setGalatUnduh] = useState<string | null>(null);
   const [mengunduh, setMengunduh] = useState<string | null>(null);
 
-  const query = sukuQuery(dari, sampai);
-  const { data, memuat, galat } = useApi<Invoice[]>(`/invoices${query}`);
-
-  function terapkan(e: FormEvent) {
-    e.preventDefault();
-    void navigate({
-      to: "/invoice",
-      search: { dari: dDari || undefined, sampai: dSampai || undefined },
-    });
-  }
-
-  function reset() {
-    setDDari("");
-    setDSampai("");
-    void navigate({ to: "/invoice", search: { dari: undefined, sampai: undefined } });
-  }
-
-  async function unduh(inv: Invoice) {
-    if (!inv.dokumen_id) return;
+  async function unduh(id: string) {
     setGalatUnduh(null);
-    setMengunduh(inv.dokumen_id);
+    setMengunduh(id);
     try {
-      const tautan = await api.get<TautanDokumen>(`/documents/${inv.dokumen_id}/download`);
+      const tautan = await api.get<TautanDokumen>(`/documents/${id}/download`);
       window.open(tautan.url, "_blank", "noopener,noreferrer");
     } catch (err) {
       setGalatUnduh(galatPesan(err));
@@ -147,19 +123,38 @@ export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }
     }
   }
 
+  return { galatUnduh, mengunduh, unduh };
+}
+
+export function RiwayatInvoice({ dari, sampai }: { dari?: string; sampai?: string }) {
+  const navigate = useNavigate();
+  const [dDari, setDDari] = useState(dari ?? "");
+  const [dSampai, setDSampai] = useState(sampai ?? "");
+  const { galatUnduh, mengunduh, unduh } = useUnduhInvoice();
+  const query = sukuQuery(dari, sampai);
+  const { data, memuat, galat } = useApi<Invoice[]>(`/invoices${query}`);
+
+  function terapkan(e: FormEvent) {
+    e.preventDefault();
+    void navigate({
+      to: "/pesanan",
+      search: (sekarang) => ({ ...sekarang, tab: "invoice", dari: dDari || undefined, sampai: dSampai || undefined }),
+    });
+  }
+
+  function reset() {
+    setDDari("");
+    setDSampai("");
+    void navigate({ to: "/pesanan", search: (sekarang) => ({ ...sekarang, tab: "invoice", dari: undefined, sampai: undefined }) });
+  }
+
   const jumlahDokumen = (data ?? []).filter((i) => i.dapat_diunduh).length;
 
   return (
-    <>
-      <PageHead
-        title="Riwayat invoice"
-        sub="Semua versi invoice cabang Anda. Unduh setelah pesanan disetujui dan dokumen terbit."
-      />
-
       <div className={styles.stack}>
-        <Card>
+        <Card as="section" className={styles.panel}>
           <CardHead title="Filter periode" />
-          <form className={styles.filter} onSubmit={terapkan}>
+          <form className={styles.filters} onSubmit={terapkan}>
             <Field label="Dari tanggal" htmlFor="inv-dari">
               <Input
                 id="inv-dari"
@@ -176,11 +171,11 @@ export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }
                 onChange={(e) => setDSampai(e.target.value)}
               />
             </Field>
-            <div className={styles.aksiFilter}>
-              <Button type="submit" variant="primary" icon="funnel">
+            <div className={styles.actions}>
+              <Button className={styles.control} type="submit" variant="primary">
                 Terapkan
               </Button>
-              <Button type="button" variant="ghost" onClick={reset}>
+              <Button className={styles.control} type="button" variant="ghost" onClick={reset}>
                 Reset
               </Button>
             </div>
@@ -189,13 +184,13 @@ export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }
 
         {galatUnduh ? <Notice tone="danger">{galatUnduh}</Notice> : null}
 
-        <Card>
+        <Card as="section" className={styles.panel}>
           <CardHead
             title="Daftar invoice"
             tools={
-              data ? (
-                <span className="muted small">
-                  {data.length} baris · {jumlahDokumen} siap diunduh
+              !memuat && !galat && data ? (
+                <span className={styles.footnote}>
+                  {jumlahDokumen} dari {data.length} invoice siap diunduh
                 </span>
               ) : undefined
             }
@@ -210,8 +205,7 @@ export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }
               dan dokumen diterbitkan.
             </EmptyState>
           ) : (
-            <>
-              <Table mobileCards caption="Riwayat invoice cabang">
+              <Table stack="narrow" caption="Riwayat invoice cabang" className={styles.table}>
                 <thead>
                   <tr>
                     <th scope="col">Nomor invoice</th>
@@ -230,9 +224,13 @@ export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }
                   {data.map((inv) => (
                     <tr key={`${inv.order_id}-${inv.versi_dokumen ?? "belum"}`}>
                       <td>
-                        <b className="tabular">{inv.nomor}</b>
-                        {inv.is_cnc ? <Badge tone="cnc">C&amp;C</Badge> : null}
-                        {inv.is_tempo ? <Badge tone="info">Tempo</Badge> : null}
+                        <div className={styles.identity}>
+                          <Link to="/pesanan/$id" params={{ id: inv.order_id }} hash="invoice" className={styles.textLink}>
+                            {inv.nomor}
+                          </Link>
+                          {inv.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
+                          {inv.is_tempo ? <Badge tone="info">Tempo</Badge> : null}
+                        </div>
                       </td>
                       <td className="tabular muted">{tanggalWIB(inv.tanggal)}</td>
                       <td className="num">
@@ -241,22 +239,23 @@ export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }
                       <td>{labelVersi(inv)}</td>
                       <td>
                         <Badge tone={inv.status === "done" ? "success" : "warning"}>
-                          {inv.status === "done" ? "Selesai" : inv.status === "approved_unpaid" ? "Disetujui — belum lunas" : "Menunggu verifikasi"}
+                          {inv.status === "done" ? "Selesai" : inv.status === "approved_unpaid" ? "Disetujui, belum lunas" : "Menunggu verifikasi"}
                         </Badge>
                       </td>
                       <td className="num">
-                        {inv.dapat_diunduh ? (
+                        {inv.dapat_diunduh && inv.dokumen_id ? (
                           <Button
                             variant="secondary"
-                            icon="download-simple"
-                            disabled={mengunduh === inv.dokumen_id}
-                            onClick={() => void unduh(inv)}
+                            className={styles.control}
+                            disabled={!!mengunduh}
+                            onClick={() => inv.dokumen_id && void unduh(inv.dokumen_id)}
                           >
-                            Unduh
+                            {mengunduh === inv.dokumen_id ? "Membuka…" : "Unduh"}
                           </Button>
                         ) : (
                           <Button
                             variant="secondary"
+                            className={styles.control}
                             disabled
                             title="Invoice belum tersedia. Tunggu persetujuan pesanan dan penerbitan dokumen."
                           >
@@ -268,14 +267,77 @@ export function InvoicePage({ dari, sampai }: { dari?: string; sampai?: string }
                   ))}
                 </tbody>
               </Table>
-              <p className="muted small">
-                Tombol Unduh meminta tautan berumur pendek dari server. Invoice yang belum
-                disetujui atau belum selesai dibuat belum dapat diunduh.
-              </p>
-            </>
           )}
         </Card>
       </div>
-    </>
+  );
+}
+
+interface DokumenInvoice {
+  id: string;
+  versi: number;
+}
+
+export function InvoicePesanan({ id, nomor, tanggal, total, versi, siap }: {
+  id: string;
+  nomor?: string;
+  tanggal?: string;
+  total: number;
+  versi: number;
+  siap: boolean;
+}) {
+  const { data, memuat, galat, muatUlang } = useApi<DokumenInvoice[]>(`/orders/${id}/documents`, siap);
+  const { galatUnduh, mengunduh, unduh } = useUnduhInvoice();
+  const hash = useRouterState({ select: (state) => state.location.hash });
+  const bagian = useRef<HTMLDivElement>(null);
+  const dokumen = [...(data ?? [])].sort((a, b) => b.versi - a.versi);
+
+  useEffect(() => {
+    if (hash === "invoice") bagian.current?.scrollIntoView?.();
+  }, [hash]);
+
+  return (
+    <div id="invoice" ref={bagian} tabIndex={-1} className={styles.invoicePanel}>
+    <Card as="section" className={styles.panel}>
+      <CardHead title="Invoice" />
+      {!siap ? (
+        <p className={styles.footnote}>Invoice akan tersedia setelah pesanan disetujui dan dokumen terbit.</p>
+      ) : (
+        <div className={styles.stack}>
+          <dl className={styles.metrics}>
+            <div><dt>Nomor invoice</dt><dd>{nomor}</dd></div>
+            <div><dt>Tanggal</dt><dd>{tanggalWIB(tanggal)}</dd></div>
+            <div><dt>Total terbaru</dt><dd>{rupiah.format(total)}</dd></div>
+          </dl>
+          {galatUnduh ? <Notice tone="danger">{galatUnduh}</Notice> : null}
+          {memuat ? <SkeletonList rows={2} /> : null}
+          {galat ? <Notice tone="danger">{galat}</Notice> : null}
+          {!memuat && !galat && !dokumen.some((d) => d.versi === versi) ? (
+            <div className={styles.actions}>
+              <p className={styles.footnote}>PDF invoice terbaru sedang disiapkan.</p>
+              <Button variant="ghost" className={styles.control} onClick={muatUlang}>Muat ulang</Button>
+            </div>
+          ) : null}
+          {galat ? <div><Button variant="ghost" className={styles.control} onClick={muatUlang}>Coba lagi</Button></div> : null}
+          {dokumen.length > 0 ? (
+            <ul className={styles.invoiceVersions} aria-label="Versi invoice">
+              {dokumen.map((d) => {
+                const label = d.versi === 0 ? "Asli" : `Revisi ${d.versi}`;
+                return (
+                  <li key={d.id}>
+                    <span>{label}{d.versi === versi ? <Badge tone="success">Terbaru</Badge> : null}</span>
+                    <Button variant="secondary" className={styles.control} disabled={!!mengunduh}
+                      aria-label={`Unduh PDF invoice ${label.toLowerCase()}`} onClick={() => void unduh(d.id)}>
+                      {mengunduh === d.id ? "Membuka…" : "Unduh PDF"}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </div>
+      )}
+    </Card>
+    </div>
   );
 }

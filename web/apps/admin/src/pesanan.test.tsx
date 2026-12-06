@@ -193,7 +193,7 @@ function stubPesanan(opsi?: {
   /** Ditunggu sebelum POST /revise menjawab — untuk menguji klik ganda. */
   reviseTertahan?: Promise<unknown>;
   /** Rincian GET /admin/orders/{id}/payment (C4); bawaan transfer saja. */
-  pembayaran?: PembayaranPesanan;
+  pembayaran?: PembayaranPesanan | { deposit_approved: boolean; needs_settlement: boolean };
   pembayaranSetelahAlokasi?: PembayaranPesanan;
   alokasi?: JawabanRevisi[];
   role?: "manager" | "superadmin";
@@ -280,7 +280,7 @@ function stubPesanan(opsi?: {
         }
         return json({ data: {} }, 201);
       }
-      if (url.includes("/admin/branches")) {
+      if (url.includes("/admin/branch-options") || url.includes("/admin/branches")) {
         return json({ data: [{ id: "b1", nama: "Grahita Bandung", is_active: true }] });
       }
       if (url.includes("/admin/prices")) {
@@ -393,7 +393,7 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     render(<RouterProvider router={buatRouter("/pesanan")} />);
     await screen.findByText("2026-10-01");
 
-    fireEvent.click(screen.getByRole("button", { name: "C&C" }));
+    fireEvent.click(screen.getByRole("button", { name: "Deposit" }));
 
     await waitFor(() => {
       expect(panggilan.some((u) => u.includes("cnc=true"))).toBe(true);
@@ -450,13 +450,23 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     expect(screen.getByText("Invoice")).toBeDefined();
   });
 
-  it("tab redesign mempertahankan semua kolom rincian, log dan email serta navigasi keyboard", async () => {
-    stubPesanan({ detail: DETAIL_DONE_UJI });
+  it("kartu item memuat serial dan rincian biaya serta mempertahankan navigasi tab dengan keyboard", async () => {
+    stubPesanan({
+      detail: {
+        ...DETAIL_DONE_UJI,
+        lines: DETAIL_DONE_UJI.lines.map((line) => ({
+          ...line, produksi: 170000, pi: 10000, express: 15000, bea_spv: 5000, keterangan: "Untuk dua peserta",
+        })),
+      },
+    });
     render(<RouterProvider router={buatRouter("/pesanan/" + DETAIL_ID)} />);
     await screen.findByText("Bio Magnetik");
-    const table = screen.getByRole("table", { name: "Order line pesanan" });
-    for (const name of ["No", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs", "Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket"]) {
-      expect(within(table).getByRole("columnheader", { name })).toBeDefined();
+    const items = screen.getByRole("list", { name: "Daftar item pesanan" });
+    expect(within(items).getByText("20261001001")).toBeDefined();
+    expect(within(items).getByText("TK A")).toBeDefined();
+    expect(within(items).getByText("2 pcs")).toBeDefined();
+    for (const name of ["Harga/pcs", "Produksi", "PI", "Layanan", "Bea SPV", "Untuk dua peserta"]) {
+      expect(within(items).getByText(name)).toBeDefined();
     }
     const rincian = screen.getByRole("tab", { name: "Rincian" });
     fireEvent.keyDown(rincian, { key: "ArrowRight" });
@@ -468,7 +478,7 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     fireEvent.keyDown(screen.getByRole("tab", { name: "Riwayat" }), { key: "End" });
     expect(screen.getByRole("button", { name: "Kirim ulang" })).toBeDefined();
     fireEvent.keyDown(screen.getByRole("tab", { name: "Email" }), { key: "Home" });
-    expect(screen.getByRole("table", { name: "Order line pesanan" })).toBeDefined();
+    expect(screen.getByRole("list", { name: "Daftar item pesanan" })).toBeDefined();
     expect(screen.getByDisplayValue("Sudah dihubungi cabang")).toBeDefined();
   });
 
@@ -759,48 +769,26 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     });
   });
 
-  it("pesanan berdeposit wajib rincian settlement: alokasi aktif + split per bukti + Idempotency-Key", async () => {
-    const { posts } = stubPesanan({
-      pembayaran: {
-        order_id: DETAIL_ID,
-        status: "submitted",
-        versi: 0,
-        current_total: 200000,
-        committed_deposit: 50000,
-        remaining_due: 150000,
-        is_lunas: false,
-        allocations: [
-          { id: "al-1", order_version: 0, amount: 50000, reversed_amount: 0, active_amount: 50000, created_at: "2026-10-01T03:10:00Z" },
-          { id: "al-0", order_version: 0, amount: 10000, reversed_amount: 10000, active_amount: 0, created_at: "2026-10-01T03:05:00Z" },
-        ],
-        balance: { branch_id: "b1", available_balance: 10000, journal_version: 7, pending_topup_count: 0, pending_topup_amount_declared: 0 },
-      },
-    });
+  it("Manager mengirim nominal bukti tanpa nominal atau ID alokasi Deposit", async () => {
+    const { posts } = stubPesanan({ pembayaran: { deposit_approved: false, needs_settlement: true } });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     await screen.findByText("Bio Magnetik");
     fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.querySelector('[data-uji="rincian-settlement"]')).not.toBeNull();
-
-    fireEvent.change(within(dialog).getByLabelText(/Disetujui/), { target: { value: "170000" } });
-    fireEvent.change(within(dialog).getByLabelText("Untuk pesanan"), { target: { value: "170000" } });
-    expect(within(dialog).getByText(/Lebih .* dari total pesanan/)).toBeDefined();
-    fireEvent.change(within(dialog).getByLabelText("Untuk pesanan"), { target: { value: "150000" } });
-    expect(within(dialog).getByText(/hanya Superadmin/)).toBeDefined();
-    fireEvent.change(within(dialog).getByLabelText(/Disetujui/), { target: { value: "150000" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
+    expect(dialog.querySelector('[data-uji="rincian-settlement"]')).toBeNull();
+    const nominal = await within(dialog).findByLabelText(/Nominal transfer/);
+    fireEvent.change(nominal, { target: { value: "150000" } });
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
-
     await waitFor(() => expect(posts.some((p) => p.url === URL_VERIFY)).toBe(true));
     const kirim = posts.find((p) => p.url === URL_VERIFY);
-    expect(kirim?.body).toEqual({
+    expect(kirim?.body).toMatchObject({
       hasil: "cocok",
       expected_order_version: 0,
-      deposit_allocation_ids: ["al-1"],
       proof_splits: [
-        { payment_proof_id: "p1", bank_account_id: "ba-1", approved_nominal: 150000, applied_to_order: 150000, credited_to_deposit_total: 0 },
+        { payment_proof_id: "p1", bank_account_id: "ba-1", approved_nominal: 150000, applied_to_order: 150000 },
       ],
     });
+    expect(kirim?.body).not.toHaveProperty("deposit_allocation_ids");
     expect(kirim?.headers["Idempotency-Key"]).toBeTruthy();
   });
 
@@ -843,8 +831,19 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     expect(kirim?.headers["Idempotency-Key"]).toBeTruthy();
   });
 
-  it("panel pembayaran Done menampilkan rincian deposit/transfer dari snapshot settlement", async () => {
+  it("Manager hanya melihat status Deposit disetujui untuk pembayaran yang selesai", async () => {
     stubPesanan({
+      detail: { ...DETAIL_UJI, status: "done", verif_status: "cocok" },
+      pembayaran: { deposit_approved: true, needs_settlement: false },
+    });
+    render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    expect(await screen.findByText("Deposit disetujui")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Gunakan saldo deposit" })).toBeNull();
+  });
+
+  it("panel pembayaran Superadmin menampilkan rincian dari snapshot settlement", async () => {
+    stubPesanan({
+      role: "superadmin",
       detail: { ...DETAIL_UJI, status: "done", verif_status: "cocok", alasan_review: undefined },
       pembayaran: {
         order_id: DETAIL_ID,
@@ -1022,8 +1021,8 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
     const dialog = await bukaRevisi();
 
     fireEvent.change(within(dialog).getByLabelText("Alasan revisi"), { target: { value: "salah harga jual" } });
-    fireEvent.change(within(dialog).getByLabelText("Qty Bio Magnetik"), { target: { value: "5" } });
-    fireEvent.change(within(dialog).getByLabelText("Harga satuan Bio Magnetik"), { target: { value: "120000" } });
+    fireEvent.change(within(dialog).getByLabelText("Jumlah (pcs) Bio Magnetik"), { target: { value: "5" } });
+    fireEvent.change(within(dialog).getByLabelText("Harga satuan (Rp) Bio Magnetik"), { target: { value: "120000" } });
 
     const sebelum = panggilan.filter((u) => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
     fireEvent.click(within(dialog).getByRole("button", { name: "Simpan revisi" }));
@@ -1056,11 +1055,11 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
     await waitFor(() => expect(within(pilih).getByRole("option", { name: /Kalung Kesehatan/ })).toBeDefined());
     fireEvent.change(pilih, { target: { value: "pr-2" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Tambah baris" }));
-    expect(within(dialog).getByLabelText("Qty Kalung Kesehatan")).toBeDefined();
+    expect(within(dialog).getByLabelText("Jumlah (pcs) Kalung Kesehatan")).toBeDefined();
     fireEvent.change(within(dialog).getByLabelText(/Nama Instansi Kalung Kesehatan/), { target: { value: "SD B" } });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Hapus Bio Magnetik" }));
-    expect(within(dialog).queryByLabelText("Qty Bio Magnetik")).toBeNull();
+    expect(within(dialog).queryByLabelText("Jumlah (pcs) Bio Magnetik")).toBeNull();
 
     fireEvent.change(within(dialog).getByLabelText("Alasan revisi"), { target: { value: "ganti produk" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Simpan revisi" }));
@@ -1093,18 +1092,18 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
     fireEvent.change(within(dialog).getByLabelText("Tambah produk"), { target: { value: "pr-2" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Tambah baris" }));
 
-    const awal = within(dialog).getAllByLabelText("Qty Kalung Kesehatan");
+    const awal = within(dialog).getAllByLabelText("Jumlah (pcs) Kalung Kesehatan");
     expect(awal.length).toBe(2);
 
     // Mengubah SATU baris tidak boleh mengubah baris kembarannya.
     fireEvent.change(awal[0], { target: { value: "7" } });
-    const setelahUbah = within(dialog).getAllByLabelText("Qty Kalung Kesehatan");
+    const setelahUbah = within(dialog).getAllByLabelText("Jumlah (pcs) Kalung Kesehatan");
     expect((setelahUbah[0] as HTMLInputElement).value).toBe("7");
     expect((setelahUbah[1] as HTMLInputElement).value).toBe("1");
 
     // Menghapus SATU baris hanya menghapus baris itu (dulu keduanya terhapus).
     fireEvent.click(within(dialog).getAllByRole("button", { name: "Hapus Kalung Kesehatan" })[0]);
-    const tersisa = within(dialog).getAllByLabelText("Qty Kalung Kesehatan");
+    const tersisa = within(dialog).getAllByLabelText("Jumlah (pcs) Kalung Kesehatan");
     expect(tersisa.length).toBe(1);
     expect((tersisa[0] as HTMLInputElement).value).toBe("1");
     fireEvent.change(within(dialog).getByLabelText(/Nama Instansi Kalung Kesehatan/), { target: { value: "TK C" } });
@@ -1130,40 +1129,40 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
     fireEvent.change(within(dialog).getByLabelText("Alasan revisi"), { target: { value: "ubah qty" } });
 
     // "-5" tidak boleh menjadi 5.
-    fireEvent.change(within(dialog).getByLabelText("Qty Bio Magnetik"), { target: { value: "-5" } });
+    fireEvent.change(within(dialog).getByLabelText("Jumlah (pcs) Bio Magnetik"), { target: { value: "-5" } });
     fireEvent.click(kirim());
     await waitFor(() =>
-      expect(within(dialog).getByRole("alert").textContent).toMatch(/Qty baris .*bilangan bulat minimal 1/),
+      expect(within(dialog).getByRole("alert").textContent).toMatch(/Jumlah untuk .*bilangan bulat minimal 1/),
     );
     expect(posts.filter((p) => p.url === URL_REVISE).length).toBe(0);
 
     // "1.5" tidak boleh menjadi 15.
-    fireEvent.change(within(dialog).getByLabelText("Qty Bio Magnetik"), { target: { value: "1.5" } });
+    fireEvent.change(within(dialog).getByLabelText("Jumlah (pcs) Bio Magnetik"), { target: { value: "1.5" } });
     fireEvent.click(kirim());
     await waitFor(() =>
-      expect(within(dialog).getByRole("alert").textContent).toMatch(/Qty baris .*bilangan bulat minimal 1/),
+      expect(within(dialog).getByRole("alert").textContent).toMatch(/Jumlah untuk .*bilangan bulat minimal 1/),
     );
     expect(posts.filter((p) => p.url === URL_REVISE).length).toBe(0);
 
     // qty sah, harga "-100" ditolak (bukan menjadi 100).
-    fireEvent.change(within(dialog).getByLabelText("Qty Bio Magnetik"), { target: { value: "2" } });
-    fireEvent.change(within(dialog).getByLabelText("Harga satuan Bio Magnetik"), { target: { value: "-100" } });
+    fireEvent.change(within(dialog).getByLabelText("Jumlah (pcs) Bio Magnetik"), { target: { value: "2" } });
+    fireEvent.change(within(dialog).getByLabelText("Harga satuan (Rp) Bio Magnetik"), { target: { value: "-100" } });
     fireEvent.click(kirim());
     await waitFor(() =>
-      expect(within(dialog).getByRole("alert").textContent).toMatch(/Harga satuan .*non-negatif/),
+      expect(within(dialog).getByRole("alert").textContent).toMatch(/Harga satuan .*minimal Rp0/),
     );
     expect(posts.filter((p) => p.url === URL_REVISE).length).toBe(0);
 
     // harga "1.5" ditolak.
-    fireEvent.change(within(dialog).getByLabelText("Harga satuan Bio Magnetik"), { target: { value: "1.5" } });
+    fireEvent.change(within(dialog).getByLabelText("Harga satuan (Rp) Bio Magnetik"), { target: { value: "1.5" } });
     fireEvent.click(kirim());
     await waitFor(() =>
-      expect(within(dialog).getByRole("alert").textContent).toMatch(/Harga satuan .*non-negatif/),
+      expect(within(dialog).getByRole("alert").textContent).toMatch(/Harga satuan .*minimal Rp0/),
     );
     expect(posts.filter((p) => p.url === URL_REVISE).length).toBe(0);
 
     // Nilai sah: dikirim sekali dengan angka apa adanya.
-    fireEvent.change(within(dialog).getByLabelText("Harga satuan Bio Magnetik"), { target: { value: "120000" } });
+    fireEvent.change(within(dialog).getByLabelText("Harga satuan (Rp) Bio Magnetik"), { target: { value: "120000" } });
     fireEvent.click(kirim());
     await waitFor(() => expect(posts.filter((p) => p.url === URL_REVISE).length).toBe(1));
     expect(posts.find((p) => p.url === URL_REVISE)?.body).toEqual({
@@ -1191,7 +1190,7 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Revisi invoice" }));
     const dialog = await bukaRevisi();
     fireEvent.change(within(dialog).getByLabelText("Alasan revisi"), { target: { value: "salah harga jual" } });
-    fireEvent.change(within(dialog).getByLabelText("Qty Bio Magnetik"), { target: { value: "5" } });
+    fireEvent.change(within(dialog).getByLabelText("Jumlah (pcs) Bio Magnetik"), { target: { value: "5" } });
 
     const sebelum = panggilan.filter((u) => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
     fireEvent.click(within(dialog).getByRole("button", { name: "Simpan revisi" }));
@@ -1203,7 +1202,7 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
     // Tidak ada klaim sukses / versi palsu: modal & isian bertahan apa adanya.
     expect(screen.getByRole("dialog")).toBeDefined();
     expect((within(dialog).getByLabelText("Alasan revisi") as HTMLTextAreaElement).value).toBe("salah harga jual");
-    expect((within(dialog).getByLabelText("Qty Bio Magnetik") as HTMLInputElement).value).toBe("5");
+    expect((within(dialog).getByLabelText("Jumlah (pcs) Bio Magnetik") as HTMLInputElement).value).toBe("5");
     expect(screen.queryByText("Revisi R1")).toBeNull();
 
     // Detail & dokumen dimuat ulang supaya status dokumen terkini terlihat.
@@ -1365,8 +1364,8 @@ describe("Tambah alokasi deposit melalui detail pesanan admin", () => {
     committed_deposit: 0, remaining_due: 200000, is_lunas: false, allocations: [],
     balance: { branch_id: "b1", available_balance: 100000, journal_version: 7, pending_topup_count: 0, pending_topup_amount_declared: 0 },
   };
-  it.each(["manager", "superadmin"] as const)("%s dapat mengalokasikan dengan alasan, versi dan idempotency", async (role) => {
-    const { posts } = stubPesanan({ role, pembayaran: payment });
+  it("Superadmin dapat mengalokasikan dengan alasan, versi dan idempotency", async () => {
+    const { posts } = stubPesanan({ role: "superadmin", pembayaran: payment });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     fireEvent.click(await screen.findByRole("button", { name: "Gunakan saldo deposit" }));
     const dialog = await screen.findByRole("dialog");
@@ -1390,7 +1389,7 @@ describe("Tambah alokasi deposit melalui detail pesanan admin", () => {
 
   it("konflik versi memuat ulang saldo dan mempertahankan alasan untuk konfirmasi ulang", async () => {
     const fresh = { ...payment, versi: 3, balance: { ...payment.balance, journal_version: 8, available_balance: 80000 } };
-    const { posts, panggilan } = stubPesanan({ pembayaran: payment, pembayaranSetelahAlokasi: fresh,
+    const { posts, panggilan } = stubPesanan({ role: "superadmin", pembayaran: payment, pembayaranSetelahAlokasi: fresh,
       alokasi: [{ status: 409, code: "DEPOSIT_VERSION_CONFLICT", message: "Saldo berubah" }, { status: 201 }] });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     fireEvent.click(await screen.findByRole("button", { name: "Gunakan saldo deposit" }));
@@ -1411,7 +1410,7 @@ describe("Tambah alokasi deposit melalui detail pesanan admin", () => {
   });
 
   it("retry respons500 memakai kunci yang sama untuk niat yang sama", async () => {
-    const { posts } = stubPesanan({ pembayaran: payment, alokasi: [{ status: 500, code: "INTERNAL_ERROR", message: "Respons gagal" }, { status: 201 }] });
+    const { posts } = stubPesanan({ role: "superadmin", pembayaran: payment, alokasi: [{ status: 500, code: "INTERNAL_ERROR", message: "Respons gagal" }, { status: 201 }] });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     fireEvent.click(await screen.findByRole("button", { name: "Gunakan saldo deposit" }));
     const dialog = await screen.findByRole("dialog"), input = within(dialog).getByLabelText("Nominal deposit untuk pesanan");
@@ -1432,16 +1431,32 @@ describe("Tambah alokasi deposit melalui detail pesanan admin", () => {
     expect(screen.queryByRole("button", { name: "Gunakan saldo deposit" })).toBeNull();
   });
 
-  it("kolom revisi memetakan instansi lalu keterangan sesuai header", async () => {
-    stubPesanan({ detail: DETAIL_DONE_UJI });
+  it("menampilkan label pada tiap item dan menghitung estimasi termasuk biaya layanan", async () => {
+    stubPesanan({
+      detail: {
+        ...DETAIL_DONE_UJI,
+        total: 220000,
+        lines: DETAIL_DONE_UJI.lines.map((line) => ({ ...line, service_fee: 20000, subtotal: 220000 })),
+      },
+    });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     fireEvent.click(await screen.findByRole("button", { name: "Revisi invoice" }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByLabelText("Qty Bio Magnetik");
-    const table = within(dialog).getByRole("table", { name: "Baris final revisi invoice" });
-    const row = within(table).getAllByRole("row")[1];
-    const cells = within(row).getAllByRole("cell");
-    expect(within(cells[1]).getByLabelText(/Nama Instansi Bio Magnetik/)).toBeDefined();
-    expect(within(cells[2]).getByLabelText("Keterangan Bio Magnetik")).toBeDefined();
+    const item = within(within(dialog).getByRole("region", { name: "Item invoice baru" })).getByRole("listitem");
+    const qty = within(item).getByLabelText("Jumlah (pcs) Bio Magnetik");
+    expect(within(item).getByText("Nama Instansi", { selector: "label" }).getAttribute("for"))
+      .toBe(within(item).getByLabelText(/Nama Instansi Bio Magnetik/).id);
+    expect(within(item).getByText("Keterangan (opsional)", { selector: "label" }).getAttribute("for"))
+      .toBe(within(item).getByLabelText("Keterangan (opsional) Bio Magnetik").id);
+    const ringkasan = within(dialog).getByRole("region", { name: "Ringkasan revisi" });
+    expect(within(ringkasan).getByText("Versi R0 ke R1")).toBeDefined();
+    const estimasi = within(ringkasan).getByText("Estimasi total baru").nextElementSibling;
+    const selisih = within(ringkasan).getByText("Selisih estimasi").nextElementSibling;
+    expect(estimasi?.textContent).toMatch(/220\.000/);
+    fireEvent.change(qty, { target: { value: "3" } });
+    expect(estimasi?.textContent).toMatch(/320\.000/);
+    expect(selisih?.textContent).toMatch(/^\+Rp\s*100\.000$/);
+    fireEvent.change(qty, { target: { value: "1.5" } });
+    expect(estimasi?.textContent).toBe("Belum tersedia");
   });
 });

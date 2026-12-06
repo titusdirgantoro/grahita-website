@@ -469,7 +469,7 @@ func (r *Repo) OrderByID(ctx context.Context, id string) (notification.OrderRef,
 // Documents memuat seluruh dokumen milik satu pesanan.
 func (r *Repo) Documents(ctx context.Context, orderID string) ([]notification.Dokumen, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT jenis::text, versi, storage_key
+		SELECT jenis::text, versi, storage_key, COALESCE(delivery_number, '')
 		FROM documents
 		WHERE order_id = $1::uuid
 		ORDER BY versi DESC, jenis`, orderID)
@@ -481,7 +481,7 @@ func (r *Repo) Documents(ctx context.Context, orderID string) ([]notification.Do
 	out := []notification.Dokumen{}
 	for rows.Next() {
 		var d notification.Dokumen
-		if err := rows.Scan(&d.Jenis, &d.Versi, &d.StorageKey); err != nil {
+		if err := rows.Scan(&d.Jenis, &d.Versi, &d.StorageKey, &d.DeliveryNumber); err != nil {
 			return nil, fmt.Errorf("baca dokumen pesanan: %w", err)
 		}
 		out = append(out, d)

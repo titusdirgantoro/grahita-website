@@ -111,9 +111,6 @@ export function KatalogPage() {
               </div>
               <span className={styles.price}>{rupiah.format(p.harga - (p.express_per_pcs ?? 0))}</span>
               <span className={styles.desc}>
-                {(p.express_per_pcs ?? 0) > 0 && p.jenis !== "sertifikat"
-                  ? `Harga tanpa Expres. Tambahan Expres ${rupiah.format(p.express_per_pcs ?? 0)} per pcs jika dipilih. `
-                  : ""}
                 {p.deskripsi ?? "Produk katalog cabang"}
                 {p.jenis === "sertifikat" && p.biaya_packaging !== undefined
                   ? ` Biaya packaging ${rupiah.format(p.biaya_packaging)} ditambahkan otomatis per pesanan.`
@@ -198,8 +195,8 @@ export function ProfilPage() {
                 <Badge tone={data.is_active ? "success" : "danger"}>
                   {data.is_active ? "Aktif" : "Nonaktif"}
                 </Badge>
-                {(data.allow_transfer ?? (!data.is_cnc && !data.is_tempo)) ? <Badge tone="neutral">Transfer di muka</Badge> : null}
-                {data.is_cnc ? <Badge tone="cnc">Cash &amp; Carry</Badge> : null}
+                {(data.allow_transfer ?? (!data.is_cnc && !data.is_tempo)) ? <Badge tone="neutral">Transfer</Badge> : null}
+                {data.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
                 {data.is_tempo ? <Badge tone="info">Tempo · bayar tanggal {data.tanggal_bayar}</Badge> : null}
                 {data.pajak_in ? <Badge tone="info">PI</Badge> : null}
               </div>

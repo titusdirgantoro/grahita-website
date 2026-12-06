@@ -472,27 +472,35 @@ func (s *Service) AdminBranch(ctx context.Context, actor auth.Actor, branchID st
 	return BranchDetail{Summary: sum, BranchNama: nama, Topups: topups, Transactions: tx, Reconciled: ok}, nil
 }
 
-// TopupProofURL menerbitkan tautan unduh bukti top-up. Cabang hanya boleh
-// melihat bukti miliknya; admin butuh capability verifikasi.
+// TopupProofURL menerbitkan tautan unduh bukti top-up.
 func (s *Service) TopupProofURL(ctx context.Context, actor auth.Actor, topupID string) (ProofURL, error) {
-	if !validUUID(topupID) {
-		return ProofURL{}, ErrTopupNotFound
-	}
-	if actor.IsBranch() {
-		if _, err := branchOf(actor); err != nil {
-			return ProofURL{}, err
-		}
-	} else if err := requireAdmin(actor, auth.CapAdminVerify); err != nil {
-		return ProofURL{}, err
-	}
-	t, err := s.repo.Topup(ctx, topupID)
+	t, err := s.TopupProof(ctx, actor, topupID)
 	if err != nil {
 		return ProofURL{}, err
 	}
-	if actor.IsBranch() && t.BranchID != actor.BranchID {
-		return ProofURL{}, ErrTopupNotFound
-	}
 	return s.proofs.URL(ctx, t.ProofKey, t.ProofNamaFile, t.ProofMimeType)
+}
+
+// TopupProof memeriksa hak melihat bukti sebelum membuka objek dari penyimpanan.
+func (s *Service) TopupProof(ctx context.Context, actor auth.Actor, topupID string) (Topup, error) {
+	if !validUUID(topupID) {
+		return Topup{}, ErrTopupNotFound
+	}
+	if actor.IsBranch() {
+		if _, err := branchOf(actor); err != nil {
+			return Topup{}, err
+		}
+	} else if err := requireAdmin(actor, auth.CapAdminVerify); err != nil {
+		return Topup{}, err
+	}
+	t, err := s.repo.Topup(ctx, topupID)
+	if err != nil {
+		return Topup{}, err
+	}
+	if actor.IsBranch() && t.BranchID != actor.BranchID {
+		return Topup{}, ErrTopupNotFound
+	}
+	return t, nil
 }
 
 // DecisionRequest adalah keputusan admin atas top-up (D3 §6.2).

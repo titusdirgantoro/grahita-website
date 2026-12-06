@@ -11,3 +11,5 @@
 .table th { color: var(--text-muted); background: var(--surface); white-space: nowrap; }
 .table td:nth-child(4), .table td:nth-child(5) { min-width: 150px; overflow-wrap: anywhere; }
 .table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rowActions { display: flex; flex-wrap: wrap; gap: 8px; min-width: 150px; }
+.changeList { display: grid; gap: 12px; padding-left: 24px; }

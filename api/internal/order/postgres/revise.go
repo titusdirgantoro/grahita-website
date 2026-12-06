@@ -53,6 +53,7 @@ import (
 	auditpg "github.com/grahita/portal/api/internal/audit/postgres"
 	"github.com/grahita/portal/api/internal/catalog"
 	"github.com/grahita/portal/api/internal/db/sqlc"
+	depositpg "github.com/grahita/portal/api/internal/deposit/postgres"
 	"github.com/grahita/portal/api/internal/order"
 	"github.com/grahita/portal/api/internal/platform/jobs"
 	"github.com/grahita/portal/api/internal/platform/pgtypes"
@@ -82,6 +83,8 @@ type barisLama struct {
 	PIRatio       string
 	PIPerPcs      int64
 	ExpressPerPcs int64
+	ServiceLevel  string
+	ServiceFee    int64
 	SPVPerPcs     int64
 	Serial        string
 	ProdukJenis   string
@@ -103,6 +106,8 @@ type barisFinal struct {
 	PIRatio       string
 	PIPerPcs      int64
 	ExpressPerPcs int64
+	ServiceLevel  string
+	ServiceFee    int64
 	SPVPerPcs     int64
 	Serial        string
 }
@@ -131,10 +136,7 @@ func (r *Repo) Revise(ctx context.Context, req order.ReviseRequest) (order.Revis
 		}
 		return order.ReviseOutcome{}, fmt.Errorf("baca cabang revisi: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `SELECT id FROM branches WHERE id=$1 FOR SHARE`, preliminaryBranch); err != nil {
-		return order.ReviseOutcome{}, fmt.Errorf("kunci cabang revisi: %w", err)
-	}
-	if _, err := tx.Exec(ctx, `SELECT branch_id FROM branch_deposit_accounts WHERE branch_id=$1 FOR UPDATE`, preliminaryBranch); err != nil {
+	if _, err := depositpg.LockAccount(ctx, tx, preliminaryBranch); err != nil {
 		return order.ReviseOutcome{}, fmt.Errorf("kunci akun deposit revisi: %w", err)
 	}
 
@@ -208,6 +210,8 @@ func (r *Repo) Revise(ctx context.Context, req order.ReviseRequest) (order.Revis
 			PIRatio:       l.PiRatio,
 			PIPerPcs:      l.PiPerPcs,
 			ExpressPerPcs: l.ExpressPerPcs,
+			ServiceLevel:  l.ServiceLevel,
+			ServiceFee:    l.ServiceFee,
 			SPVPerPcs:     l.SpvPerPcs,
 			Serial:        l.SerialNumber,
 			ProdukJenis:   l.ProdukJenis,
@@ -269,6 +273,8 @@ func (r *Repo) Revise(ctx context.Context, req order.ReviseRequest) (order.Revis
 			PiRatio:       l.PIRatio,
 			PiPerPcs:      l.PIPerPcs,
 			ExpressPerPcs: l.ExpressPerPcs,
+			ServiceLevel:  l.ServiceLevel,
+			ServiceFee:    l.ServiceFee,
 			SpvPerPcs:     l.SPVPerPcs,
 			SerialNumber:  pgtypes.Text(l.Serial),
 		}); err != nil {
@@ -455,6 +461,8 @@ func (r *Repo) susunBarisFinal(ctx context.Context, q *sqlc.Queries, row sqlc.Lo
 		piRatio       string
 		piPerPcs      int64
 		expressPerPcs int64
+		serviceLevel  string
+		serviceFee    int64
 		spvPerPcs     int64
 	}
 	// barisBaru menampung hasil sementara; serial baris baru diisi setelah
@@ -482,6 +490,7 @@ func (r *Repo) susunBarisFinal(ctx context.Context, q *sqlc.Queries, row sqlc.Lo
 				serial:      l.Serial,
 				hargaDasar:  l.HargaDasar, piRatio: l.PIRatio, piPerPcs: l.PIPerPcs,
 				expressPerPcs: l.ExpressPerPcs, spvPerPcs: l.SPVPerPcs,
+				serviceLevel: l.ServiceLevel, serviceFee: l.ServiceFee,
 			}
 			if in.NamaInstansi != nil {
 				b.instansi = *in.NamaInstansi
@@ -508,14 +517,15 @@ func (r *Repo) susunBarisFinal(ctx context.Context, q *sqlc.Queries, row sqlc.Lo
 				return nil, fmt.Errorf("%w: nama produk baris baru ke-%d kosong", order.ErrInvalidData, i+1)
 			}
 			b = baru{
-				productID:   in.ProductID,
-				nama:        nama,
-				instansi:    *in.NamaInstansi,
-				produkJenis: p.Jenis,
-				qty:         in.Qty,
-				harga:       in.HargaSatuan,
-				hargaDasar:  in.HargaSatuan,
-				piRatio:     "0",
+				productID:    in.ProductID,
+				nama:         nama,
+				instansi:     *in.NamaInstansi,
+				produkJenis:  p.Jenis,
+				qty:          in.Qty,
+				harga:        in.HargaSatuan,
+				hargaDasar:   in.HargaSatuan,
+				piRatio:      "0",
+				serviceLevel: "regular",
 			}
 			if in.Keterangan != nil {
 				b.keterangan = *in.Keterangan
@@ -580,6 +590,7 @@ func (r *Repo) susunBarisFinal(ctx context.Context, q *sqlc.Queries, row sqlc.Lo
 			HargaSatuan:  b.harga,
 			HargaDasar:   b.hargaDasar, PIRatio: b.piRatio, PIPerPcs: b.piPerPcs,
 			ExpressPerPcs: b.expressPerPcs, SPVPerPcs: b.spvPerPcs,
+			ServiceLevel: b.serviceLevel, ServiceFee: b.serviceFee,
 			Serial: b.serial,
 		})
 	}
@@ -647,7 +658,9 @@ func snapshotBarisLama(lines []barisLama) []map[string]any {
 			"pi_per_pcs":      l.PIPerPcs,
 			"express_per_pcs": l.ExpressPerPcs,
 			"spv_per_pcs":     l.SPVPerPcs,
-			"subtotal":        int64(l.Qty) * l.HargaSatuan,
+			"subtotal":        int64(l.Qty)*l.HargaSatuan + l.ServiceFee,
+			"service_fee":     l.ServiceFee,
+			"service_level":   l.ServiceLevel,
 		}
 		if l.ProductID != "" {
 			baris["product_id"] = l.ProductID
@@ -677,7 +690,9 @@ func snapshotBaris(lines []barisFinal) []map[string]any {
 			"pi_per_pcs":      l.PIPerPcs,
 			"express_per_pcs": l.ExpressPerPcs,
 			"spv_per_pcs":     l.SPVPerPcs,
-			"subtotal":        int64(l.Qty) * l.HargaSatuan,
+			"subtotal":        int64(l.Qty)*l.HargaSatuan + l.ServiceFee,
+			"service_fee":     l.ServiceFee,
+			"service_level":   l.ServiceLevel,
 		}
 		if l.ProductID != "" {
 			baris["product_id"] = l.ProductID
@@ -707,12 +722,14 @@ func garisKeluar(lines []barisFinal) []order.Line {
 			PIRatio:       l.PIRatio,
 			PIPerPcs:      l.PIPerPcs,
 			ExpressPerPcs: l.ExpressPerPcs,
+			ServiceLevel:  l.ServiceLevel,
+			ServiceFee:    l.ServiceFee,
 			SPVPerPcs:     l.SPVPerPcs,
 			Produksi:      int64(l.Qty) * l.HargaDasar,
 			PI:            int64(l.Qty) * l.PIPerPcs,
-			Express:       int64(l.Qty) * l.ExpressPerPcs,
+			Express:       int64(l.Qty)*l.ExpressPerPcs + l.ServiceFee,
 			BeaSPV:        int64(l.Qty) * l.SPVPerPcs,
-			Subtotal:      int64(l.Qty) * l.HargaSatuan,
+			Subtotal:      int64(l.Qty)*l.HargaSatuan + l.ServiceFee,
 			SerialNumber:  l.Serial,
 		})
 	}

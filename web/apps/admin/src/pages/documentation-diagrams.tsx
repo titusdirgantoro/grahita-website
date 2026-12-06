@@ -48,13 +48,13 @@ const schemaDiagrams: SchemaDiagram[] = [
   },
   {
     title: "Pembayaran dan jurnal Deposit",
-    description: "Bukti dan verifikasi terkait pesanan. Top-up serta alokasi Deposit dicatat melalui jurnal, dengan FK ke bukti atau pesanan yang menjadi sumbernya.",
+    description: "Top-up dan penggunaan Deposit dicatat di jurnal. Mutasi terkait pelunasan Tempo juga dapat merujuk ke pengajuan, revisi invoice, atau pemindahan saldo historis.",
     entities: [
       { name: "orders", x: 20, y: 20, fields: ["PK id", "FK branch_id", "status, total"] },
       { name: "payment_proofs", x: 335, y: 20, fields: ["PK id", "FK order_id? / branch_id", "purpose, storage_key"] },
       { name: "verification_logs", x: 650, y: 20, fields: ["PK id", "FK order_id", "hasil, admin_id"] },
       { name: "deposit_topups", x: 20, y: 240, fields: ["PK id", "FK branch_id", "FK payment_proof_id UNIQUE"] },
-      { name: "branch_deposit_transactions", x: 335, y: 240, fields: ["PK id", "FK branch_id", "FK source_proof_id?", "amount, kind"] },
+      { name: "branch_deposit_transactions", x: 335, y: 240, fields: ["PK id", "FK branch_id, source_proof_id?", "FK tempo_receipt_id?", "amount, kind"] },
       { name: "deposit_allocations", x: 650, y: 240, fields: ["PK id", "FK order_id", "FK debit_transaction_id", "amount"] },
     ],
     relations: [
@@ -67,12 +67,12 @@ const schemaDiagrams: SchemaDiagram[] = [
   },
   {
     title: "Piutang Tempo dan Surat Tagihan",
-    description: "Charge timbul dari pesanan. Receipt dan kredit dialokasikan ke charge; Surat Tagihan menyimpan baris snapshot per periode.",
+    description: "Piutang berasal dari pesanan. Pelunasan dapat memakai Transfer, Deposit, atau keduanya. Surat Tagihan menyimpan rincian per periode dan versi.",
     entities: [
-      { name: "orders", x: 20, y: 20, fields: ["PK id", "FK branch_id", "tempo_due_date, status"] },
+      { name: "orders", x: 20, y: 20, fields: ["PK id", "FK branch_id", "tempo_due_date, status", "tempo_initial_paid, tempo_period_date"] },
       { name: "tempo_charges", x: 335, y: 20, fields: ["PK id", "FK order_id", "amount, paid_amount", "due_date"] },
-      { name: "tempo_allocations", x: 650, y: 20, fields: ["PK id", "FK charge_id", "FK receipt_id? / credit_entry_id?", "amount"] },
-      { name: "tempo_receipts", x: 20, y: 240, fields: ["PK id", "FK payment_proof_id UNIQUE", "FK branch_id", "verified_amount"] },
+      { name: "tempo_allocations", x: 650, y: 20, fields: ["PK id", "FK charge_id", "FK receipt_id? / credit_entry_id?", "amount, deposit_amount"] },
+      { name: "tempo_receipts", x: 20, y: 240, fields: ["PK id", "FK branch_id, payment_proof_id?", "FK bank_account_id?", "deposit_amount, deposit_applied"] },
       { name: "tempo_statements", x: 335, y: 240, fields: ["PK id", "FK branch_id", "period_month, version"] },
       { name: "tempo_statement_lines", x: 650, y: 240, fields: ["PK statement_id, charge_id", "FK order_id", "amount, paid_amount"] },
     ],
@@ -86,19 +86,21 @@ const schemaDiagrams: SchemaDiagram[] = [
   },
   {
     title: "Dokumen dan revisi invoice",
-    description: "Dokumen dan revisi merupakan anak pesanan. Versi menjaga riwayat PDF/XLSX tanpa mengganti nomor invoice.",
+    description: "Versi menjaga riwayat PDF/XLSX dengan nomor invoice yang sama. Surat Jalan menyimpan nomor dan penerima per pesanan.",
     entities: [
       { name: "orders", x: 20, y: 20, fields: ["PK id", "nomor, versi", "status, total"] },
       { name: "documents", x: 335, y: 20, fields: ["PK id", "FK order_id", "jenis, versi", "storage_key"] },
       { name: "invoice_revisions", x: 650, y: 20, fields: ["PK id", "FK order_id", "versi_lama, versi_baru", "delta_total, snapshot"] },
       { name: "order_events", x: 20, y: 240, fields: ["PK id", "FK order_id", "at, teks, actor_kind"] },
       { name: "email_outbox", x: 335, y: 240, fields: ["PK id", "FK order_id?", "jenis, status"] },
+      { name: "delivery_note_numbers", x: 650, y: 240, fields: ["PK/FK order_id", "number UNIQUE", "recipient"] },
     ],
     relations: [
       { from: "orders", to: "documents", fromCardinality: "1", toCardinality: "0..*", fromAnchor: [270, 95], toAnchor: [335, 95] },
       { from: "orders", to: "invoice_revisions", fromCardinality: "1", toCardinality: "0..*", fromAnchor: [145, 20], toAnchor: [775, 20], path: "M145 20 V8 H775 V20" },
       { from: "orders", to: "order_events", fromCardinality: "1", toCardinality: "0..*", fromAnchor: [145, 180], toAnchor: [145, 240] },
       { from: "orders", to: "email_outbox", fromCardinality: "1", toCardinality: "0..*", fromAnchor: [270, 180], toAnchor: [335, 240] },
+      { from: "orders", to: "delivery_note_numbers", fromCardinality: "1", toCardinality: "0..1", fromAnchor: [270, 171], toAnchor: [775, 240], path: "M270 171 H290 V212 H775 V240" },
     ],
   },
 ];

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
@@ -29,12 +29,14 @@ describe("Portal Cabang — ringkasan piutang Tempo (TMP-24)", () => {
 
     render(<RouterProvider router={router()} />);
 
-    expect(await screen.findByText(/Piutang:/, {}, { timeout: 15000 })).toBeDefined();
-    expect(screen.getByText(/Piutang:/).textContent).toMatch(/Rp\s*550\.000.*Rp\s*550\.000/);
+    await screen.findByText("Sisa tagihan", {}, { timeout: 15000 });
+    const section = screen.getByRole("heading", { name: "Ringkasan tagihan" }).closest("section")!;
+    const item = (label: string) => within(section).getByText(label).nextElementSibling?.textContent;
+    expect(item("Sisa tagihan")).toMatch(/Rp\s*550\.000/);
+    expect(item("Lewat jatuh tempo")).toMatch(/Rp\s*550\.000/);
     expect(screen.getByText(/Bukti menunggu verifikasi/).textContent).toMatch(/Rp\s*20\.000/);
-    const umur = screen.getByText(/Sejak jatuh tempo/).textContent ?? "";
-    expect(umur).toMatch(/0–30 hari Rp\s*300\.000/);
-    expect(umur).toMatch(/31–60 hari Rp\s*200\.000/);
-    expect(umur).toMatch(/>60 hari Rp\s*50\.000/);
+    expect(item("0–30 hari")).toMatch(/Rp\s*300\.000/);
+    expect(item("31–60 hari")).toMatch(/Rp\s*200\.000/);
+    expect(item("Lebih dari 60 hari")).toMatch(/Rp\s*50\.000/);
   });
 });

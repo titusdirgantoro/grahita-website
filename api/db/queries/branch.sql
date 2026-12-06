@@ -7,7 +7,7 @@
 SELECT branches.id, nama, COALESCE(nama_kepala, '') AS nama_kepala,
        COALESCE(email::text, ''::text)::text AS email, COALESCE(jabatan_kepala, '') AS jabatan_kepala,
        identity_status::text AS identity_status, COALESCE(telepon, '') AS telepon,
-       is_cnc, branches.is_tempo, allow_transfer, tanggal_bayar, tahan_bila_telat, pajak_in, is_active,
+       is_cnc, branches.is_tempo, allow_transfer, tanggal_bayar, tempo_monthly_limit, tahan_bila_telat, pajak_in, is_active,
        EXISTS (SELECT 1 FROM orders o
                 WHERE o.branch_id = branches.id AND o.is_tempo AND o.status <> 'draft')
          AS has_tempo_history
@@ -34,6 +34,7 @@ SELECT b.id,
        b.is_tempo,
        b.allow_transfer,
        b.tanggal_bayar,
+       b.tempo_monthly_limit,
        b.tahan_bila_telat,
        b.pajak_in,
        b.is_active,
@@ -71,6 +72,7 @@ SELECT b.id,
        b.is_tempo,
        b.allow_transfer,
        b.tanggal_bayar,
+       b.tempo_monthly_limit,
        b.tahan_bila_telat,
        b.pajak_in,
        b.is_active,
@@ -92,7 +94,7 @@ SELECT b.id,
 
 -- name: CreateBranchDetail :one
 INSERT INTO branches (nama, nama_kepala, email, jabatan_kepala, identity_status, telepon,
-                      is_cnc, is_tempo, allow_transfer, tanggal_bayar, tahan_bila_telat, pajak_in, is_active)
+                      is_cnc, is_tempo, allow_transfer, tanggal_bayar, tempo_monthly_limit, tahan_bila_telat, pajak_in, is_active)
 VALUES (
     sqlc.arg(nama),
     sqlc.narg(nama_kepala),
@@ -104,6 +106,7 @@ VALUES (
     sqlc.arg(is_tempo),
     sqlc.arg(allow_transfer),
     sqlc.narg(tanggal_bayar)::smallint,
+    sqlc.arg(tempo_monthly_limit)::bigint,
     sqlc.arg(tahan_bila_telat),
     sqlc.arg(pajak_in),
     sqlc.arg(is_active)
@@ -124,6 +127,7 @@ UPDATE branches
        is_tempo    = sqlc.arg(is_tempo),
        allow_transfer = sqlc.arg(allow_transfer),
        tanggal_bayar = sqlc.narg(tanggal_bayar)::smallint,
+       tempo_monthly_limit = sqlc.arg(tempo_monthly_limit)::bigint,
        tahan_bila_telat = sqlc.arg(tahan_bila_telat),
        pajak_in    = sqlc.arg(pajak_in),
        is_active   = sqlc.arg(is_active),

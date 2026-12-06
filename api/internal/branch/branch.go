@@ -79,6 +79,7 @@ type Branch struct {
 	IsTempo                   bool       `json:"is_tempo"`
 	AllowTransfer             bool       `json:"allow_transfer"`
 	TanggalBayar              int        `json:"tanggal_bayar,omitempty"`
+	TempoMonthlyLimit         int64      `json:"tempo_monthly_limit,omitempty"`
 	TahanBilaTelat            bool       `json:"tahan_bila_telat"`
 	PajakIn                   bool       `json:"pajak_in"`
 	IsActive                  bool       `json:"is_active"`
@@ -99,35 +100,37 @@ type Filter struct {
 
 // NewBranch adalah permintaan pembuatan cabang.
 type NewBranch struct {
-	Nama           string
-	NamaKepala     string
-	Email          string
-	JabatanKepala  string
-	Telepon        string
-	IsCNC          bool
-	IsTempo        bool
-	AllowTransfer  *bool
-	TanggalBayar   int
-	TahanBilaTelat bool
-	PajakIn        bool
+	Nama              string
+	NamaKepala        string
+	Email             string
+	JabatanKepala     string
+	Telepon           string
+	IsCNC             bool
+	IsTempo           bool
+	AllowTransfer     *bool
+	TanggalBayar      int
+	TempoMonthlyLimit int64
+	TahanBilaTelat    bool
+	PajakIn           bool
 	// IsActive nil berarti cabang baru aktif (default kolom).
 	IsActive *bool
 }
 
 // Patch adalah perubahan sebagian cabang. Field nil berarti tidak diubah.
 type Patch struct {
-	Nama           *string
-	NamaKepala     *string
-	Email          *string
-	JabatanKepala  *string
-	Telepon        *string
-	IsCNC          *bool
-	IsTempo        *bool
-	AllowTransfer  *bool
-	TanggalBayar   *int
-	TahanBilaTelat *bool
-	PajakIn        *bool
-	IsActive       *bool
+	Nama              *string
+	NamaKepala        *string
+	Email             *string
+	JabatanKepala     *string
+	Telepon           *string
+	IsCNC             *bool
+	IsTempo           *bool
+	AllowTransfer     *bool
+	TanggalBayar      *int
+	TempoMonthlyLimit *int64
+	TahanBilaTelat    *bool
+	PajakIn           *bool
+	IsActive          *bool
 }
 
 // IssuedToken adalah token registrasi yang baru dibuat. Token hanya ada di
@@ -179,7 +182,7 @@ func NewService(repo Repository, c clock.Clock) *Service {
 
 // List mengembalikan cabang sesuai filter (PRD §4.4, tombol filter aktif).
 func (s *Service) List(ctx context.Context, actor auth.Actor, f Filter) ([]Branch, error) {
-	if !actor.Can(auth.CapAdminBranches) {
+	if !actor.Can(auth.CapAdminBranches) && !actor.Can(auth.CapAdminOrders) {
 		return nil, ErrForbidden
 	}
 	f.Q = strings.TrimSpace(f.Q)
@@ -233,18 +236,19 @@ func (s *Service) Create(ctx context.Context, actor auth.Actor, in NewBranch) (B
 		return Branch{}, ErrForbidden
 	}
 	next := Branch{
-		Nama:           strings.TrimSpace(in.Nama),
-		NamaKepala:     strings.TrimSpace(in.NamaKepala),
-		Email:          NormalizeEmail(in.Email),
-		JabatanKepala:  strings.TrimSpace(in.JabatanKepala),
-		Telepon:        strings.TrimSpace(in.Telepon),
-		IsCNC:          in.IsCNC,
-		IsTempo:        in.IsTempo,
-		AllowTransfer:  !in.IsCNC && !in.IsTempo,
-		TanggalBayar:   in.TanggalBayar,
-		TahanBilaTelat: in.TahanBilaTelat,
-		PajakIn:        in.PajakIn,
-		IsActive:       true,
+		Nama:              strings.TrimSpace(in.Nama),
+		NamaKepala:        strings.TrimSpace(in.NamaKepala),
+		Email:             NormalizeEmail(in.Email),
+		JabatanKepala:     strings.TrimSpace(in.JabatanKepala),
+		Telepon:           strings.TrimSpace(in.Telepon),
+		IsCNC:             in.IsCNC,
+		IsTempo:           in.IsTempo,
+		AllowTransfer:     !in.IsCNC && !in.IsTempo,
+		TanggalBayar:      in.TanggalBayar,
+		TempoMonthlyLimit: in.TempoMonthlyLimit,
+		TahanBilaTelat:    in.TahanBilaTelat,
+		PajakIn:           in.PajakIn,
+		IsActive:          true,
 	}
 	if in.AllowTransfer != nil {
 		next.AllowTransfer = *in.AllowTransfer
@@ -318,6 +322,9 @@ func ApplyPatch(cur Branch, p Patch, hasAccount bool) (Branch, error) {
 	}
 	if p.TanggalBayar != nil {
 		next.TanggalBayar = *p.TanggalBayar
+	}
+	if p.TempoMonthlyLimit != nil {
+		next.TempoMonthlyLimit = *p.TempoMonthlyLimit
 	}
 	if p.TahanBilaTelat != nil {
 		next.TahanBilaTelat = *p.TahanBilaTelat
@@ -492,6 +499,8 @@ func validate(b Branch) error {
 		return fmt.Errorf("%w: pilih minimal satu cara pembayaran", ErrInvalidData)
 	case b.IsTempo && (b.TanggalBayar < 1 || b.TanggalBayar > 28):
 		return fmt.Errorf("%w: tanggal bayar Tempo harus 1–28", ErrInvalidData)
+	case b.TempoMonthlyLimit < 0 || b.TempoMonthlyLimit > 999_999_999_999_999:
+		return fmt.Errorf("%w: plafon Tempo harus Rupiah bulat, maksimal 15 digit", ErrInvalidData)
 	case !b.IsTempo && (b.TanggalBayar != 0 || b.TahanBilaTelat):
 		return fmt.Errorf("%w: tanggal bayar dan penahanan hanya untuk Tempo", ErrInvalidData)
 	}

@@ -26,6 +26,7 @@ SELECT o.id,
        o.versi,
        o.tanggal,
        COALESCE(o.catatan, '') AS catatan,
+       COALESCE(o.alasan_review::text, '')::text AS alasan_review,
        o.total,
        COALESCE((SELECT sum(l.qty) FROM order_lines l
                   WHERE l.order_id = o.id AND l.jenis = 'product'), 0)::bigint AS jumlah_item,
@@ -53,6 +54,7 @@ SELECT o.id,
        o.versi,
        o.tanggal,
        COALESCE(o.catatan, '') AS catatan,
+       COALESCE(o.alasan_review::text, '')::text AS alasan_review,
        o.total,
        COALESCE((SELECT sum(l.qty) FROM order_lines l
                   WHERE l.order_id = o.id AND l.jenis = 'product'), 0)::bigint AS jumlah_item,
@@ -95,15 +97,15 @@ DELETE FROM orders
 DELETE FROM order_lines WHERE order_id = $1;
 
 -- name: InsertOrderLineProduct :exec
--- subtotal TIDAK diisi: kolomnya GENERATED ALWAYS (qty * harga_satuan).
+-- subtotal TIDAK diisi: kolomnya GENERATED ALWAYS (qty * harga_satuan + service_fee).
 -- harga_satuan sudah diambil server dari branch_prices cabang sesi.
 INSERT INTO order_lines (order_id, line_no, jenis, product_id, nama_snapshot, nama_instansi, keterangan,
-                         qty, harga_satuan, harga_dasar, pi_ratio, pi_per_pcs, express_per_pcs, spv_per_pcs, use_express)
+                         qty, harga_satuan, harga_dasar, pi_ratio, pi_per_pcs, express_per_pcs, spv_per_pcs, use_express, service_level, service_fee)
 VALUES (sqlc.arg(order_id), sqlc.arg(line_no), 'product', sqlc.arg(product_id),
         sqlc.arg(nama_snapshot), sqlc.arg(nama_instansi), sqlc.arg(keterangan),
         sqlc.arg(qty), sqlc.arg(harga_satuan), sqlc.arg(harga_dasar),
         (sqlc.arg(pi_ratio)::text)::numeric, sqlc.arg(pi_per_pcs),
-        sqlc.arg(express_per_pcs), sqlc.arg(spv_per_pcs), sqlc.arg(use_express));
+        sqlc.arg(express_per_pcs), sqlc.arg(spv_per_pcs), sqlc.arg(use_express), sqlc.arg(service_level), sqlc.arg(service_fee));
 
 -- name: InsertOrderLinePackaging :exec
 -- Baris biaya packaging pesanan sertifikat (PRD CP-SER-02): tanpa product_id,
@@ -119,11 +121,11 @@ SELECT id, line_no, jenis::text AS jenis, product_id, nama_snapshot, nama_instan
        qty, harga_satuan,
        CASE WHEN harga_dasar=0 AND harga_satuan>0 AND pi_per_pcs=0 AND express_per_pcs=0 AND spv_per_pcs=0
             THEN harga_satuan ELSE harga_dasar END::bigint AS harga_dasar,
-       pi_ratio::text AS pi_ratio, pi_per_pcs, express_per_pcs, spv_per_pcs, use_express,
+       pi_ratio::text AS pi_ratio, pi_per_pcs, express_per_pcs, spv_per_pcs, use_express, service_level, service_fee,
        (qty * CASE WHEN harga_dasar=0 AND harga_satuan>0 AND pi_per_pcs=0 AND express_per_pcs=0 AND spv_per_pcs=0
                    THEN harga_satuan ELSE harga_dasar END)::bigint AS produksi,
        (qty * pi_per_pcs)::bigint AS pi,
-       (qty * express_per_pcs)::bigint AS express,
+       (qty * express_per_pcs + service_fee)::bigint AS express,
        (qty * spv_per_pcs)::bigint AS bea_spv,
        subtotal, serial_number
   FROM order_lines
@@ -162,6 +164,7 @@ SELECT o.status::text AS status
 SELECT l.line_no,
        l.jenis::text          AS jenis,
        l.use_express,
+       l.service_level,
        l.nama_snapshot,
        l.nama_instansi,
        l.keterangan,
@@ -205,7 +208,7 @@ SELECT l.line_no,
 
 -- name: UpdateOrderLineSnapshot :exec
 -- Menyegarkan snapshot satu baris saat submit. subtotal ikut berubah karena
--- kolomnya GENERATED ALWAYS (qty * harga_satuan), dan trigger
+-- kolomnya GENERATED ALWAYS (qty * harga_satuan + service_fee), dan trigger
 -- order_lines_recalc menyinkronkan orders.total.
 UPDATE order_lines
    SET nama_snapshot = sqlc.arg(nama_snapshot),
@@ -214,6 +217,7 @@ UPDATE order_lines
        pi_ratio = (sqlc.arg(pi_ratio)::text)::numeric,
        pi_per_pcs = sqlc.arg(pi_per_pcs),
        express_per_pcs = sqlc.arg(express_per_pcs),
+       service_fee = sqlc.arg(service_fee),
        spv_per_pcs = sqlc.arg(spv_per_pcs)
  WHERE order_id = sqlc.arg(order_id)::uuid
    AND line_no = sqlc.arg(line_no)::int;

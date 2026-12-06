@@ -230,3 +230,31 @@
   background: #fff3b3;
   color: #4d2980;
 }
+
+.more {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.more i { font-size: 20px; }
+.moreLinks { display: grid; gap: 4px; }
+.moreLinks a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.moreLinks a[aria-current="page"], .moreLinks a:hover { background: var(--brand-50); }

@@ -3,12 +3,7 @@
 //
 // Aturan yang ditegakkan di sini:
 //
-//   - Otorisasi ditentukan KAPABILITAS, bukan tampilan: Manager maupun
-//     Superadmin boleh membuka dashboard (`admin.dashboard`, PRD §2.1), tetapi
-//     NILAI RUPIAH hanya keluar untuk pemegang `admin.dashboard.value`
-//     (Superadmin). Field `nilai` dihilangkan dari respons untuk Manager —
-//     bukan dikirim nol — supaya angka uang tidak pernah sampai ke browser
-//     Manager (AP-DSH-02).
+//   - Dashboard dibatasi pada Superadmin melalui kapabilitas admin.dashboard.
 //   - Seluruh tanggal bisnis memakai zona Asia/Jakarta dan "hari ini" diambil
 //     dari jam aplikasi (clock.Clock) pada zona itu, bukan UTC. Rentang periode
 //     (hari/minggu/bulan/tahun) mengikuti perilaku prototype: minggu mulai
@@ -173,6 +168,14 @@ type Repository interface {
 	PeringkatCabang(ctx context.Context, q Query) ([]BarisPeringkat, error)
 	Komposisi(ctx context.Context, q Query) (HitunganKomposisi, error)
 	ProdukTerlaris(ctx context.Context, q Query) ([]BarisProduk, error)
+	HasilHarian(ctx context.Context, q Query) ([]Titik, error)
+	HasilCabang(ctx context.Context, q Query) ([]BarisPeringkat, error)
+}
+
+type JumlahHasil struct {
+	Total  int64             `json:"total"`
+	Harian []TitikTren       `json:"harian"`
+	Cabang []PeringkatCabang `json:"cabang"`
 }
 
 // SumberEmailGagal menyajikan id pesanan yang punya email berstatus gagal
@@ -262,6 +265,7 @@ type ProdukTerlaris struct {
 
 // Dashboard adalah satu respons dashboard lengkap.
 type Dashboard struct {
+	Hasil           JumlahHasil         `json:"hasil"`
 	Filter          InfoFilter          `json:"filter"`
 	Ringkasan       Metrik              `json:"ringkasan"`
 	Pembayaran      RingkasanPembayaran `json:"pembayaran"`
@@ -451,12 +455,37 @@ func (s *Service) Get(ctx context.Context, actor auth.Actor, f Filter) (Dashboar
 		}
 		d.PeringkatCabang = append(d.PeringkatCabang, row)
 	}
+	hasilHarian, err := s.repo.HasilHarian(ctx, q)
+	if err != nil {
+		return Dashboard{}, fmt.Errorf("tren jumlah hasil: %w", err)
+	}
+	hasilCabang, err := s.repo.HasilCabang(ctx, q)
+	if err != nil {
+		return Dashboard{}, fmt.Errorf("peringkat jumlah hasil: %w", err)
+	}
+	d.Hasil = ringkasHasil(q, hasilHarian, hasilCabang)
 	return d, nil
 }
 
+func ringkasHasil(q Query, harian []Titik, cabang []BarisPeringkat) JumlahHasil {
+	out := JumlahHasil{Harian: []TitikTren{}, Cabang: []PeringkatCabang{}}
+	byDay := make(map[string]int64, len(harian))
+	for _, day := range harian {
+		byDay[day.Kunci] = day.Jumlah
+	}
+	for day := q.Dari; !day.After(q.Sampai); day = day.AddDate(0, 0, 1) {
+		key := day.Format(LayoutTanggal)
+		out.Harian = append(out.Harian, TitikTren{Kunci: key, Label: day.Format("02/01"), Jumlah: byDay[key]})
+		out.Total += byDay[key]
+	}
+	for _, branch := range cabang {
+		out.Cabang = append(out.Cabang, PeringkatCabang{BranchID: branch.BranchID, Nama: branch.Nama, Jumlah: branch.Jumlah})
+	}
+	return out
+}
+
 // dashboardActor menegakkan PRD §2.1: hanya admin Pusat ber-kapabilitas
-// `admin.dashboard` (Manager maupun Superadmin) yang boleh membuka dashboard;
-// akun cabang dijawab 403.
+// `admin.dashboard` yang boleh membuka dashboard.
 func dashboardActor(actor auth.Actor) error {
 	if !actor.IsAdmin() || !actor.Can(auth.CapAdminDashboard) {
 		return ErrForbidden

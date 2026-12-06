@@ -1,10 +1,7 @@
 /*
  * Gaya halaman pesanan portal cabang (F1-11).
  *
- * Nilai grid, radius, dan tipografinya disalin dari prototype
- * `customer_v2.html` (blok "Editor pesanan" & "Detail") memakai token desain
- * bersama, termasuk perilaku mobile: baris editor menjadi dua kolom dengan
- * label kecil (`m-lbl`) dan bar total menempel di atas bottom-nav.
+ * Editor dan detail memakai token desain Portal Cabang.
  */
 
 .stack {
@@ -48,139 +45,125 @@
   text-underline-offset: 3px;
 }
 
-.nomor {
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Satuan jumlah item hanya di kartu mobile, tempat header kolom "Item"
-   disembunyikan; di tabel desktop headernya sudah menjelaskan angkanya. */
-.unitM {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .unitM {
-    display: inline;
-  }
-}
-
-.nomor:hover {
-  text-decoration: underline;
-  color: var(--brand-primary);
-}
-
 /* ------------------------------------------------------------- editor ---- */
 
-.linesHead,
-.line {
-  display: grid;
-  grid-template-columns: 40px 136px minmax(200px, 1.4fr) 150px 124px minmax(190px, 1.2fr) 120px 125px 105px 160px 120px 150px minmax(170px, 1fr);
-  gap: 16px;
-  align-items: center;
-  min-width: 2080px;
-  box-sizing: border-box;
-}
-
-.linesHead {
-  font-size: 12px;
-  font-weight: 500;
+.orderHelp {
+  margin: 0 0 16px;
   color: var(--text-muted);
-  padding: 0 52px 12px 0;
-  border-bottom: 1px solid var(--line);
+  font-size: .875rem;
+  line-height: 1.5;
 }
 
-.line {
-  padding: 16px 52px 16px 0;
-  border-bottom: 1px solid var(--line);
-  position: relative;
+.orderLines {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+  min-width: 0;
 }
 
-.expressChoice {
-  display: inline-flex;
+.orderLine,
+.linePackaging {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  padding: 12px clamp(10px, 2vw, 16px);
+}
+
+.lineHeader,
+.linePackaging {
+  display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
-  min-height: 44px;
-  width: 100%;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums;
 }
 
-.expressChoice input {
-  width: 18px;
-  height: 18px;
+.lineHeader {
+  margin-bottom: 8px;
+}
+
+.lineHeader h3 {
   margin: 0;
-  accent-color: var(--brand-500);
-  flex: none;
+  font-size: 1rem;
+  color: var(--ink);
 }
 
-.expressChoice span { white-space: nowrap; }
-.expressChoice:focus-within { outline: 2px solid var(--brand-500); outline-offset: 2px; border-radius: 6px; }
+.lineHeader button,
+.stepper button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.lineFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.lineFields > *,
+.lineFields :is(input, select) {
+  min-width: 0;
+}
+
+.lineFields :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+}
+
+.lineFields label {
+  cursor: pointer;
+}
+
+.lineNote {
+  grid-column: 1 / -1;
+}
 
 .stepper {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  height: 40px;
+  border-radius: var(--radius-control);
   background: var(--surface);
-  overflow: hidden;
 }
 
 .stepper input {
-  width: 52px;
-  height: 100%;
   border: none;
   text-align: center;
   background: none;
   font-variant-numeric: tabular-nums;
-  min-width: 0;
 }
 
-.mLbl {
-  display: none;
+.lineAmounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.4rem), 1fr));
+  gap: 9px 14px;
+  background: var(--surface-sunken);
+  border-radius: var(--radius-control);
+  margin: 12px 0 0;
+  padding: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.lQty {
-  min-width: 0;
-}
-
-.lInstansi {
-  min-width: 0;
-}
-
-.lInstansi input {
-  width: 100%;
-}
-
-.lHarga,
-.lProduksi,
-.lPI,
-.lExpress,
-.lSPV,
-.lSub {
-  text-align: right;
-}
-
-.lDel {
-  position: absolute;
-  right: 0;
-  top: 8px;
-}
-
-/* Baris biaya packaging pesanan Sertifikat (F1-12): dibuat dan dikunci server,
-   jadi tidak ada tombol hapus dan nilainya tidak bisa diubah dari editor. */
-.linePack {
+.lineAmounts dt {
   color: var(--text-muted);
+  font-size: .8125rem;
 }
 
-.linePack .lProd {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.lineAmounts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lineAmounts .lineTotal dd {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.linePackaging {
+  background: var(--surface-sunken);
 }
 
 .stickyTotal {
@@ -206,13 +189,6 @@
 
 /* ------------------------------------------------------------- detail ---- */
 
-.detailGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
 .metaGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -228,12 +204,6 @@
 .metaGrid dd {
   font-weight: 600;
   margin: 2px 0 0;
-}
-
-/* Catatan cabang bisa panjang: selebar baris agar tidak menjadi kolom sempit
-   yang tinggi di samping tanggal. */
-.metaPenuh {
-  grid-column: 1 / -1;
 }
 
 /* Unggah bukti transfer (F1-13): kolom berkas + tombol unggah. */
@@ -266,80 +236,6 @@
   cursor: zoom-out;
 }
 
-@media (max-width: 1100px) {
-  .detailGrid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Editor diukur dari lebar kartunya: grid enam kolom butuh ±800px, jadi di
-   kolom isi yang lebih sempit (ponsel, atau tablet/desktop kecil ber-sidebar)
-   baris berubah menjadi dua kolom berlabel seperti prototype mobile. */
-.lines {
-  container-type: inline-size;
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-}
-
-@container (max-width: 799px) {
-  .linesHead {
-    display: none;
-  }
-
-  .line {
-    grid-template-columns: 1fr 1fr;
-    min-width: 0;
-    gap: 12px 16px;
-    padding: 16px;
-    margin: 0 0 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    position: relative;
-  }
-
-  .lNo { grid-column: 1 / -1; font-weight: 700; }
-
-  .linePack { background: var(--surface-2, var(--surface)); }
-
-  .lProd {
-    grid-column: 1 / -1;
-  }
-
-  .lInstansi {
-    grid-column: 1 / -1;
-  }
-
-  .lSerial,
-  .lCabang,
-  .lKet {
-    grid-column: 1 / -1;
-  }
-
-  .lDel {
-    position: absolute;
-    right: 12px;
-    top: 8px;
-  }
-
-  .mLbl {
-    display: block;
-    font-size: 12px;
-    color: var(--text-muted);
-  }
-
-  .lHarga,
-  .lProduksi,
-  .lPI,
-  .lExpress,
-  .lSPV,
-  .lSub {
-    text-align: left;
-  }
-
-  .expressChoice { justify-content: flex-start; }
-}
-
 /* Bar total menempel di atas bottom-nav selama bottom-nav tampil (< 900px). */
 @media (max-width: 899px) {
   .stickyTotal {
@@ -352,7 +248,7 @@
   }
 }
 
-/* Rincian pembayaran cabang Cash & Carry di modal kirim: total, potongan
+/* Rincian pembayaran cabang dengan Deposit di modal kirim: total, potongan
    deposit, dan sisa yang harus ditransfer. */
 .rincianBayar {
   display: grid;

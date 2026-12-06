@@ -144,7 +144,7 @@ func (s *Service) IssueMonth(ctx context.Context, branchID string, month time.Ti
 	rows, err := tx.Query(ctx, `SELECT c.id::text,o.id::text,o.nomor,o.versi,c.amount,c.paid_amount,c.due_date
  FROM tempo_charges c JOIN orders o ON o.id=c.order_id
  WHERE c.branch_id=$1 AND o.is_tempo AND o.tempo_approved_at IS NOT NULL
- AND o.tanggal >= $2::date AND o.tanggal < ($2::date + INTERVAL '1 month')
+ AND COALESCE(o.tempo_period_date,o.tanggal) >= $2::date AND COALESCE(o.tempo_period_date,o.tanggal) < ($2::date + INTERVAL '1 month')
  ORDER BY o.tanggal,o.id,c.created_at,c.id`, branchID, first)
 	if err != nil {
 		return "", err
@@ -320,7 +320,7 @@ func insertStatementEmail(ctx context.Context, tx pgx.Tx, payload map[string]any
 // Daily reconciles all approved periods, renders missing PDFs and sends due
 // reminders. It is safe to run repeatedly or after a missed schedule.
 func (s *Service) Daily(ctx context.Context, store storage.Store, renderer pdf.Renderer, now time.Time) error {
-	rows, err := s.pool.Query(ctx, `SELECT DISTINCT branch_id::text,date_trunc('month',tanggal)::date
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT branch_id::text,date_trunc('month',COALESCE(tempo_period_date,tanggal))::date
  FROM orders WHERE is_tempo AND tempo_approved_at IS NOT NULL ORDER BY 1,2`)
 	if err != nil {
 		return err

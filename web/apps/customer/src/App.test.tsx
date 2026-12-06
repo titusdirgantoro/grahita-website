@@ -90,16 +90,18 @@ describe("Customer Portal — shell & navigasi", () => {
     const sidebar = screen.getByRole("complementary");
     const nav = within(sidebar).getByRole("navigation");
     expect(within(nav).getByRole("link", { name: /Beranda/ })).toBeDefined();
-    expect(within(nav).getByRole("link", { name: /Riwayat invoice/ })).toBeDefined();
+    expect(within(nav).queryByRole("link", { name: /Riwayat invoice/ })).toBeNull();
     expect(within(nav).queryByRole("link", { name: /Profil/ })).toBeNull();
     expect(within(nav).getByRole("link", { name: /Katalog/ }).getAttribute("aria-current")).toBe("page");
 
-    // Di layar sempit sidebar tersembunyi: Deposit (cabang C&C) hanya
-    // terjangkau lewat bottom-nav, sedangkan Tutorial tetap lewat kartu
-    // panduan di Beranda.
+    // Di layar sempit, menu tambahan tersedia melalui tombol Lainnya.
     const bawah = screen.getByRole("navigation", { name: "Navigasi bawah" });
-    expect(await within(bawah).findByRole("link", { name: /Deposit/ })).toBeDefined();
-    expect(within(bawah).queryByRole("link", { name: /Tutorial/ })).toBeNull();
+    fireEvent.click(within(bawah).getByRole("button", { name: "Lainnya" }));
+    const lainnya = within(await screen.findByRole("dialog", { name: "Menu Cabang" }));
+    expect(await lainnya.findByRole("link", { name: "Deposit" })).toBeDefined();
+    expect(lainnya.getByRole("link", { name: "Tutorial" })).toBeDefined();
+    expect(lainnya.getByRole("link", { name: "Reporting" })).toBeDefined();
+    fireEvent.click(lainnya.getByRole("button", { name: "Tutup" }));
 
     // Harga khusus cabang diformat Rupiah, sertifikat diberi badge.
     expect(screen.getByText(/Rp\s?340\.000/)).toBeDefined();
@@ -119,7 +121,7 @@ describe("Customer Portal — shell & navigasi", () => {
     expect(await screen.findByText("2 dari 2 produk ditampilkan")).toBeDefined();
   });
 
-  it("menu Deposit hanya untuk cabang Cash & Carry", async () => {
+  it("menu Deposit hanya untuk cabang yang memakai Deposit", async () => {
     fetchAndalan(false);
 
     render(<RouterProvider router={buatRouter("/katalog")} />);
@@ -127,7 +129,9 @@ describe("Customer Portal — shell & navigasi", () => {
     expect(await screen.findByText("Bio Magnetik")).toBeDefined();
     const bawah = screen.getByRole("navigation", { name: "Navigasi bawah" });
     expect(within(bawah).getByRole("link", { name: /Pesanan/ })).toBeDefined();
-    expect(within(bawah).queryByRole("link", { name: /Deposit/ })).toBeNull();
+    fireEvent.click(within(bawah).getByRole("button", { name: "Lainnya" }));
+    const lainnya = within(await screen.findByRole("dialog", { name: "Menu Cabang" }));
+    expect(lainnya.queryByRole("link", { name: "Deposit" })).toBeNull();
   });
 
   it("menu Tagihan tetap ada setelah izin Tempo dicabut bila ada riwayat pesanan", async () => {
@@ -139,7 +143,9 @@ describe("Customer Portal — shell & navigasi", () => {
     const sidebar = within(screen.getByRole("complementary")).getByRole("navigation");
     expect(within(sidebar).getByRole("link", { name: /Tagihan/ })).toBeDefined();
     const bawah = screen.getByRole("navigation", { name: "Navigasi bawah" });
-    fireEvent.click(within(bawah).getByRole("link", { name: /Tagihan/ }));
+    fireEvent.click(within(bawah).getByRole("button", { name: "Lainnya" }));
+    const lainnya = within(await screen.findByRole("dialog", { name: "Menu Cabang" }));
+    fireEvent.click(lainnya.getByRole("link", { name: "Tagihan" }));
     expect(await screen.findByRole("heading", { name: "Tagihan" })).toBeDefined();
   });
 
@@ -150,9 +156,11 @@ describe("Customer Portal — shell & navigasi", () => {
 
     expect(await screen.findByText("Bio Magnetik")).toBeDefined();
     const bawah = screen.getByRole("navigation", { name: "Navigasi bawah" });
-    expect(within(bawah).getByRole("link", { name: /Deposit/ })).toBeDefined();
-    expect(within(bawah).getByRole("link", { name: /Tagihan/ })).toBeDefined();
-    expect(within(bawah).queryByRole("link", { name: /^Invoice$/ })).toBeNull();
+    fireEvent.click(within(bawah).getByRole("button", { name: "Lainnya" }));
+    const lainnya = within(await screen.findByRole("dialog", { name: "Menu Cabang" }));
+    expect(lainnya.getByRole("link", { name: "Deposit" })).toBeDefined();
+    expect(lainnya.getByRole("link", { name: "Tagihan" })).toBeDefined();
+    expect(lainnya.queryByRole("link", { name: "Riwayat invoice" })).toBeNull();
   });
 
   it("menu Tagihan tidak muncul untuk cabang yang belum pernah memakai Tempo", async () => {
@@ -169,8 +177,8 @@ describe("Customer Portal — shell & navigasi", () => {
 
     render(<RouterProvider router={buatRouter("/tutorial")} />);
 
-    await screen.findByRole("heading", { name: "Alur penggunaan dari awal sampai selesai" });
-    expect(screen.getByRole("heading", { name: "Buat pesanan per instansi dan produk" })).toBeDefined();
+    await screen.findByRole("heading", { name: "Panduan penggunaan Portal Cabang" });
+    expect(screen.getByRole("heading", { name: "Buat dan kelola draft pesanan" })).toBeDefined();
     expect(screen.queryByRole("heading", { name: "Panduan tambahan dari Pusat" })).toBeNull();
     expect(screen.getByRole("complementary")).toBeDefined();
   });

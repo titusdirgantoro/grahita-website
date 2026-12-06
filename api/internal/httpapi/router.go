@@ -11,8 +11,8 @@ import (
 
 // NewRouter menyusun seluruh permukaan /api/v1.
 //
-// Kedua portal memakai router yang sama; yang membedakan hanya host tempat
-// SPA disajikan. Identitas dan hak akses ditentukan role akun di server.
+// Kedua portal memakai router yang sama. Host menentukan jenis akun yang
+// diizinkan pada portal, dan role menentukan hak akses tiap akun.
 func NewRouter(d Deps) http.Handler {
 	a := New(d)
 
@@ -121,6 +121,10 @@ func NewRouter(d Deps) http.Handler {
 			// ketersediaan PDF-nya — selalu dibatasi branch_id SESI dan
 			// dapat difilter periode.
 			r.Get("/invoices", a.adapt(a.invoices))
+			r.Get("/reports/order-lines", a.adapt(a.adminReportOrderLines))
+			r.Post("/reports/export", a.adapt(a.adminReportExport))
+			r.Get("/reports/export/{id}", a.adapt(a.adminReportExportStatus))
+			r.Get("/reports/export/{id}/download", a.adapt(a.adminReportExportDownload))
 			r.Get("/tempo/repayments", a.adapt(a.tempoRepayments))
 			r.Get("/tempo/repayments/{id}/proof", a.adapt(a.tempoRepaymentProof))
 			r.Post("/tempo/repayments", a.adapt(a.tempoUploadRepayment))
@@ -148,11 +152,7 @@ func NewRouter(d Deps) http.Handler {
 			r.Get("/tutorial", a.adapt(a.tutorialRead))
 
 			r.Route("/admin", func(r chi.Router) {
-				// Dashboard admin Pusat (F1-20, PRD §4.1): metrik + chip "perlu
-				// tindakan". Manager maupun Superadmin boleh membukanya
-				// (`admin.dashboard`); yang dibatasi role adalah NILAI RUPIAH —
-				// service menghilangkan field `nilai` untuk Manager
-				// (`admin.dashboard.value`, AP-DSH-02).
+				// Dashboard dan metrik keuangan hanya tersedia untuk Superadmin.
 				r.Group(func(r chi.Router) {
 					r.Use(a.requireCap(auth.CapAdminDashboard))
 					r.Get("/dashboard", a.adapt(a.adminDashboard))
@@ -164,6 +164,7 @@ func NewRouter(d Deps) http.Handler {
 					// Riwayat pemesanan seluruh cabang (F1-15): pencarian, filter,
 					// grouping, dan paginasi server. Catatan internal hanya hidup
 					// di jalur ini — portal cabang tidak pernah menerimanya.
+					r.Get("/branch-options", a.adapt(a.adminBranchOptions))
 					r.Get("/orders", a.adapt(a.adminOrdersList))
 					r.Get("/orders/{id}", a.adapt(a.adminOrderDetail))
 					r.Post("/orders/{id}/notes", a.adapt(a.adminOrderNote))
@@ -192,6 +193,7 @@ func NewRouter(d Deps) http.Handler {
 					r.Use(a.requireCap(auth.CapAdminVerify))
 					r.Post("/orders/{id}/verify", a.adapt(a.adminOrderVerify))
 					r.Post("/orders/{id}/approve-tempo", a.adapt(a.adminApproveTempo))
+					r.With(a.requireCap(auth.CapAdminBranches)).Post("/orders/{id}/convert-tempo", a.adapt(a.adminConvertTempo))
 					r.Get("/tempo/repayments", a.adapt(a.adminTempoRepayments))
 					r.Get("/tempo/repayments/{id}/proof", a.adapt(a.tempoRepaymentProof))
 					r.Get("/tempo/statements", a.adapt(a.tempoStatements))
@@ -201,18 +203,12 @@ func NewRouter(d Deps) http.Handler {
 					r.Post("/tempo/repayments/{id}/decision", a.adapt(a.adminTempoDecision))
 					r.Get("/orders/{id}/bank-accounts", a.adapt(a.adminOrderBankAccounts))
 					r.Post("/orders/{id}/verification/reevaluate-destination", a.adapt(a.adminOrderReevaluateDestination))
-					// Deposit cabang (D3 C2, §6.2): antrean dan saldo, keputusan
-					// top-up (verify kredit khusus Superadmin `admin.deposit_credit`,
-					// ditegakkan service), alokasi atas permintaan cabang, reversal.
-					r.Get("/deposits", a.adapt(a.adminDeposits))
-					r.Get("/deposits/{branch_id}", a.adapt(a.adminDepositBranch))
+					// Antrean dan pratinjau bukti Deposit. Kredit top-up memerlukan Superadmin.
 					r.Get("/deposit-topups", a.adapt(a.adminDepositTopups))
 					r.Get("/deposit-topups/{id}/proof", a.adapt(a.depositTopupProof))
+					r.Get("/deposit-topups/{id}/preview", a.adapt(a.adminTopupPreview))
 					r.Post("/deposit-topups/{id}/decision", a.adapt(a.adminDepositDecision))
-					r.Get("/orders/{id}/deposit-allocations", a.adapt(a.depositOrderAllocations))
 					r.Get("/orders/{id}/payment", a.adapt(a.depositOrderPayment))
-					r.Post("/orders/{id}/deposit-allocations", a.adapt(a.depositAllocate))
-					r.Post("/orders/{id}/deposit-allocations/{allocation_id}/reverse", a.adapt(a.depositReverse))
 				})
 				// Revisi invoice berversi (F2-25): kapabilitas sendiri
 				// `admin.revise` (Superadmin selalu; Manager hanya bila setelan
@@ -226,6 +222,11 @@ func NewRouter(d Deps) http.Handler {
 				})
 				r.Group(func(r chi.Router) {
 					r.Use(a.requireCap(auth.CapAdminBranches))
+					r.Get("/deposits", a.adapt(a.adminDeposits))
+					r.Get("/deposits/{branch_id}", a.adapt(a.adminDepositBranch))
+					r.Get("/orders/{id}/deposit-allocations", a.adapt(a.depositOrderAllocations))
+					r.Post("/orders/{id}/deposit-allocations", a.adapt(a.depositAllocate))
+					r.Post("/orders/{id}/deposit-allocations/{allocation_id}/reverse", a.adapt(a.depositReverse))
 					r.Get("/branches", a.adapt(a.adminBranches))
 					r.Post("/branches", a.adapt(a.adminBranchCreate))
 					r.Get("/branches/{id}", a.adapt(a.adminBranch))
@@ -321,6 +322,11 @@ func NewRouter(d Deps) http.Handler {
 				r.Group(func(r chi.Router) {
 					r.Use(a.requireCap(auth.CapAdminReports))
 					r.Get("/reports/order-lines", a.adapt(a.adminReportOrderLines))
+					r.Get("/transfer-history", a.adapt(a.adminTransferHistory))
+					r.Get("/transfer-history/export", a.adapt(a.adminTransferExport))
+					r.Get("/transfer-history/{id}/preview", a.adapt(a.adminTransferProof))
+					r.Patch("/transfer-history/{id}", a.adapt(a.adminTransferCorrect))
+					r.Get("/transfer-history/{id}/changes", a.adapt(a.adminTransferChanges))
 					r.Post("/reports/export", a.adapt(a.adminReportExport))
 					r.Get("/reports/export/{id}", a.adapt(a.adminReportExportStatus))
 					r.Get("/reports/export/{id}/download", a.adapt(a.adminReportExportDownload))

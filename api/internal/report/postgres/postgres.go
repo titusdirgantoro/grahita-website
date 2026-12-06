@@ -113,10 +113,11 @@ func (r *Repo) InsertJob(ctx context.Context, req report.JobRequest) (report.Job
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	row, err := r.q.WithTx(tx).InsertReportJob(ctx, sqlc.InsertReportJobParams{
-		Jenis:       req.Jenis,
-		DimintaOleh: pgtypes.UUID(req.DimintaOleh),
-		DimintaNama: req.DimintaNama,
-		Filter:      filter,
+		Jenis:           req.Jenis,
+		DimintaOleh:     pgtypes.UUID(req.DimintaOleh),
+		RequestBranchID: pgtypes.UUID(req.BranchID),
+		DimintaNama:     req.DimintaNama,
+		Filter:          filter,
 	})
 	if err != nil {
 		return report.Job{}, fmt.Errorf("query InsertReportJob: %w", err)
@@ -239,6 +240,7 @@ func keLine(row sqlc.ListReportOrderLinesRow) report.Line {
 		PI:               row.Pi,
 		Express:          row.Express,
 		BeaSPV:           row.BeaSpv,
+		NeracaSaldo:      row.NeracaSaldo,
 		Subtotal:         row.Subtotal,
 		Keterangan:       row.Keterangan,
 		Status:           row.Status,
@@ -286,6 +288,7 @@ func jobDariGet(row sqlc.GetReportJobRow) report.Job {
 		StartedAt:   row.StartedAt,
 		FinishedAt:  row.FinishedAt,
 		StorageKey:  pgtypes.TextOr(row.StorageKey),
+		BranchID:    pgtypes.UUIDString(row.RequestBranchID),
 	}
 }
 

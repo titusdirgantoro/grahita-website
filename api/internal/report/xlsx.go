@@ -26,6 +26,7 @@ var kolomLaporan = []struct {
 	lebar float64
 }{
 	{"No", 6},
+	{"Tanggal Pemesanan", 22},
 	{"Serial Number", 20},
 	{"Nama Instansi", 36},
 	{"Cabang", 26},
@@ -38,6 +39,7 @@ var kolomLaporan = []struct {
 	{"Bea SPV", 15},
 	{"Total Tagihan", 16},
 	{"Ket", 28},
+	{"Neraca Saldo", 20},
 }
 
 // kolomRekap adalah urutan kolom sheet rekap bulanan per cabang (AP-REP-05).
@@ -83,13 +85,14 @@ type gayaLaporan struct {
 // ditulis lalu dilepas, sehingga memori tidak tumbuh seiring jumlah baris
 // (SystemDesign.md §8 — "streaming writer untuk data besar").
 type penulisXLSX struct {
-	f      *excelize.File
-	sw     *excelize.StreamWriter
-	gaya   gayaLaporan
-	baris  int
-	jumlah int64
-	rekap  map[string]*Rekap
-	urutan []string
+	neracaSaldo int64
+	f           *excelize.File
+	sw          *excelize.StreamWriter
+	gaya        gayaLaporan
+	baris       int
+	jumlah      int64
+	rekap       map[string]*Rekap
+	urutan      []string
 }
 
 // penulisBaru membuat berkas kosong beserta sheet laporan siap tulis: lebar
@@ -192,6 +195,7 @@ func (p *penulisXLSX) tulisKepala() error {
 // TulisBaris menulis satu order line ke sheet laporan dan mengakumulasi rekap.
 func (p *penulisXLSX) TulisBaris(l Line) error {
 	p.baris++
+	p.neracaSaldo += l.Subtotal
 	sel := fmt.Sprintf("A%d", p.baris)
 	instansi := l.NamaInstansi
 	if instansi == "" && l.Jenis == "product" {
@@ -199,6 +203,7 @@ func (p *penulisXLSX) TulisBaris(l Line) error {
 	}
 	nilai := []any{
 		excelize.Cell{StyleID: p.gaya.angka, Value: l.LineNo},
+		l.Tanggal,
 		serialTampil(l.SerialNumber),
 		instansi,
 		l.Cabang,
@@ -211,6 +216,7 @@ func (p *penulisXLSX) TulisBaris(l Line) error {
 		excelize.Cell{StyleID: p.gaya.rupiah, Value: l.BeaSPV},
 		excelize.Cell{StyleID: p.gaya.rupiah, Value: l.Subtotal},
 		excelize.Cell{StyleID: p.gaya.teks, Value: l.Keterangan},
+		excelize.Cell{StyleID: p.gaya.rupiah, Value: p.neracaSaldo},
 	}
 	if err := p.sw.SetRow(sel, nilai, excelize.RowOpts{StyleID: p.gaya.teks}); err != nil {
 		return fmt.Errorf("tulis baris %d: %w", p.baris, err)

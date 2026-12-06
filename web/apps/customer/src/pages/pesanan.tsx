@@ -12,6 +12,7 @@ import {
   Input,
   Modal,
   Notice,
+  OrderItems,
   PageHead,
   Segmented,
   Select,
@@ -22,7 +23,10 @@ import {
 
 import { useApi } from "../useApi";
 import { KartuPembayaranPesanan, type RingkasanDeposit } from "./deposit";
+import { InvoicePesanan, RiwayatInvoice } from "./invoice";
+import detail from "./order-detail.module.css";
 import styles from "./pesanan.module.css";
+import workspace from "./branch-workspace.module.css";
 
 const rupiah = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -62,6 +66,7 @@ export interface BarisPesanan {
   pi_per_pcs?: number;
   express_per_pcs?: number;
   use_express?: boolean;
+  service_level?: ServiceLevel;
   spv_per_pcs?: number;
   produksi?: number;
   pi?: number;
@@ -76,6 +81,7 @@ export interface Pesanan {
   nomor?: string;
   status: StatusPesanan;
   verif_status?: string;
+  alasan_review?: string;
   versi?: number;
   is_cnc: boolean;
   is_tempo?: boolean;
@@ -189,46 +195,70 @@ function galatPesan(err: unknown): string {
  * Daftar datang dari GET /api/v1/orders yang dibatasi branch_id SESI, jadi
  * pesanan cabang lain tidak pernah tampil di sini (PRD CP-ORD-01).
  */
-export function PesananPage({ statusAwal }: { statusAwal?: string }) {
+export function PesananPage({ status, tab, dari, sampai }: { status?: string; tab?: "invoice"; dari?: string; sampai?: string }) {
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<string>(
-    FILTER_STATUS.some((f) => f.value === statusAwal) ? (statusAwal as string) : "semua",
-  );
-  const path = filter === "semua" ? "/orders" : `/orders?status=${filter}`;
-  const { data, memuat, galat } = useApi<Pesanan[]>(path);
+  const lihatInvoice = tab === "invoice";
 
   return (
     <>
       <PageHead
         title="Pesanan"
-        sub={data ? `${data.length} pesanan pada filter ini` : "Draft, pesanan menunggu verifikasi, dan yang sudah selesai"}
+        sub={lihatInvoice ? "Cari invoice berdasarkan tanggal atau buka detail pesanannya." : "Lacak status dan total setiap pesanan cabang Anda."}
         actions={
-          <Button variant="primary" icon="plus" onClick={() => void navigate({ to: "/pesanan/baru" })}>
+          <Button className={workspace.control} variant="primary" icon="plus" onClick={() => void navigate({ to: "/pesanan/baru" })}>
             Buat pesanan
           </Button>
         }
       />
-      <Card>
+      <nav className={workspace.sectionNav} aria-label="Tampilan pesanan">
+        <Link to="/pesanan" search={(sekarang) => ({ ...sekarang, tab: undefined })} aria-current={lihatInvoice ? undefined : "page"}>
+          Daftar pesanan
+        </Link>
+        <Link to="/pesanan" search={(sekarang) => ({ ...sekarang, tab: "invoice" })} aria-current={lihatInvoice ? "page" : undefined}>
+          Riwayat invoice
+        </Link>
+      </nav>
+      {lihatInvoice ? <RiwayatInvoice key={`${dari ?? ""}/${sampai ?? ""}`} dari={dari} sampai={sampai} /> : <DaftarPesanan status={status} />}
+    </>
+  );
+}
+
+function DaftarPesanan({ status }: { status?: string }) {
+  const navigate = useNavigate();
+  const filter = FILTER_STATUS.find((opsi) => opsi.value === status)?.value ?? "semua";
+  const path = filter === "semua" ? "/orders" : `/orders?status=${filter}`;
+  const { data, memuat, galat } = useApi<Pesanan[]>(path);
+
+  return (
+      <Card as="section" className={workspace.panel}>
         <CardHead
           title="Daftar pesanan"
-          tools={
+          tools={!memuat && !galat && data ? <span className={workspace.footnote}>{data.length} pesanan</span> : undefined}
+        />
+        <div className={workspace.filterStrip}>
             <Segmented
+              className={workspace.statusFilter}
               label="Status pesanan"
               options={FILTER_STATUS}
               value={filter}
               onChange={(v) => {
-                setFilter(v);
-                // Filter disimpan di URL search param supaya bisa di-bookmark
-                // (SystemDesign.md §7.2).
                 void navigate({
                   to: "/pesanan",
-                  search: v === "semua" ? {} : { status: v },
+                  search: (sekarang) => ({ ...sekarang, status: v === "semua" ? undefined : v }),
                 });
               }}
             />
-          }
-        />
-        <Table mobileCards caption="Daftar pesanan cabang">
+        </div>
+        {memuat ? (
+          <SkeletonList rows={3} />
+        ) : galat ? (
+          <Notice tone="danger">{galat}</Notice>
+        ) : !data?.length ? (
+          <EmptyState icon="receipt">{filter === "draft"
+            ? "Tidak ada draft. Pesanan yang disimpan tanpa dikirim muncul di sini."
+            : "Belum ada pesanan di status ini."}</EmptyState>
+        ) : (
+        <Table stack="narrow" caption="Daftar pesanan cabang" className={workspace.table}>
           <thead>
             <tr>
               <th scope="col">Nomor pesanan</th>
@@ -243,44 +273,22 @@ export function PesananPage({ statusAwal }: { statusAwal?: string }) {
             </tr>
           </thead>
           <tbody>
-            {memuat ? (
-              <tr>
-                <td colSpan={5}>
-                  <SkeletonList rows={3} />
-                </td>
-              </tr>
-            ) : galat ? (
-              <tr>
-                <td colSpan={5}>
-                  <Notice tone="danger">{galat}</Notice>
-                </td>
-              </tr>
-            ) : !data || data.length === 0 ? (
-              <tr>
-                <td colSpan={5}>
-                  <EmptyState icon="receipt">
-                    {filter === "draft"
-                      ? "Tidak ada draft. Pesanan yang disimpan tanpa dikirim muncul di sini."
-                      : "Belum ada pesanan di status ini."}
-                  </EmptyState>
-                </td>
-              </tr>
-            ) : (
-              data.map((o) => (
-                <tr key={o.id}>
+            {data.map((o) => (
+                <tr key={o.id} className={workspace.linkRow}>
                   <td>
-                    <Link to="/pesanan/$id" params={{ id: o.id }} className={styles.nomor}>
+                    <div className={workspace.identity}>
+                    <Link to="/pesanan/$id" params={{ id: o.id }} className={`${workspace.textLink} ${workspace.rowLink}`}>
                       {judulPesanan(o)}
                     </Link>
-                    {o.is_cnc ? <Badge tone="cnc">C&amp;C</Badge> : null}
+                    {o.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
                     {o.is_tempo ? <Badge tone="info">Tempo</Badge> : null}
+                    </div>
                   </td>
                   <td className={styles.muted}>
                     {o.status === "draft" ? `Dibuat ${tanggalTampil(o)}` : tanggalTampil(o)}
                   </td>
                   <td className="num">
                     {o.jumlah_item}
-                    <span className={styles.unitM}> item</span>
                   </td>
                   <td className="num">
                     <b>{rupiah.format(o.total)}</b>
@@ -291,12 +299,11 @@ export function PesananPage({ statusAwal }: { statusAwal?: string }) {
                     </Badge>
                   </td>
                 </tr>
-              ))
-            )}
+              ))}
           </tbody>
         </Table>
+        )}
       </Card>
-    </>
   );
 }
 
@@ -357,15 +364,18 @@ export function PesananDetailPage({ id }: { id: string }) {
   }
 
   const draft = data.status === "draft";
+  const cabangNama = cabang.data?.nama;
 
   return (
     <>
-      <Link to="/pesanan" className={styles.back}>
-        <i className="ph ph-arrow-left" aria-hidden="true" /> Pesanan
-      </Link>
+      <nav aria-label="Lokasi halaman" className={detail.breadcrumb}>
+        <Link to="/pesanan" className={styles.back}>
+          <i className="ph ph-arrow-left" aria-hidden="true" /> Pesanan
+        </Link>
+      </nav>
       <PageHead
         title={judulPesanan(data)}
-        sub={draft ? "Draft belum dikirim dan belum mendapat nomor pesanan" : `Tanggal pesanan ${tanggalTampil(data)}`}
+        sub={cabangNama}
         actions={
           draft ? (
             <div className={styles.tools}>
@@ -387,128 +397,86 @@ export function PesananDetailPage({ id }: { id: string }) {
         }
       />
 
-      <div className={styles.detailGrid}>
-        <div className={styles.stack}>
-          {draft ? (
-            <Notice tone="info">
-              Draft belum mendapat nomor pesanan. Nomor dan serial number dibuat saat pesanan dikirim.
-            </Notice>
-          ) : (
-            <Notice tone="warning">
-              Pesanan sudah dikirim sehingga tidak dapat diubah atau dihapus dari portal cabang.
-            </Notice>
-          )}
-          {hapusGalat ? <Notice tone="danger">{hapusGalat}</Notice> : null}
-          {pesanKirim ? <Notice tone="success">{pesanKirim}</Notice> : null}
-
+      <div className={detail.page}>
+        <section className={detail.summary} aria-label="Ringkasan pesanan">
           <div className={styles.tools}>
             <Badge tone={toneStatus(data.status, data.verif_status)}>
               {labelStatus(data.status, data.verif_status)}
             </Badge>
-            {data.is_cnc ? <Badge tone="cnc">Cash &amp; Carry</Badge> : null}
+            {data.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
             {data.is_tempo ? <Badge tone="info">Tempo</Badge> : null}
             {data.versi ? <Badge tone="rev">Revisi {data.versi}</Badge> : null}
             {data.is_sertifikat ? <Badge tone="info">Sertifikat</Badge> : null}
           </div>
-          <Card>
-            <dl className={styles.metaGrid}>
-              <div>
-                <dt>{draft ? "Dibuat" : "Tanggal pesanan"}</dt>
-                <dd>{tanggalTampil(data)}</dd>
-              </div>
-              <div className={styles.metaPenuh}>
-                <dt>Catatan</dt>
-                <dd className={styles.muted}>{data.catatan || "—"}</dd>
-              </div>
-            </dl>
-          </Card>
-
-          <Card>
-            <CardHead title="Item" />
-            <Table stack="narrow" caption="Baris pesanan">
-              <thead>
-                <tr>
-                  <th scope="col">No</th>
-                  <th scope="col">Serial Number</th>
-                  <th scope="col">Nama Instansi</th>
-                  <th scope="col">Cabang</th>
-                  <th scope="col" className="num">Jml Pcs</th>
-                  <th scope="col">Produk</th>
-                  <th scope="col" className="num">Harga/Pcs</th>
-                  <th scope="col" className="num">Produksi</th>
-                  <th scope="col" className="num">PI</th>
-                  <th scope="col" className="num">Expres</th>
-                  <th scope="col" className="num">Bea SPV</th>
-                  <th scope="col" className="num">Total Tagihan</th>
-                  <th scope="col">Ket</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data.lines ?? []).map((l) => (
-                  <tr key={l.line_no}>
-                    <td>{l.line_no}</td>
-                    <td className={styles.muted}>{l.serial_number || (draft ? "Dibuat saat dikirim" : "—")}</td>
-                    <td>{l.nama_instansi || "—"}</td>
-                    <td>{cabang.data?.nama ?? "—"}</td>
-                    <td className="num">{l.qty}</td>
-                    <td>
-                      {l.jenis === "packaging" ? (
-                        <>
-                          <i className="ph ph-lock-simple muted" aria-hidden="true" />{" "}
-                        </>
-                      ) : null}
-                      {l.nama}
-                    </td>
-                    <td className="num">{rupiah.format(l.harga_dasar ?? l.harga_satuan)}</td>
-                    <td className="num">{rupiah.format(l.produksi ?? l.subtotal)}</td>
-                    <td className="num">{l.pi ? rupiah.format(l.pi) : "—"}</td>
-                    <td className="num">{l.express ? rupiah.format(l.express) : "—"}</td>
-                    <td className="num">{l.bea_spv ? rupiah.format(l.bea_spv) : "—"}</td>
-                    <td className="num">{rupiah.format(l.subtotal)}</td>
-                    <td>{l.keterangan || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={11}>Total</td>
-                  <td className="num">
-                    <b>{rupiah.format(data.total)}</b>
-                  </td>
-                  <td />
-                </tr>
-              </tfoot>
-            </Table>
-          </Card>
-
-          {data.status !== "draft" ? (
-            data.is_tempo ? (
-              <Card>
-                <CardHead title="Pembayaran Tempo" />
-                {data.status === "submitted" ? (
-                  <Notice tone="info">Pesanan menunggu persetujuan admin. Setelah disetujui, invoice dan tagihan tersedia untuk pelunasan.</Notice>
-                ) : (
-                  <>
-                    <Notice tone={data.status === "done" ? "success" : "info"}>
-                      {data.status === "done" ? "Tagihan pesanan ini sudah lunas." : "Pelunasan pesanan ini dicatat melalui menu Tagihan."}
-                    </Notice>
-                    <dl className={styles.metaGrid}>
-                      <div><dt>Total pesanan</dt><dd>{rupiah.format(data.total)}</dd></div>
-                      <div><dt>Terbayar</dt><dd>{rupiah.format(data.tempo_paid_amount ?? 0)}</dd></div>
-                      <div><dt>Sisa</dt><dd>{rupiah.format(Math.max(0, data.total - (data.tempo_paid_amount ?? 0)))}</dd></div>
-                      <div><dt>Jatuh tempo</dt><dd>{data.tempo_due_date ?? "—"}</dd></div>
-                    </dl>
-                  </>
-                )}
-                <Link to="/tagihan" className={styles.tagihanLink}>Lihat Tagihan</Link>
-              </Card>
-            ) : (
-              <>
-                <KartuPembayaranPesanan id={data.id} />
-                <KartuRekeningPembayaran />
-                <KartuBukti id={data.id} bolehUnggah={data.status === "submitted"} />
-              </>
-            )
+          <dl className={detail.metrics}>
+            <div><dt>Total pesanan</dt><dd className={detail.total}>{rupiah.format(data.total)}</dd></div>
+            <div><dt>{draft ? "Dibuat" : "Tanggal pesanan"}</dt><dd>{tanggalTampil(data)}</dd></div>
+            <div><dt>Jumlah unit</dt><dd>{data.jumlah_item} pcs</dd></div>
+          </dl>
+          <p className={detail.statusNote}>{draft
+            ? "Nomor pesanan dibuat saat draft dikirim."
+            : "Pesanan sudah dikirim. Hubungi admin Pusat jika perlu koreksi."}</p>
+        </section>
+        {hapusGalat ? <Notice tone="danger">{hapusGalat}</Notice> : null}
+        {pesanKirim ? <Notice tone="success">{pesanKirim}</Notice> : null}
+        {data.verif_status === "perlu_review" && data.alasan_review ? (
+          <Notice tone="warning">
+            Alasan perlu review: {({
+              kurang_bayar: "Pembayaran kurang",
+              lebih_bayar: "Pembayaran lebih",
+              tidak_terbaca: "Bukti pembayaran tidak terbaca",
+              rekening_beda: "Rekening tujuan berbeda",
+              lainnya: "Alasan lain. Hubungi admin Pusat untuk rinciannya.",
+            } as Record<string, string>)[data.alasan_review] ?? "Hubungi admin Pusat untuk rinciannya."}
+          </Notice>
+        ) : null}
+        {!draft ? (
+          <nav aria-label="Bagian detail pesanan" className={detail.shortcuts}>
+            <a href="#item-pesanan">Item pesanan</a>
+            <a href="#pembayaran-pesanan">Pembayaran</a>
+            <a href="#invoice">Invoice</a>
+          </nav>
+        ) : null}
+        <div className={!draft ? detail.columns : undefined}>
+          <div className={detail.stack} id="item-pesanan" tabIndex={-1}>
+            <OrderItems lines={data.lines ?? []} />
+            {data.catatan ? <Card as="section">
+              <CardHead title="Catatan pesanan" />
+              <p className={detail.note}>{data.catatan}</p>
+            </Card> : null}
+          </div>
+          {!draft ? (
+            <div className={detail.stack} id="pembayaran-pesanan" tabIndex={-1}>
+              {data.is_tempo ? (
+                <Card>
+                  <CardHead title="Pembayaran Tempo" />
+                  {data.status === "submitted" ? (
+                    <Notice tone="info">Pesanan menunggu persetujuan admin. Setelah disetujui, invoice dan tagihan tersedia untuk pelunasan.</Notice>
+                  ) : (
+                    <>
+                      <Notice tone={data.status === "done" ? "success" : "info"}>
+                        {data.status === "done" ? "Tagihan pesanan ini sudah lunas." : "Pelunasan pesanan ini dicatat melalui menu Tagihan."}
+                      </Notice>
+                      <dl className={styles.metaGrid}>
+                        <div><dt>Total pesanan</dt><dd>{rupiah.format(data.total)}</dd></div>
+                        <div><dt>Terbayar</dt><dd>{rupiah.format(data.tempo_paid_amount ?? 0)}</dd></div>
+                        <div><dt>Sisa</dt><dd>{rupiah.format(Math.max(0, data.total - (data.tempo_paid_amount ?? 0)))}</dd></div>
+                        <div><dt>Jatuh tempo</dt><dd>{data.tempo_due_date ?? "—"}</dd></div>
+                      </dl>
+                    </>
+                  )}
+                  <Link to="/tagihan" className={styles.tagihanLink}>Lihat Tagihan</Link>
+                </Card>
+              ) : (
+                <>
+                  <KartuPembayaranPesanan id={data.id} />
+                  <KartuRekeningPembayaran />
+                  <KartuBukti id={data.id} bolehUnggah={data.status === "submitted"} />
+                </>
+              )}
+              <InvoicePesanan key={data.id} id={data.id} nomor={data.nomor} tanggal={data.tanggal}
+                total={data.total} versi={data.versi ?? 0} siap={data.status === "done" || data.status === "approved_unpaid"} />
+            </div>
           ) : null}
         </div>
       </div>
@@ -541,7 +509,7 @@ export function PesananDetailPage({ id }: { id: string }) {
         onSukses={() => {
           setKirim(false);
           setPesanKirim(
-            "Pesanan sudah dikirim. Nomor pesanan dan serial number sudah terbit dan pesanan terkunci.",
+            "Pesanan sudah dikirim. Nomor pesanan sudah terbit dan pesanan terkunci.",
           );
           muatUlang();
         }}
@@ -598,15 +566,15 @@ function KartuRekeningPembayaran() {
 
 /**
  * ModalKirim mengirim draft menjadi pesanan resmi (F1-14): satu permintaan
- * multipart berisi berkas bukti transfer dan, untuk cabang Cash & Carry, versi
+ * multipart berisi berkas bukti transfer dan, untuk cabang Deposit, versi
  * saldo deposit yang sedang ditampilkan.
  *
- * Cabang C&C membayar dari saldo deposit (keputusan 2026-10-18): server
+ * Cabang Deposit membayar dari saldo deposit (keputusan 2026-10-18): server
  * memotong saldo sebanyak mungkin (maksimal total pesanan) di dalam transaksi
  * submit, dan sisanya wajib ditransfer dengan bukti. Angka di modal ini hanya
  * pratinjau; yang mengikat tetap server — bila saldo berubah sejak ditampilkan,
  * API menjawab 409 DEPOSIT_CHANGED dan modal memuat ulang saldo. Cabang
- * non-C&C wajib minimal satu bukti seperti sebelumnya.
+ * non-Deposit wajib minimal satu bukti seperti sebelumnya.
  */
 function ModalKirim({
   open,
@@ -636,8 +604,10 @@ function ModalKirim({
   }, [open, cabang, allowTransfer, allowDeposit, allowTempo]);
   const cnc = selectedMode === "deposit";
   const tempo = selectedMode === "tempo";
-  const tempoInfo = useApi<{ hold_active: boolean; overdue: number }>("/tempo/overview", open && allowTempo);
-  const saldo = useApi<RingkasanDeposit>("/deposit", open && cnc);
+  const tempoInfo = useApi<{ hold_active: boolean; overdue: number; monthly_limit?: number; monthly_used?: number }>("/tempo/overview", open && allowTempo);
+  const saldo = useApi<RingkasanDeposit>("/deposit", open && (cnc || tempo));
+  const [depositTempo, setDepositTempo] = useState("");
+  useEffect(() => { if (!open) setDepositTempo(""); }, [open]);
   const { data: rekening, memuat: memuatRekening, galat: galatRekening, muatUlang: muatRekening } = useApi<RekeningPembayaran[]>("/bank-accounts", open);
   const [berkas, setBerkas] = useState<File[]>([]);
   const [buktiTersimpan, setBuktiTersimpan] = useState<BuktiTransfer[] | null>(null);
@@ -687,9 +657,17 @@ function ModalKirim({
 
   const potong = cnc && saldo.data ? Math.max(0, Math.min(saldo.data.available_balance, pesanan.total)) : 0;
   const sisa = Math.max(0, pesanan.total - potong);
+  const nominalTempo = tempo ? Number(depositTempo || 0) : 0;
+  const maksimumDepositTempo = Math.min(saldo.data?.available_balance ?? 0, pesanan.total);
+  const sisaTempo = pesanan.total - nominalTempo;
+  const plafon = tempoInfo.data?.monthly_limit ?? 0;
+  const sisaPlafon = Math.max(0, plafon - (tempoInfo.data?.monthly_used ?? 0));
+  const depositTempoValid = Number.isSafeInteger(nominalTempo) && nominalTempo >= 0 && nominalTempo <= maksimumDepositTempo &&
+    (nominalTempo === 0 || (!saldo.memuat && !saldo.galat && saldo.data !== null));
+  const plafonCukup = plafon === 0 || sisaTempo <= sisaPlafon;
   const wajibBukti = selectedMode === "transfer" || (cnc && sisa > 0);
   const transferTersedia = !memuatRekening && !galatRekening && (rekening?.length ?? 0) > 0;
-  const tempoSiap = !tempo || (tempoInfo.data !== null && !tempoInfo.memuat && !tempoInfo.galat && !tempoInfo.data.hold_active);
+  const tempoSiap = !tempo || (tempoInfo.data !== null && !tempoInfo.memuat && !tempoInfo.galat && !tempoInfo.data.hold_active && depositTempoValid && plafonCukup);
   const siap = cabang !== null && selectedMode !== "" && (!cnc || saldo.data !== null) && tempoSiap
     && (!wajibBukti || (!memuatBukti && !galatBukti && buktiTersimpan !== null));
 
@@ -715,7 +693,8 @@ function ModalKirim({
       const form = new FormData();
       form.append("payment_mode", selectedMode);
       if (wajibBukti) for (const f of berkas) form.append("file", f);
-      if (cnc && saldo.data) form.append("expected_journal_version", String(saldo.data.journal_version));
+      if ((cnc || (tempo && nominalTempo > 0)) && saldo.data) form.append("expected_journal_version", String(saldo.data.journal_version));
+      if (tempo && nominalTempo > 0) form.append("tempo_deposit_amount", String(nominalTempo));
       await api.postForm<Pesanan>(`/orders/${pesanan.id}/submit`, form);
       setBerkas([]);
       onSukses();
@@ -723,6 +702,7 @@ function ModalKirim({
       setGalat(galatPesan(err));
       await periksaBuktiTersimpan();
       if (err instanceof ApiClientError && err.code === "DEPOSIT_CHANGED") saldo.muatUlang();
+      if (err instanceof ApiClientError && err.code === "TEMPO_MONTHLY_LIMIT") tempoInfo.muatUlang();
       if (err instanceof ApiClientError && err.code === "BRANCH_BANK_ACCOUNT_UNAVAILABLE") {
         tandaiRekeningTidakSegar();
         muatRekening();
@@ -762,15 +742,15 @@ function ModalKirim({
         className={styles.stack}
       >
         <Notice tone="info">
-          Setelah dikirim, nomor pesanan dan serial number dibuat, harga dikunci sesuai daftar harga
+          Setelah dikirim, nomor pesanan dibuat, harga dikunci sesuai daftar harga
           cabang saat ini, dan pesanan tidak dapat diubah atau dihapus lagi dari portal cabang.
         </Notice>
         {cabang ? <fieldset className={styles.paymentOptions}>
           <legend>Cara pembayaran pesanan</legend>
           <p className="muted small">Pilih satu skema untuk pesanan ini. Pilihan tersimpan setelah pesanan dikirim.</p>
           {([
-            ["transfer", "Transfer di muka", "Unggah bukti transfer saat mengirim pesanan.", allowTransfer],
-            ["deposit", "Deposit (Cash & Carry)", "Saldo deposit digunakan lebih dulu; sisanya bisa ditransfer.", allowDeposit],
+            ["transfer", "Transfer", "Unggah bukti transfer saat mengirim pesanan.", allowTransfer],
+            ["deposit", "Deposit", "Saldo deposit digunakan lebih dulu; sisanya bisa ditransfer.", allowDeposit],
             ["tempo", "Tempo", tempoInfo.data?.hold_active ? "Ditahan karena ada tagihan lewat jatuh tempo. Lunasi di menu Tagihan untuk memakai Tempo lagi." : "Bayar melalui Tagihan setelah pesanan disetujui admin.", allowTempo],
           ] as const).filter(([, , , allowed]) => allowed).map(([mode, title, hint]) => (
             <label key={mode} className={`${styles.paymentOption} ${selectedMode === mode ? styles.paymentOptionSelected : ""}`}>
@@ -782,14 +762,25 @@ function ModalKirim({
           ))}
         </fieldset> : null}
         {allowTempo && tempoInfo.galat ? <Notice tone="danger">Status tagihan belum dapat dimuat. Coba tutup dan buka ulang dialog sebelum memilih Tempo.</Notice> : null}
-        {tempo ? <Notice tone="info">Pesanan Tempo dikirim tanpa bukti transfer. Setelah admin menyetujui, invoice dan surat jalan terbit; pembayaran dilakukan melalui menu Tagihan.</Notice> : null}
+        {tempo ? <div className={styles.rincianBayar}>
+          {saldo.data && saldo.data.available_balance > 0 ? <Field label="Deposit yang ingin dipakai (Rp)" htmlFor="kirim-tempo-deposit"
+            hint={`Saldo tersedia ${rupiah.format(saldo.data.available_balance)}. Kosongkan jika tidak memakai Deposit.`}
+            error={depositTempoValid ? undefined : "Nominal harus bulat dan sesuai saldo serta total pesanan."}>
+            <Input id="kirim-tempo-deposit" type="number" min={0} step={1} max={maksimumDepositTempo}
+              value={depositTempo} onChange={(e) => setDepositTempo(e.target.value)} />
+          </Field> : null}
+          <div className={styles.rincianBaris}><span>Sisa yang masuk Tempo</span><strong>{rupiah.format(Math.max(0, sisaTempo))}</strong></div>
+          {plafon > 0 ? <div className={styles.rincianBaris}><span>Sisa plafon bulan ini</span><strong>{rupiah.format(sisaPlafon)}</strong></div> : null}
+          {!plafonCukup ? <Notice tone="warning">Nominal Tempo melebihi sisa plafon bulan ini.</Notice> : null}
+          <p className="muted small">Setelah disetujui, sisa pembayaran tampil di menu Tagihan.</p>
+        </div> : null}
         {galat ? <Notice tone="danger">{galat}</Notice> : null}
         {galatCabang || saldo.galat ? <Notice tone="danger">{galatCabang ?? saldo.galat}</Notice> : null}
         {memuatCabang || saldo.memuat ? <SkeletonList rows={2} /> : null}
 
         {cnc && saldo.data ? (
           <div className={styles.rincianBayar} data-testid="rincian-bayar">
-            <b>Pembayaran dari deposit (Cash &amp; Carry)</b>
+            <b>Pembayaran dari deposit (Deposit)</b>
             <div className={styles.rincianBaris}>
               <span>Total pesanan</span>
               <span className="tabular">{rupiah.format(pesanan.total)}</span>
@@ -873,7 +864,7 @@ function ModalKirim({
  * memberi pratinjau/zoom lewat tautan unduh berumur pendek (F1-13).
  *
  * Berkas hanya boleh ditambah oleh cabang pada pesanan yang sudah dikirim
- * (pembayaran cicilan/C&C, PRD CP-ORD-07). Validasi ukuran/jumlah yang
+ * (pembayaran cicilan/Deposit, PRD CP-ORD-07). Validasi ukuran/jumlah yang
  * mengikat tetap di server: batas `max_file`/`max_mb` dibaca dari setelan
  * server, dan UI hanya menampilkan pesan kesalahan yang dikembalikan API
  * (tidak ada angka batas yang ditulis ulang di klien).
@@ -1040,13 +1031,33 @@ function KartuBukti({ id, bolehUnggah }: { id: string; bolehUnggah: boolean }) {
 
 // --------------------------------------------------------------- editor ----
 
+const serviceLevels = [
+  { id: "regular", label: "Regular", fee: 0 },
+  { id: "express", label: "Express", fee: 100_000 },
+  { id: "super_express", label: "Super Express", fee: 150_000 },
+] as const;
+
+type ServiceLevel = (typeof serviceLevels)[number]["id"];
+
+function serviceFee(level: ServiceLevel) {
+  return serviceLevels.find((option) => option.id === level)?.fee ?? 0;
+}
+
+function editorService(line: Pick<BarisPesanan, "service_level" | "use_express" | "express_per_pcs">): ServiceLevel {
+  return line.service_level || ((line.use_express ?? Boolean(line.express_per_pcs)) ? "express" : "regular");
+}
+
+function linePreview(price: number, legacyFee: number, qty: number, level: ServiceLevel) {
+  return (price - legacyFee) * qty + serviceFee(level);
+}
+
 interface BarisEditor {
   kunci: number;
   productId: string;
   qty: number;
   namaInstansi: string;
   keterangan: string;
-  useExpress: boolean;
+  serviceLevel: ServiceLevel;
 }
 
 /**
@@ -1063,7 +1074,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
   // Draft hanya dimuat saat mengubah pesanan yang sudah ada.
   const pesanan = useApi<Pesanan>(id ? `/orders/${id}` : "/orders", Boolean(id));
 
-  const [baris, setBaris] = useState<BarisEditor[]>([{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", useExpress: false }]);
+  const [baris, setBaris] = useState<BarisEditor[]>([{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", serviceLevel: "regular" }]);
   const [catatan, setCatatan] = useState("");
   const [galat, setGalat] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
@@ -1076,8 +1087,8 @@ export function PesananEditorPage({ id }: { id?: string }) {
     if (!id || !pesanan.data || siap) return;
     const barisAwal = (pesanan.data.lines ?? [])
       .filter((l) => l.jenis === "product" && l.product_id)
-      .map((l, i) => ({ kunci: i + 1, productId: l.product_id as string, qty: l.qty, namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "", useExpress: l.use_express ?? Boolean(l.express_per_pcs) }));
-    setBaris(barisAwal.length > 0 ? barisAwal : [{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", useExpress: false }]);
+      .map((l, i) => ({ kunci: i + 1, productId: l.product_id as string, qty: l.qty, namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "", serviceLevel: editorService(l) }));
+    setBaris(barisAwal.length > 0 ? barisAwal : [{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", serviceLevel: "regular" }]);
     setCatatan(pesanan.data.catatan ?? "");
     setVersiDraft(pesanan.data.updated_at);
     setSiap(true);
@@ -1100,7 +1111,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
   const total =
     baris.reduce((s, b) => {
       const p = perId.get(b.productId);
-      return s + (p ? (p.harga - (b.useExpress ? 0 : (p.express_per_pcs ?? 0))) * (Number(b.qty) || 0) : 0);
+      return s + (p ? linePreview(p.harga, p.express_per_pcs ?? 0, Number(b.qty) || 0, b.serviceLevel) : 0);
     }, 0) + biayaPackaging;
 
   const bolehTambah = baris.length < 100;
@@ -1110,7 +1121,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
   }, []);
 
   const tambahBaris = useCallback(() => {
-    setBaris((lama) => [...lama, { kunci: Math.max(...lama.map((b) => b.kunci)) + 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", useExpress: false }]);
+    setBaris((lama) => [...lama, { kunci: Math.max(...lama.map((b) => b.kunci)) + 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", serviceLevel: "regular" }]);
   }, []);
 
   const hapusBaris = useCallback((kunci: number) => {
@@ -1141,7 +1152,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
     try {
       const body = {
         catatan,
-        lines: dipakai.map((b) => ({ product_id: b.productId, qty: Number(b.qty), nama_instansi: b.namaInstansi.trim(), keterangan: b.keterangan.trim(), use_express: b.useExpress })),
+        lines: dipakai.map((b) => ({ product_id: b.productId, qty: Number(b.qty), nama_instansi: b.namaInstansi.trim(), keterangan: b.keterangan.trim(), service_level: b.serviceLevel })),
       };
       const hasil = id
         ? await api.put<Pesanan>(`/orders/${id}`, { ...body, expected_updated_at: versiDraft })
@@ -1166,7 +1177,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
       setBaris((terbaru.lines ?? []).filter((l) => l.jenis === "product" && l.product_id).map((l, i) => ({
         kunci: i + 1, productId: l.product_id as string, qty: l.qty,
         namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "",
-        useExpress: l.use_express ?? Boolean(l.express_per_pcs),
+        serviceLevel: editorService(l),
       })));
       setCatatan(terbaru.catatan ?? "");
       setVersiDraft(terbaru.updated_at);
@@ -1218,8 +1229,8 @@ export function PesananEditorPage({ id }: { id?: string }) {
 
       <div className={styles.stack}>
         <Card>
-          <CardHead title="Item pesanan" />
-          <p className="muted small">Satu baris untuk satu instansi dan produk. Nama Instansi maksimal 160 karakter. Nomor serial dibuat otomatis saat pesanan dikirim. Expres dapat dipilih terpisah untuk setiap baris.</p>
+          <CardHead title="Item pesanan" tools={cabang.data?.nama && <span className="muted small">{cabang.data.nama}</span>} />
+          <p className={styles.orderHelp}>Satu baris untuk satu instansi dan produk. Nama instansi maksimal 160 karakter. Express {rupiah.format(serviceFee("express"))} dan Super Express {rupiah.format(serviceFee("super_express"))} dikenakan sekali per baris.</p>
           {katalog.galat ? <Notice tone="danger">{katalog.galat}</Notice> : null}
           {adaSertifikat ? (
             <Notice tone="info">
@@ -1235,135 +1246,85 @@ export function PesananEditorPage({ id }: { id?: string }) {
             <SkeletonList rows={2} />
           ) : (
             <>
-              <div className={styles.lines}>
-                <div className={styles.linesHead} aria-hidden="true">
-                  <span>No</span>
-                  <span>Serial Number</span>
-                  <span>Nama Instansi</span>
-                  <span>Cabang</span>
-                  <span>Jml Pcs</span>
-                  <span>Produk</span>
-                  <span className="num">Harga/Pcs</span>
-                  <span className="num">Produksi</span>
-                  <span className="num">PI</span>
-                  <span className="num">Expres</span>
-                  <span className="num">Bea SPV</span>
-                  <span className="num">Total Tagihan</span>
-                  <span>Ket</span>
-                </div>
+              <div className={styles.orderLines}>
                 {baris.map((b, i) => {
                   const p = perId.get(b.productId);
                   const qty = Number(b.qty) || 0;
+                  const biayaLayanan = serviceFee(b.serviceLevel);
                   return (
-                    <div className={styles.line} key={b.kunci}>
-                      <div className={styles.lNo}><span className={styles.mLbl}>No</span>{i + 1}</div>
-                      <div className={styles.lSerial}><span className={styles.mLbl}>Serial Number</span><span className="muted small">Dibuat saat dikirim</span></div>
-                      <div className={styles.lInstansi}>
-                        <label className={styles.mLbl} htmlFor={`instansi-${b.kunci}`}>Nama Instansi</label>
-                        <Input id={`instansi-${b.kunci}`} aria-label={`Nama Instansi baris ${i + 1}`} required
-                          value={b.namaInstansi} placeholder="Contoh: TK Al-Fatih"
-                          onChange={(e) => ubahBaris(b.kunci, { namaInstansi: Array.from(e.target.value).slice(0, 160).join("") })} />
+                    <article className={styles.orderLine} key={b.kunci} aria-labelledby={`baris-${b.kunci}`}>
+                      <div className={styles.lineHeader}>
+                        <h3 id={`baris-${b.kunci}`}>Baris {i + 1}</h3>
+                        <Button variant="ghost" icon="trash" iconOnly
+                          aria-label={`Hapus baris ${i + 1}`} disabled={baris.length === 1}
+                          onClick={() => hapusBaris(b.kunci)} />
                       </div>
-                      <div className={styles.lCabang}><span className={styles.mLbl}>Cabang</span>{cabang.data?.nama ?? "—"}</div>
-                      <div className={styles.lQty}>
-                        <span className={styles.mLbl}>Jml Pcs</span>
-                        <div className={styles.stepper}>
-                          <Button variant="secondary" icon="minus" iconOnly aria-label={`Kurangi qty baris ${i + 1}`}
-                            disabled={qty <= 1} onClick={() => ubahBaris(b.kunci, { qty: Math.max(1, qty - 1) })} />
-                          <Input inputMode="numeric" aria-label={`Qty baris ${i + 1}`} value={String(b.qty)}
-                            onChange={(e) => { const angka = Number(e.target.value.replace(/[^0-9]/g, "")); ubahBaris(b.kunci, { qty: Number.isNaN(angka) ? 0 : angka }); }} />
-                          <Button variant="secondary" icon="plus" iconOnly aria-label={`Tambah qty baris ${i + 1}`}
-                            onClick={() => ubahBaris(b.kunci, { qty: qty + 1 })} />
-                        </div>
+                      <div className={styles.lineFields}>
+                        <Field label="Nama Instansi" htmlFor={`instansi-${b.kunci}`}>
+                          <Input id={`instansi-${b.kunci}`} aria-label={`Nama Instansi baris ${i + 1}`} required
+                            value={b.namaInstansi} placeholder="Contoh: TK Al-Fatih"
+                            onChange={(e) => ubahBaris(b.kunci, { namaInstansi: Array.from(e.target.value).slice(0, 160).join("") })} />
+                        </Field>
+                        <Field label="Produk" htmlFor={`produk-${b.kunci}`}>
+                          <Select id={`produk-${b.kunci}`} aria-label={`Produk baris ${i + 1}`} value={b.productId}
+                            onChange={(e) => ubahBaris(b.kunci, { productId: e.target.value, serviceLevel: "regular" })}>
+                            <option value="">Pilih produk</option>
+                            {produk.map((opt) => {
+                              const sertifikat = opt.jenis === "sertifikat";
+                              return (
+                                <option key={opt.id} value={opt.id} disabled={sertifikat ? adaReguler : adaSertifikat}>
+                                  {opt.nama}
+                                  {sertifikat ? " (dipesan terpisah)" : ""}
+                                </option>
+                              );
+                            })}
+                          </Select>
+                        </Field>
+                        <Field label="Layanan" htmlFor={`layanan-${b.kunci}`}
+                          hint={biayaLayanan > 0 ? `+${rupiah.format(biayaLayanan)}` : undefined}>
+                          <Select id={`layanan-${b.kunci}`} aria-label={`Layanan baris ${i + 1}`} value={b.serviceLevel}
+                            onChange={(e) => ubahBaris(b.kunci, { serviceLevel: e.target.value as BarisEditor["serviceLevel"] })}>
+                            {serviceLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                          </Select>
+                        </Field>
+                        <Field label="Jumlah pcs" htmlFor={`qty-${b.kunci}`}>
+                          <div className={styles.stepper}>
+                            <Button variant="secondary" icon="minus" iconOnly aria-label={`Kurangi qty baris ${i + 1}`}
+                              disabled={qty <= 1} onClick={() => ubahBaris(b.kunci, { qty: Math.max(1, qty - 1) })} />
+                            <Input id={`qty-${b.kunci}`} inputMode="numeric" aria-label={`Qty baris ${i + 1}`} value={String(b.qty)}
+                              onChange={(e) => ubahBaris(b.kunci, { qty: Number(e.target.value.replace(/[^0-9]/g, "")) || 0 })} />
+                            <Button variant="secondary" icon="plus" iconOnly aria-label={`Tambah qty baris ${i + 1}`}
+                              onClick={() => ubahBaris(b.kunci, { qty: qty + 1 })} />
+                          </div>
+                        </Field>
+                        <Field className={styles.lineNote} label="Keterangan (opsional)" htmlFor={`ket-${b.kunci}`}>
+                          <Input id={`ket-${b.kunci}`} aria-label={`Keterangan baris ${i + 1}`} value={b.keterangan}
+                            placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: Array.from(e.target.value).slice(0, 250).join("") })} />
+                        </Field>
                       </div>
-                      <div className={styles.lProd}>
-                        <label className="sr" htmlFor={`produk-${b.kunci}`}>
-                          Produk baris {i + 1}
-                        </label>
-                        <Select
-                          id={`produk-${b.kunci}`}
-                          value={b.productId}
-                          onChange={(e) => ubahBaris(b.kunci, { productId: e.target.value, useExpress: false })}
-                        >
-                          <option value="">Pilih produk</option>
-                          {produk.map((opt) => {
-                            const sertifikat = opt.jenis === "sertifikat";
-                            // Sertifikat tidak boleh dicampur produk reguler.
-                            const nonaktif = sertifikat ? adaReguler : adaSertifikat;
-                            return (
-                              <option key={opt.id} value={opt.id} disabled={nonaktif}>
-                                {opt.nama}
-                                {sertifikat ? " (dipesan terpisah)" : ""}
-                              </option>
-                            );
-                          })}
-                        </Select>
-                      </div>
-                      <div className={`${styles.lHarga} num`}>
-                        <span className={styles.mLbl}>Harga/Pcs</span>{p ? rupiah.format(p.harga_dasar ?? p.harga) : "—"}
-                      </div>
-                      <div className={`${styles.lProduksi} num`}><span className={styles.mLbl}>Produksi</span>{p ? rupiah.format((p.harga_dasar ?? p.harga) * qty) : "—"}</div>
-                      <div className={`${styles.lPI} num`}><span className={styles.mLbl}>PI</span>{p && p.pi_per_pcs ? rupiah.format(p.pi_per_pcs * qty) : "—"}</div>
-                      <div className={styles.lExpress}>
-                        <span className={styles.mLbl}>Expres</span>
-                        {p && p.jenis !== "sertifikat" && (p.express_per_pcs ?? 0) > 0 ? (
-                          <label className={styles.expressChoice}>
-                            <input type="checkbox" checked={b.useExpress} onChange={(e) => ubahBaris(b.kunci, { useExpress: e.target.checked })} aria-label={`Gunakan Expres baris ${i + 1}`} />
-                            <span>{b.useExpress ? rupiah.format((p.express_per_pcs ?? 0) * qty) : `+${rupiah.format((p.express_per_pcs ?? 0) * qty)}`}</span>
-                          </label>
-                        ) : "—"}
-                      </div>
-                      <div className={`${styles.lSPV} num`}><span className={styles.mLbl}>Bea SPV</span>{p && p.spv_per_pcs ? rupiah.format(p.spv_per_pcs * qty) : "—"}</div>
-                      <div className={`${styles.lSub} num`}><span className={styles.mLbl}>Total Tagihan</span><b>{p ? rupiah.format((p.harga - (b.useExpress ? 0 : (p.express_per_pcs ?? 0))) * qty) : "—"}</b></div>
-                      <div className={styles.lKet}><label className={styles.mLbl} htmlFor={`ket-${b.kunci}`}>Ket</label>
-                        <Input id={`ket-${b.kunci}`} aria-label={`Keterangan baris ${i + 1}`} value={b.keterangan}
-                          placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: Array.from(e.target.value).slice(0, 250).join("") })} />
-                      </div>
-                      <div className={styles.lDel}>
-                        <Button
-                          variant="ghost"
-                          icon="trash"
-                          iconOnly
-                          aria-label={`Hapus baris ${i + 1}`}
-                          disabled={baris.length === 1}
-                          onClick={() => hapusBaris(b.kunci)}
-                        />
-                      </div>
-                    </div>
+                      {p ? (
+                        <dl className={styles.lineAmounts} aria-label="Rincian harga">
+                          <div><dt>Harga/pcs</dt><dd>{rupiah.format(p.harga_dasar ?? p.harga)}</dd></div>
+                          <div><dt>Produksi</dt><dd>{rupiah.format((p.harga_dasar ?? p.harga) * qty)}</dd></div>
+                          <div><dt>PI</dt><dd>{rupiah.format((p.pi_per_pcs ?? 0) * qty)}</dd></div>
+                          <div><dt>Bea SPV</dt><dd>{rupiah.format((p.spv_per_pcs ?? 0) * qty)}</dd></div>
+                          <div className={styles.lineTotal}>
+                            <dt>Total tagihan</dt><dd>{rupiah.format(linePreview(p.harga, p.express_per_pcs ?? 0, qty, b.serviceLevel))}</dd>
+                          </div>
+                        </dl>
+                      ) : null}
+                    </article>
                   );
                 })}
                 {adaSertifikat ? (
-                  <div className={`${styles.line} ${styles.linePack}`} data-testid="baris-packaging">
-                    <div className={styles.lNo}>—</div>
-                    <div className={styles.lSerial}>—</div>
-                    <div className={styles.lInstansi}>—</div>
-                    <div className={styles.lCabang}>{cabang.data?.nama ?? "—"}</div>
-                    <div className={styles.lQty}>
-                      <span className={styles.mLbl}>Jml Pcs</span>1
-                    </div>
-                    <div className={styles.lProd}>
-                      <i className="ph ph-lock-simple" aria-hidden="true" />
-                      Biaya packaging
-                    </div>
-                    <div className={`${styles.lHarga} num`}>
-                      <span className={styles.mLbl}>Harga/Pcs</span>
-                      {rupiah.format(biayaPackaging)}
-                    </div>
-                    <div className={`${styles.lProduksi} num`}><span className={styles.mLbl}>Produksi</span>{rupiah.format(biayaPackaging)}</div>
-                    <div className={`${styles.lPI} num`}><span className={styles.mLbl}>PI</span>—</div>
-                    <div className={`${styles.lExpress} num`}><span className={styles.mLbl}>Expres</span>—</div>
-                    <div className={`${styles.lSPV} num`}><span className={styles.mLbl}>Bea SPV</span>—</div>
-                    <div className={`${styles.lSub} num`}>
-                      <span className={styles.mLbl}>Total Tagihan</span>
-                      <b>{rupiah.format(biayaPackaging)}</b>
-                    </div>
-                    <div className={styles.lKet}>Otomatis</div>
-                    <div className={styles.lDel} />
+                  <div className={styles.linePackaging} data-testid="baris-packaging">
+                    <span>Biaya packaging</span>
+                    <strong>{rupiah.format(biayaPackaging)}</strong>
                   </div>
                 ) : null}
               </div>
               <div className={styles.tools}>
-                <Button variant="secondary" icon="plus" disabled={!bolehTambah} onClick={tambahBaris}>
+                <Button className={workspace.control} variant="secondary" icon="plus" disabled={!bolehTambah} onClick={tambahBaris}>
                   Tambah baris
                 </Button>
                 {adaSertifikat ? (
@@ -1416,6 +1377,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
             </div>
             <div className={styles.tools}>
               <Button
+                className={workspace.control}
                 variant="primary"
                 icon="check-circle"
                 disabled={menyimpan || memuat || konflikDraft || (Boolean(id) && !versiDraft)}

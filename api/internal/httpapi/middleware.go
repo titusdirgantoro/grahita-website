@@ -2,13 +2,35 @@ package httpapi
 
 import (
 	"errors"
+	"net"
 	"net/http"
+	"strings"
 
 	"github.com/grahita/portal/api/internal/audit"
 	"github.com/grahita/portal/api/internal/auth"
 	"github.com/grahita/portal/api/internal/platform/apierr"
 	"github.com/grahita/portal/api/internal/platform/httpx"
 )
+
+// portalAccountKind memakai host request yang diteruskan reverse proxy.
+// Akses API langsung lewat loopback dipakai pengujian dan pengembangan lokal.
+func (a *API) portalAccountKind(r *http.Request) (auth.Kind, bool) {
+	host := r.Host
+	switch {
+	case strings.EqualFold(host, a.d.Config.AdminHost):
+		return auth.KindAdmin, true
+	case strings.EqualFold(host, a.d.Config.CustomerHost):
+		return auth.KindBranch, true
+	}
+	if a.d.Config.IsLocal() {
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+		ip := net.ParseIP(strings.Trim(host, "[]"))
+		return "", strings.EqualFold(host, "localhost") || ip.IsLoopback()
+	}
+	return "", false
+}
 
 // requestMeta menitipkan metadata request (IP klien) ke context. Entri audit
 // memakainya untuk mencatat dari mana mutasi berasal (SystemDesign.md §5.4).
@@ -31,6 +53,11 @@ func (a *API) authenticate(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		kind, allowed := a.portalAccountKind(r)
+		if !allowed {
+			next.ServeHTTP(w, r)
+			return
+		}
 		actor, err := a.d.Auth.Authenticate(r.Context(), token)
 		if err != nil {
 			// Termasuk sesi kedaluwarsa/dicabut maupun kesalahan teknis:
@@ -39,6 +66,11 @@ func (a *API) authenticate(next http.Handler) http.Handler {
 			if errors.Is(err, auth.ErrSessionInvalid) {
 				http.SetCookie(w, clearSessionCookie(a.d.Config))
 			}
+			next.ServeHTTP(w, r)
+			return
+		}
+		if kind != "" && actor.Kind != kind {
+			http.SetCookie(w, clearSessionCookie(a.d.Config))
 			next.ServeHTTP(w, r)
 			return
 		}

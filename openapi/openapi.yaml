@@ -106,13 +106,16 @@ paths:
     post:
       tags: [auth]
       operationId: login
-      summary: Masuk ke portal (identitas ditentukan konteks akun, bukan host)
+      summary: Masuk dengan jenis akun yang sesuai dengan portal
       security: []
       description: |
         Endpoint ini dikecualikan dari pemeriksaan CSRF. Percobaan GAGAL
         dibatasi 5 kali per 15 menit, dihitung terpisah per akun dan per IP
         (PRD CP-AUT-05); melampaui batas menghasilkan `429 RATE_LIMITED`
         sebelum kata sandi diperiksa.
+        Portal Admin menerima akun Superadmin dan Manager. Portal Cabang
+        menerima akun Cabang. Jenis akun yang salah ditolak setelah kata
+        sandi terverifikasi dan sebelum sesi diterbitkan.
       requestBody:
         required: true
         content:
@@ -141,6 +144,8 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: Jenis akun tidak sesuai dengan portal, host login tidak diizinkan, atau akun tidak aktif.
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -733,6 +738,11 @@ paths:
                 file:
                   type: array
                   items: { type: string, format: binary }
+                tempo_deposit_amount:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                  description: Nominal Deposit yang dikonfirmasi Cabang ketika memilih Tempo.
                 expected_journal_version:
                   type: integer
                   format: int64
@@ -939,11 +949,36 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthenticated"
 
+  /api/v1/admin/branch-options:
+    get:
+      tags: [admin]
+      operationId: listAdminBranchOptions
+      summary: Pilihan cabang untuk filter pesanan
+      responses:
+        "200":
+          description: ID dan nama cabang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nama]
+                      properties:
+                        id: { type: string, format: uuid }
+                        nama: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /api/v1/admin/branches:
     get:
       tags: [admin]
       operationId: listBranches
-      summary: Master cabang (Manager & Superadmin)
+      summary: Master cabang (Superadmin)
       description: |
         Daftar cabang beserta token registrasi aktifnya (bila ada). Filter
         opsional: `q` mencari nama/email, `aktif`/`cnc`/`tempo` menyaring
@@ -990,7 +1025,7 @@ paths:
     post:
       tags: [admin]
       operationId: createBranch
-      summary: Tambah cabang (Manager & Superadmin)
+      summary: Tambah cabang (Superadmin)
       parameters:
         - $ref: "#/components/parameters/CsrfToken"
       requestBody:
@@ -1044,7 +1079,7 @@ paths:
     put:
       tags: [admin]
       operationId: updateBranch
-      summary: Ubah cabang, termasuk menonaktifkannya (Manager & Superadmin)
+      summary: Ubah cabang, termasuk menonaktifkannya (Superadmin)
       description: |
         Semua field opsional. Bila `email` berubah dan cabang sudah punya akun,
         email login akun cabang itu ikut berubah. Cabang nonaktif langsung
@@ -1083,7 +1118,7 @@ paths:
     delete:
       tags: [admin]
       operationId: deleteBranch
-      summary: Hapus cabang yang belum punya pesanan (Manager & Superadmin)
+      summary: Hapus cabang yang belum punya pesanan (Superadmin)
       description: |
         Cabang yang sudah punya pesanan TIDAK bisa dihapus — hanya boleh
         dinonaktifkan lewat PUT (PRD AP-CAB-04); permintaannya dijawab
@@ -1169,7 +1204,7 @@ paths:
     post:
       tags: [admin]
       operationId: createBranchToken
-      summary: Generate token registrasi cabang (Manager & Superadmin)
+      summary: Generate token registrasi cabang (Superadmin)
       description: |
         Membuat token registrasi sekali pakai untuk cabang yang belum punya
         akun; token lama yang belum terpakai otomatis batal (PRD AP-CAB-02).
@@ -2091,7 +2126,7 @@ paths:
     get:
       tags: [admin]
       operationId: getAdminDashboard
-      summary: Metrik dashboard admin + chip perlu tindakan (Manager & Superadmin)
+      summary: Metrik dashboard admin + chip perlu tindakan (Superadmin)
       description: |
         Metrik dashboard admin Pusat (PRD §4.1 AP-DSH-01..06): ringkasan periode
         terpilih, chip "perlu tindakan", tren 12 bulan, tren harian bulan
@@ -2102,10 +2137,9 @@ paths:
         - **Filter** ada di query string supaya bisa di-bookmark/di-share
           (SystemDesign §7.2). `cabang` kosong atau `semua` berarti seluruh
           cabang; `periode` kosong berarti `bulan`.
-        - **Metrik berbasis role (AP-DSH-02).** Manager menerima `jumlah`
-          pesanan; field `nilai` (rupiah) HANYA ada untuk Superadmin
-          (kapabilitas `admin.dashboard.value`) dan **tidak dikirim sama sekali**
-          untuk Manager — bukan dikirim sebagai nol.
+        - **Jumlah Hasil** menjumlahkan pcs baris produk dari pesanan yang telah
+          dikirim. Grafik harian mengikuti filter cabang dan periode, sementara
+          peringkat 10 cabang memakai periode yang sama untuk seluruh cabang.
         - **Chip TIDAK dibatasi periode** (Database.md §7.2): ia keadaan yang
           menunggu penanganan sekarang. Tiap angkanya sama dengan `total` daftar
           `/api/v1/admin/orders` bila chip diklik dengan filter padanannya:
@@ -3140,6 +3174,341 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /api/v1/admin/transfer-history:
+    get:
+      operationId: listAdminTransferHistory
+      tags: [admin]
+      summary: Riwayat bukti transfer (Superadmin)
+      description: Satu baris per bukti pesanan, top-up Deposit, atau pelunasan Tempo. Filter tanggal memakai tanggal koreksi jika ada, kemudian OCR.
+      parameters:
+        - &transferFrom { name: dari, in: query, schema: { type: string, format: date } }
+        - &transferThrough { name: sampai, in: query, schema: { type: string, format: date } }
+        - &transferBranch { name: cabang, in: query, schema: { type: string, format: uuid } }
+        - { name: halaman, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Halaman bukti transfer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/TransferHistoryItem" }
+                      has_more: { type: boolean }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/transfer-history/export:
+    get:
+      operationId: exportAdminTransferHistory
+      tags: [admin]
+      summary: Ekspor XLSX bukti transfer (Superadmin)
+      parameters: [*transferFrom, *transferThrough, *transferBranch]
+      responses:
+        "200":
+          description: Satu baris per bukti dengan kolom nominal per rekening.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/transfer-history/{id}:
+    patch:
+      operationId: correctAdminTransferHistory
+      tags: [admin]
+      summary: Koreksi tanggal atau nominal transfer (Superadmin)
+      description: Koreksi hanya berlaku pada Riwayat Transfer dan ekspor. Kirim revisi dari daftar dan sekurangnya satu nilai yang akan dikoreksi. Field yang tidak dikirim tetap memakai nilai sebelumnya.
+      parameters:
+        - &transferID { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision]
+              properties:
+                revision: { type: integer, minimum: 0 }
+                transfer_date: { type: string, format: date }
+                amount: { type: integer, format: int64, minimum: 1, maximum: 999999999999999 }
+      responses:
+        "204": { description: Koreksi tersimpan }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /api/v1/admin/transfer-history/{id}/changes:
+    get:
+      operationId: listAdminTransferChanges
+      tags: [admin]
+      summary: Riwayat koreksi per bukti transfer (Superadmin)
+      parameters:
+        - *transferID
+        - { name: before, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Perubahan dari revisi terbaru ke terlama
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, at, actor_nama, before, after]
+                          properties:
+                            id: { type: string, format: uuid }
+                            at: { type: string, format: date-time }
+                            actor_nama: { type: string }
+                            before: { $ref: "#/components/schemas/TransferCorrectionSnapshot" }
+                            after: { $ref: "#/components/schemas/TransferCorrectionSnapshot" }
+                      next_before: { type: integer, minimum: 1 }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/admin/transfer-history/{id}/preview:
+    get:
+      operationId: previewAdminTransferProof
+      tags: [admin]
+      summary: Pratinjau berkas bukti transfer (Superadmin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Berkas bukti transfer
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/v1/reports/order-lines:
+    get:
+      tags: [cabang]
+      operationId: listReportOrderLinesForBranch
+      summary: Data laporan order line (Cabang)
+      description: |
+        Satu baris per order line dari cabang sesi (PRD §4.7 AP-REP-01),
+        termasuk baris biaya packaging bila ada; pesanan berstatus draf
+        DIKECUALIKAN karena belum punya nomor/tanggal.
+
+        Filter (AP-REP-02): rentang tanggal bisnis WIB (`dari`/`sampai`),
+        cakupan cabang dari sesi, `status`,
+        `jenis` baris, `cnc`, dan `pi`.
+
+        `pi` adalah atribut cabang (`b.pajak_in`); tampil sebagai kolom
+        dan bisa difilter tanpa mengubah harga, subtotal, atau pajak.
+
+        Paginasi server: `halaman` (default 1) dan `per_halaman` (default 25,
+        maksimum 500). Otorisasi ada di server: Manager dan akun cabang ditolak
+        (PRD §2.1), bukan hanya menunya disembunyikan.
+      parameters:
+        - name: dari
+          in: query
+          required: false
+          description: Tanggal awal rentang (YYYY-MM-DD, WIB).
+          schema: { type: string, format: date }
+        - name: sampai
+          in: query
+          required: false
+          description: Tanggal akhir rentang (YYYY-MM-DD, WIB).
+          schema: { type: string, format: date }
+        - name: cabang
+          in: query
+          required: false
+          description: |
+            id cabang (UUID). Boleh diulang (`?cabang=a&cabang=b`) atau
+            dipisah koma (`?cabang=a,b`).
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string, format: uuid }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [submitted, approved_unpaid, done, semua] }
+        - name: jenis
+          in: query
+          required: false
+          description: Jenis baris pesanan (produk atau biaya packaging).
+          schema: { type: string, enum: [product, packaging, semua] }
+        - name: cnc
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: pi
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: halaman
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_halaman
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 25 }
+      responses:
+        "200":
+          description: Satu halaman laporan order line
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ReportPage" }
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/reports/export:
+    post:
+      tags: [cabang]
+      operationId: requestReportExportForBranch
+      summary: Minta ekspor XLSX asinkron (Cabang)
+      description: |
+        Membuat pekerjaan ekspor XLSX (PRD §4.7 AP-REP-04) untuk filter yang
+        sama dengan endpoint daftar order line. Berkasnya ditulis **streaming**
+        oleh worker (excelize streaming writer): header ter-freeze, kolom uang
+        berformat Rupiah, dan sheet kedua berisi rekap bulanan per cabang
+        (AP-REP-05). Ekspor besar (50.000 baris) dibaca bertahap sehingga tidak
+        menahan seluruh data di memori.
+
+        Jawaban `202 Accepted` memuat pekerjaan beserta filter tersimpan yang
+        BENAR-BENAR dipakai ekspor; jumlah baris hasilnya selalu sama dengan
+        jumlah baris daftar untuk filter itu (PRD §9 no.10). Pantau lewat
+        `GET /api/v1/reports/export/{id}` lalu unduh lewat
+        `GET /api/v1/reports/export/{id}/download`.
+
+        Pekerjaan dibatasi pada cabang sesi. `503 UNAVAILABLE` bila
+        object storage atau penjadwal pekerjaan belum siap — pekerjaan tidak
+        pernah dibuat menggantung tanpa bisa dijalankan.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportFilter" }
+      responses:
+        "202":
+          description: Pekerjaan ekspor dibuat (status `queued`)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ReportExportJob" }
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/reports/export/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: id pekerjaan ekspor (UUID).
+        schema: { type: string, format: uuid }
+    get:
+      tags: [cabang]
+      operationId: getReportExportForBranch
+      summary: Status pekerjaan ekspor XLSX (Cabang)
+      description: |
+        Status satu pekerjaan ekspor: `queued` (menunggu worker), `proses`
+        (sedang ditulis), `selesai` (berkas siap diunduh beserta `nama_file` dan
+        `jumlah_baris`), atau `gagal` (beserta `pesan`). Hanya cabang pemilik pekerjaan
+        (PRD §2.1).
+      responses:
+        "200":
+          description: Status pekerjaan ekspor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ReportExportJob" }
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/reports/export/{id}/download:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: id pekerjaan ekspor (UUID).
+        schema: { type: string, format: uuid }
+    get:
+      tags: [cabang]
+      operationId: downloadReportExportForBranch
+      summary: Tautan unduh hasil ekspor XLSX (Cabang)
+      description: |
+        Presigned URL berumur pendek untuk berkas hasil ekspor yang sudah
+        selesai. Pekerjaan yang belum selesai dijawab `409 REPORT_NOT_READY`.
+        Akses selalu lewat tautan berumur pendek: kunci object storage tidak
+        pernah dikirim ke klien (SystemDesign.md §8). Laporan sengaja TIDAK
+        dicatat pada tabel `documents` supaya tidak bisa diunduh lewat endpoint
+        dokumen yang boleh dipakai Manager.
+      responses:
+        "200":
+          description: Tautan unduh berumur pendek
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ReportDownload" }
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/admin/reports/order-lines:
     get:
       tags: [admin]
@@ -4011,6 +4380,29 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /api/v1/admin/deposit-topups/{id}/preview:
+    get:
+      tags: [admin]
+      operationId: previewAdminDepositTopupProof
+      summary: Pratinjau bukti top-up Deposit
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Berkas bukti ditampilkan di browser.
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415":
+          description: Format bukti tidak dapat ditampilkan.
+
   /api/v1/admin/deposit-topups/{id}/decision:
     post:
       tags: [admin]
@@ -4062,6 +4454,7 @@ paths:
         Rincian pembayaran order (C3/C4; C0 §5.1): total kini, deposit committed
         lintas versi, sisa tagihan, sub-state revisi, pointer settlement Done,
         alokasi, dan saldo cabang (journal_version untuk alokasi/reversal).
+        Untuk Manager respons hanya memuat status Deposit dan kebutuhan verifikasi.
         Bukti transfer yang belum diverifikasi tidak dihitung sebagai bayar.
       responses:
         "200":
@@ -4072,7 +4465,14 @@ paths:
                 type: object
                 required: [data]
                 properties:
-                  data: { $ref: "#/components/schemas/OrderPayment" }
+                  data:
+                    oneOf:
+                      - $ref: "#/components/schemas/OrderPayment"
+                      - type: object
+                        required: [deposit_approved, needs_settlement]
+                        properties:
+                          deposit_approved: { type: boolean }
+                          needs_settlement: { type: boolean }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -4188,21 +4588,27 @@ paths:
     post:
       tags: [customer]
       operationId: uploadTempoRepayment
-      summary: Unggah satu bukti pelunasan Tempo
+      summary: Bayar tagihan Tempo dengan Deposit, transfer, atau keduanya
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          description: Wajib jika memakai Deposit. Gunakan nilai yang sama ketika mengulang permintaan yang sama.
+          schema: { type: string, minLength: 1, maxLength: 128 }
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema:
               type: object
-              required: [amount, bank_account_id, file]
+              required: [amount]
               properties:
-                amount: { type: integer, minimum: 1 }
-                bank_account_id: { type: string, format: uuid }
-                file: { type: string, format: binary }
+                amount: { type: integer, minimum: 0, description: Nominal transfer (0 untuk pembayaran Deposit saja) }
+                deposit_amount: { type: integer, minimum: 0, description: Nominal Deposit yang dipilih cabang }
+                bank_account_id: { type: string, format: uuid, description: Wajib jika ada transfer }
+                file: { type: string, format: binary, description: Bukti wajib jika ada transfer }
       responses:
-        "201": { description: Bukti menunggu verifikasi }
-        "409": { description: Bukti yang sama sudah pernah diunggah (TEMPO_PROOF_DUPLICATE) }
+        "201": { description: Pembayaran Deposit tercatat atau pelunasan dengan transfer menunggu verifikasi }
+        "409": { description: Konflik saldo atau sisa tagihan, bukti duplikat, atau kunci idempotensi dipakai untuk rincian berbeda }
   /api/v1/tempo/repayments/{id}/proof:
     parameters:
       - name: id
@@ -4255,6 +4661,55 @@ paths:
       responses:
         "200": { description: Jatuh tempo invoice dan pekerjaan dokumen terjadwal }
         "409": { description: Status pesanan atau rekening tujuan tidak memenuhi syarat }
+  /api/v1/admin/orders/{id}/convert-tempo:
+    post:
+      tags: [admin]
+      operationId: convertOrderRemainderToTempo
+      summary: Alihkan sisa pembayaran pesanan ke Tempo (Superadmin)
+      parameters:
+        - $ref: "#/components/parameters/OrderIdPath"
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                payments:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [proof_id, bank_account_id, amount]
+                    properties:
+                      proof_id: { type: string, format: uuid }
+                      bank_account_id: { type: string, format: uuid }
+                      amount: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: Piutang terbentuk dan dokumen diantrekan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      tempo_due_date: { type: string, format: date }
+                      deposit_applied: { type: integer, format: int64 }
+                      verified_transfer: { type: integer, format: int64 }
+                      financed_amount: { type: integer, format: int64 }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
   /api/v1/admin/tempo/repayments:
     get:
       tags: [admin]
@@ -4811,13 +5266,15 @@ components:
           format: int64
           minimum: 0
           description: |
-            Harga khusus cabang setelah pilihan Expres per baris diterapkan.
+            Harga satuan khusus cabang. Biaya layanan tetap ditambahkan ke subtotal.
             Untuk produk Sertifikat nilainya selalu 0 berapa pun qty-nya (CP-SER-01).
         harga_dasar: { type: integer, format: int64, minimum: 0, description: HJM atau Harga/Pcs yang disnapshot. }
         pi_ratio: { type: string, description: Rasio PI yang disnapshot; 0 bila flag PI cabang tidak aktif. }
         pi_per_pcs: { type: integer, format: int64, minimum: 0 }
         express_per_pcs: { type: integer, format: int64, minimum: 0 }
-        use_express: { type: boolean, description: Pilihan Expres per baris; false untuk draft baru kecuali diaktifkan cabang. }
+        use_express: { type: boolean, description: Pilihan tarif Expres lama per pcs. }
+        service_level: { type: string, enum: [regular, express, super_express] }
+        service_fee: { type: integer, format: int64, description: Biaya tambahan tetap per baris. }
         spv_per_pcs: { type: integer, format: int64, minimum: 0 }
         produksi: { type: integer, format: int64, minimum: 0 }
         pi: { type: integer, format: int64, minimum: 0 }
@@ -4841,6 +5298,7 @@ components:
           description: Kosong selama masih draft (BR-09); berisi YYYY-MM-XX setelah submit.
         status: { type: string, enum: [draft, submitted, approved_unpaid, done] }
         verif_status: { type: string, enum: [belum, cocok, perlu_review] }
+        alasan_review: { type: string, enum: [kurang_bayar, lebih_bayar, tidak_terbaca, rekening_beda, lainnya] }
         versi: { type: integer }
         is_cnc: { type: boolean }
         is_tempo: { type: boolean }
@@ -4867,7 +5325,7 @@ components:
       type: object
       description: |
         Satu baris editor pesanan. Product_id, qty, nama_instansi, dan
-        use_express diterima:
+        service_level atau use_express lama diterima:
         harga satuan, subtotal, dan total dihitung server, dan field lain
         (mis. "harga" atau "total") ditolak `400` oleh dekoder JSON.
       required: [product_id, qty, nama_instansi]
@@ -4880,7 +5338,8 @@ components:
         qty: { type: integer, minimum: 1 }
         nama_instansi: { type: string, minLength: 1, maxLength: 160, description: Nama instansi untuk baris produk. }
         keterangan: { type: string, maxLength: 250, description: Keterangan opsional per baris. }
-        use_express: { type: boolean, default: false, description: Aktifkan biaya Expres per pcs hanya untuk baris ini; tidak tersedia untuk Sertifikat. }
+        service_level: { type: string, enum: [regular, express, super_express] }
+        use_express: { type: boolean, deprecated: true, description: Alias kompatibilitas untuk layanan Express. Jangan dikirim bersama service_level. }
 
     OrderDraftInput:
       type: object
@@ -5081,6 +5540,18 @@ components:
       required: [filter, ringkasan, pembayaran, chip, tren_bulanan, harian, peringkat_cabang, item, pembanding, bulan_lalu, harian_pembanding, komposisi, produk_terlaris]
       description: Metrik dashboard admin Pusat (PRD §4.1), sesuai kartu admin_v2.html.
       properties:
+        hasil:
+          type: object
+          required: [total, harian, cabang]
+          properties:
+            total: { type: integer, format: int64, minimum: 0 }
+            harian:
+              type: array
+              items: { $ref: "#/components/schemas/AdminDashboardPoint" }
+            cabang:
+              type: array
+              maxItems: 10
+              items: { $ref: "#/components/schemas/AdminDashboardRank" }
         filter: { $ref: "#/components/schemas/AdminDashboardFilter" }
         ringkasan: { $ref: "#/components/schemas/AdminDashboardMetric" }
         pembayaran: { $ref: "#/components/schemas/AdminDashboardPayment" }
@@ -5938,6 +6409,7 @@ components:
         has_tempo_history: { type: boolean, description: Ada pada profil cabang sesi bila pernah mengirim pesanan Tempo; akses tagihan lama tetap ada setelah izin Tempo dicabut. }
         allow_transfer: { type: boolean, description: Transfer di muka boleh dipilih pada pesanan. }
         tanggal_bayar: { type: integer, minimum: 1, maximum: 28, description: Wajib bila is_tempo true. }
+        tempo_monthly_limit: { type: integer, format: int64, minimum: 0, maximum: 999999999999999 }
         tahan_bila_telat: { type: boolean }
         pajak_in: { type: boolean }
         is_active: { type: boolean }
@@ -5961,6 +6433,7 @@ components:
         is_tempo: { type: boolean }
         allow_transfer: { type: boolean, description: Boleh digabung dengan is_cnc atau is_tempo; minimal satu opsi harus aktif. }
         tanggal_bayar: { type: integer, minimum: 1, maximum: 28 }
+        tempo_monthly_limit: { type: integer, format: int64, minimum: 0, maximum: 999999999999999 }
         tahan_bila_telat: { type: boolean }
         pajak_in: { type: boolean }
         is_active:
@@ -5981,6 +6454,7 @@ components:
         is_tempo: { type: boolean }
         allow_transfer: { type: boolean, description: Boleh digabung dengan is_cnc atau is_tempo; minimal satu opsi harus aktif. }
         tanggal_bayar: { type: integer, minimum: 1, maximum: 28 }
+        tempo_monthly_limit: { type: integer, format: int64, minimum: 0, maximum: 999999999999999 }
         tahan_bila_telat: { type: boolean }
         pajak_in: { type: boolean }
         is_active: { type: boolean }
@@ -6114,9 +6588,36 @@ components:
           description: |
             Filter atribut cabang "PI" (`branches.pajak_in`). Jika aktif,
             komponen P1 pada master tarif diterapkan sebagai PI.
+    TransferHistoryItem:
+      type: object
+      required: [id, branch, source, status, file_name, revision, date_corrected]
+      properties:
+        id: { type: string, format: uuid }
+        transfer_date: { type: string, format: date }
+        branch: { type: string }
+        source: { type: string, enum: [order_payment, deposit_topup, tempo_repayment] }
+        reference: { type: string }
+        bank: { type: string }
+        account_owner: { type: string }
+        account_number: { type: string }
+        amount: { type: integer, format: int64 }
+        amount_source: { type: string, enum: [ocr, verified, corrected] }
+        status: { type: string }
+        file_name: { type: string }
+        revision: { type: integer, minimum: 0 }
+        date_corrected: { type: boolean }
+
+    TransferCorrectionSnapshot:
+      type: object
+      required: [revision]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        transfer_date: { type: string, format: date }
+        amount: { type: integer, format: int64 }
+
     ReportOrderLine:
       type: object
-      required: [tanggal, nomor, versi, branch_id, cabang, kepala_cabang, is_cnc, pajak_in, line_no, produk, nama_instansi, jenis, qty, harga_satuan, harga_dasar, produksi, pi, express, bea_spv, subtotal, keterangan, status]
+      required: [tanggal, nomor, versi, branch_id, cabang, kepala_cabang, is_cnc, pajak_in, line_no, produk, nama_instansi, jenis, qty, harga_satuan, harga_dasar, produksi, pi, express, bea_spv, subtotal, neraca_saldo, keterangan, status]
       description: Satu baris laporan = SATU order line (PRD §4.7 AP-REP-01).
       properties:
         tanggal: { type: string, format: date }
@@ -6140,6 +6641,7 @@ components:
         express: { type: integer, format: int64 }
         bea_spv: { type: integer, format: int64 }
         subtotal: { type: integer, format: int64 }
+        neraca_saldo: { type: integer, format: int64, description: Akumulasi subtotal hingga baris ini dalam hasil filter. }
         keterangan: { type: string, maxLength: 250 }
         status: { type: string, enum: [submitted, approved_unpaid, done] }
         tanggal_verifikasi:

@@ -99,12 +99,16 @@ type IssuedSession struct {
 	ExpiresAt time.Time
 }
 
-// Login memverifikasi kredensial dan membuat sesi baru.
-//
-// Pencarian akun dilakukan pada admin lalu cabang sehingga satu endpoint
-// login melayani kedua portal; identitas ditentukan konteks akun, bukan
-// hostname (keputusan domain user).
+// ErrWrongPortal menandakan akun terverifikasi digunakan pada portal lain.
+var ErrWrongPortal = errors.New("akun tidak sesuai dengan portal")
+
+// Login memverifikasi kredensial untuk pemanggil internal.
 func (s *Service) Login(ctx context.Context, email, password string, meta RequestMeta) (IssuedSession, error) {
+	return s.LoginForPortal(ctx, email, password, "", meta)
+}
+
+// LoginForPortal hanya menerbitkan sesi untuk jenis akun yang diizinkan portal.
+func (s *Service) LoginForPortal(ctx context.Context, email, password string, kind Kind, meta RequestMeta) (IssuedSession, error) {
 	email = NormalizeEmail(email)
 	if email == "" || password == "" {
 		return IssuedSession{}, ErrInvalidCredentials
@@ -119,6 +123,9 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Reques
 		// jawabannya identik dengan kata sandi salah supaya email yang belum
 		// diaktivasi tidak bisa dienumerasi.
 		return IssuedSession{}, ErrInvalidCredentials
+	}
+	if kind != "" && creds.Kind != kind {
+		return IssuedSession{}, ErrWrongPortal
 	}
 	// Kredensial benar tetapi akun belum/tidak boleh masuk: akun nonaktif,
 	// cabang induk nonaktif, atau admin yang belum diaktivasi.

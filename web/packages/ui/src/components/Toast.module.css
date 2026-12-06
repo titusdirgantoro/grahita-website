@@ -14,7 +14,7 @@
   border-radius: 12px;
   box-shadow: var(--shadow-float);
   max-width: 360px;
-  animation: up 0.2s ease-out;
+  animation: up var(--motion-feedback, 240ms) var(--motion-ease-enter, ease-out);
 }
 
 @keyframes up {

@@ -103,9 +103,9 @@ func TestApiMasterCabangButuhSesiDanKapabilitas(t *testing.T) {
 	}
 
 	// Mutasi tanpa CSRF ditolak walau rolenya benar.
-	cookiesMgr, _ := login(t, bs.srv, "budi@example.test")
+	cookiesSA, _ := login(t, bs.srv, "rina@example.test")
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, bs.srv.URL+"/api/v1/admin/branches",
-		`{"nama":"Tanpa CSRF","nama_kepala":"Kepala","email":"cs@example.test"}`, cookiesMgr, "")
+		`{"nama":"Tanpa CSRF","nama_kepala":"Kepala","email":"cs@example.test"}`, cookiesSA, "")
 	if status != http.StatusForbidden {
 		t.Fatalf("POST tanpa CSRF harus 403, dapat %d", status)
 	}
@@ -117,7 +117,7 @@ func TestApiMasterCabangButuhSesiDanKapabilitas(t *testing.T) {
 
 func TestApiDaftardanFilterCabang(t *testing.T) {
 	bs := newBranchesServer(t, nil)
-	cookies, _ := login(t, bs.srv, "budi@example.test")
+	cookies, _ := login(t, bs.srv, "rina@example.test")
 
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodGet, bs.srv.URL+"/api/v1/admin/branches", "", cookies, "")
 	if status != http.StatusOK {
@@ -167,7 +167,7 @@ func TestApiDaftardanFilterCabang(t *testing.T) {
 
 func TestApiCrudCabang(t *testing.T) {
 	bs := newBranchesServer(t, nil)
-	cookies, csrf := login(t, bs.srv, "budi@example.test")
+	cookies, csrf := login(t, bs.srv, "rina@example.test")
 
 	// ---- create ----
 	// Email dikirim huruf besar untuk memastikan service menormalkannya;
@@ -282,7 +282,7 @@ func TestApiCrudCabang(t *testing.T) {
 		t.Errorf("urutan aksi audit tidak sesuai: %v", aksi)
 	}
 	for _, e := range entri {
-		if e.Entity != "branch" || e.ActorID != "adm-mgr" || e.ActorKind != auth.KindAdmin {
+		if e.Entity != "branch" || e.ActorID != "adm-sa" || e.ActorKind != auth.KindAdmin {
 			t.Errorf("entri audit tidak lengkap: %+v", e)
 		}
 	}
@@ -290,7 +290,7 @@ func TestApiCrudCabang(t *testing.T) {
 
 func TestApiGenerateTokenRegistrasiSekaliPakai(t *testing.T) {
 	bs := newBranchesServer(t, nil)
-	cookies, csrf := login(t, bs.srv, "budi@example.test")
+	cookies, csrf := login(t, bs.srv, "rina@example.test")
 
 	// Cabang D baru, belum punya akun dan belum punya token.
 	bs.repo.Put(branch.Branch{ID: "br-d", Nama: "Grahita Cabang D", NamaKepala: "Kepala D", Email: "d@example.test", IdentityStatus: branch.IdentityReady, IsActive: true})

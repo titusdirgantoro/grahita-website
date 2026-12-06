@@ -3,8 +3,8 @@ name: grahita
 # Lingkungan pengembangan lokal (Architecture.md §5.3).
 #
 # Domain keputusan user untuk produksi:
-#   customer -> grahita-branch.tiusclaw.com
-#   admin    -> grahita-admin.tiusclaw.com
+#   customer -> grahita-branch.tiusapp.com
+#   admin    -> grahita-admin.tiusapp.com
 # Di lokal kedua SPA disajikan di port berbeda (8080/8081) dengan Caddy tetap
 # mem-proxy /api/* ke service api sehingga API selalu same-origin.
 
@@ -118,8 +118,8 @@ services:
       HTTP_ADDR: ":8080"
       DATABASE_URL: postgres://${POSTGRES_USER:-grahita}:${POSTGRES_PASSWORD:-grahita}@postgres:5432/${POSTGRES_DB:-grahita}?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-debug}
-      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusclaw.com}
-      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusclaw.com}
+      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusapp.com}
+      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusapp.com}
       PUBLIC_SCHEME: ${PUBLIC_SCHEME:-https}
       SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-grahita_session}
       SESSION_SECURE: "false"
@@ -228,8 +228,8 @@ services:
       - "8080:80"   # Customer Portal -> http://localhost:8080
       - "8081:81"   # Admin Portal    -> http://localhost:8081
     environment:
-      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusclaw.com}
-      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusclaw.com}
+      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusapp.com}
+      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusapp.com}
 
 volumes:
   pgdata:

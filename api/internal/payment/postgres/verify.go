@@ -135,6 +135,15 @@ func (r *Repo) MarkVerified(ctx context.Context, req payment.MarkVerifiedRequest
 		return payment.VerifyOutcome{}, payment.ErrNotSubmitted
 	}
 	if req.Hasil == payment.VerifCocok {
+		var usedByTempo bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_proofs p
+ JOIN tempo_conversion_payments t ON t.branch_id=p.branch_id AND t.proof_hash=p.sha256
+ WHERE p.order_id=$1)`, req.OrderID).Scan(&usedByTempo); err != nil {
+			return payment.VerifyOutcome{}, err
+		}
+		if usedByTempo {
+			return payment.VerifyOutcome{}, fmt.Errorf("%w: bukti sudah dipakai pada pesanan yang dialihkan ke Tempo", payment.ErrInvalidData)
+		}
 		var revisionPending, hasActiveAllocation bool
 		if err := tx.QueryRow(ctx, `SELECT revision_payment_state IS NOT NULL,
 EXISTS(SELECT 1 FROM deposit_allocations a

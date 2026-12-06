@@ -32,6 +32,7 @@ export interface Cabang {
   is_tempo?: boolean;
   allow_transfer?: boolean;
   tanggal_bayar?: number;
+  tempo_monthly_limit?: number;
   tahan_bila_telat?: boolean;
   pajak_in?: boolean;
   is_active: boolean;

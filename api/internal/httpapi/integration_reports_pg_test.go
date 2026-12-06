@@ -590,8 +590,8 @@ func TestPGReportLaporanOrderLine(t *testing.T) {
 		t.Fatalf("sheet laporan harus 4 baris (header+3), dapat %d", len(barisEkspor))
 	}
 	headerEkspor := []string{
-		"No", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs",
-		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket",
+		"No", "Tanggal Pemesanan", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs",
+		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Neraca Saldo",
 	}
 	if len(barisEkspor[0]) != len(headerEkspor) {
 		t.Fatalf("jumlah kolom ekspor harus %d, dapat %d: %v", len(headerEkspor), len(barisEkspor[0]), barisEkspor[0])
@@ -606,19 +606,19 @@ func TestPGReportLaporanOrderLine(t *testing.T) {
 	produkTampil := map[string]int{}
 	jumlahTanpaSerial := 0
 	for _, b := range barisEkspor[1:] {
-		if b[3] != "Grahita Cabang B" {
+		if b[4] != "Grahita Cabang B" {
 			t.Errorf("baris ekspor harus milik cabang B (sesuai filter): %v", b)
 		}
-		produkTampil[b[5]]++
-		if b[1] == "-" {
+		produkTampil[b[6]]++
+		if b[2] == "-" {
 			jumlahTanpaSerial++
 		}
 	}
 	if produkTampil["Bio Magnetik"] != 1 || produkTampil["Sertifikat Halal"] != 1 || produkTampil["Biaya Packaging"] != 1 || jumlahTanpaSerial != 1 {
 		t.Errorf("ekspor cabang B harus memuat 2 produk dan 1 packaging tanpa serial, produk=%v tanpa_serial=%d", produkTampil, jumlahTanpaSerial)
 	}
-	// Format Rupiah pada kolom Harga/Pcs (G).
-	idGaya, err := f.GetCellStyle(report.SheetLaporan, "G2")
+	// Format Rupiah pada kolom Harga/Pcs (H).
+	idGaya, err := f.GetCellStyle(report.SheetLaporan, "H2")
 	if err != nil {
 		t.Fatalf("gaya sel harga: %v", err)
 	}
@@ -628,6 +628,9 @@ func TestPGReportLaporanOrderLine(t *testing.T) {
 	}
 	if gaya.CustomNumFmt == nil || !strings.Contains(*gaya.CustomNumFmt, "Rp") {
 		t.Errorf("kolom harga harus berformat Rupiah, dapat %v", gaya.CustomNumFmt)
+	}
+	if barisEkspor[len(barisEkspor)-1][14] != "603000" {
+		t.Errorf("neraca saldo terakhir harus sama dengan total cabang B: %v", barisEkspor)
 	}
 	panes, err := f.GetPanes(report.SheetLaporan)
 	if err != nil {

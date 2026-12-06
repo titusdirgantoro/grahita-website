@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -51,6 +53,7 @@ var depositErrs = []struct {
 	{deposit.ErrBankNotAllowed, http.StatusConflict, "BANK_ACCOUNT_NOT_ALLOWED", "Rekening tujuan tidak diizinkan untuk cabang ini."},
 	{deposit.ErrCreditSourceInvalid, http.StatusConflict, "BANK_ACCOUNT_NOT_ALLOWED", "Bukti atau rekening tujuan tidak lagi sah untuk kredit."},
 	{deposit.ErrOrderDone, http.StatusConflict, "ORDER_ALREADY_DONE", "Pesanan sudah selesai."},
+	{deposit.ErrTempoAllocation, http.StatusConflict, "TEMPO_DEPOSIT_ALLOCATION", "Alokasi Deposit untuk Tempo sudah menjadi bagian dari tagihan."},
 	{deposit.ErrOrderNotSubmitted, http.StatusConflict, "ORDER_NOT_SUBMITTED", "Pesanan belum dikirim."},
 	{deposit.ErrReconciliation, http.StatusServiceUnavailable, "DEPOSIT_RECONCILIATION_REQUIRED", "Saldo deposit perlu direkonsiliasi. Hubungi admin Pusat."},
 	{deposit.ErrNotFound, http.StatusNotFound, "NOT_FOUND", "Data tidak ditemukan."},
@@ -208,6 +211,39 @@ func (a *API) depositTopupProof(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// adminTopupPreview mengirim isi bukti dengan tipe yang sudah divalidasi saat unggah.
+func (a *API) adminTopupPreview(w http.ResponseWriter, r *http.Request) error {
+	if a.d.Deposits == nil {
+		return depositUnavailable()
+	}
+	proof, err := a.d.Deposits.TopupProof(r.Context(), auth.ActorFrom(r.Context()), chi.URLParam(r, "id"))
+	if err != nil {
+		return mapDomainErr(err)
+	}
+	return a.serveProofPreview(w, r, proof.ProofKey, proof.ProofMimeType)
+}
+
+func (a *API) serveProofPreview(w http.ResponseWriter, r *http.Request, key, mime string) error {
+	switch mime {
+	case "image/jpeg", "image/png", "application/pdf":
+	default:
+		return apierr.New(http.StatusUnsupportedMediaType, "PROOF_PREVIEW_UNSUPPORTED", "Format bukti tidak dapat ditampilkan.")
+	}
+	body, err := a.d.Storage.Get(r.Context(), key)
+	if err != nil {
+		return mapDomainErr(err)
+	}
+	defer body.Close()
+	w.Header().Set("Cache-Control", "private, no-store")
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("Content-Disposition", "inline")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if _, err := io.Copy(w, body); err != nil {
+		slog.WarnContext(r.Context(), "gagal mengirim pratinjau bukti", "error", err)
+	}
+	return nil
+}
+
 // GET /orders/{id}/deposit-allocations dan versi admin.
 func (a *API) depositOrderAllocations(w http.ResponseWriter, r *http.Request) error {
 	if a.d.Deposits == nil {
@@ -230,8 +266,23 @@ func (a *API) depositOrderPayment(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return mapDomainErr(err)
 	}
+	if auth.ActorFrom(r.Context()).Role == auth.RoleManager {
+		httpx.OK(w, data(map[string]bool{
+			"deposit_approved": depositApproved(out),
+			"needs_settlement": out.CommittedDeposit > 0 || out.RevisionPaymentState != "",
+		}))
+		return nil
+	}
 	httpx.OK(w, data(out))
 	return nil
+}
+
+// Alokasi aktif adalah dana Deposit yang sudah dipakai, termasuk saat transfer masih diverifikasi.
+func depositApproved(p deposit.OrderPayment) bool {
+	if p.IsLunas {
+		return p.Settlement != nil && p.Settlement.DepositAmount > 0
+	}
+	return p.CommittedDeposit > 0
 }
 
 type depositAllocateRequest struct {
@@ -352,6 +403,9 @@ func (a *API) adminDepositDecision(w http.ResponseWriter, r *http.Request) error
 			BankAccountID: req.BankAccountID, Reason: req.Reason, IdempotencyKey: idempotencyKey(r)})
 	if err != nil {
 		return mapDomainErr(err)
+	}
+	if auth.ActorFrom(r.Context()).Role == auth.RoleManager {
+		out.Balance = nil
 	}
 	httpx.OK(w, data(out))
 	return nil

@@ -53,6 +53,7 @@ func EntitasSah() []string {
 		EntityOrder,
 		EntityProduct,
 		EntitySetting,
+		EntityTransferHistory,
 		EntityTutorial,
 	}
 }
@@ -70,6 +71,7 @@ func AksiSah() []string {
 		ActionReset,
 		ActionRevise,
 		ActionTokenGenerate,
+		ActionTempoConvert,
 		ActionUpdate,
 		ActionVerify,
 	}

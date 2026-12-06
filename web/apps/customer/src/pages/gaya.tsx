@@ -125,7 +125,7 @@ export function GayaPage() {
             <Badge tone="danger">Perlu review</Badge>
             <Badge tone="success">Selesai</Badge>
             <Badge tone="info">Sertifikat</Badge>
-            <Badge tone="cnc">C&amp;C</Badge>
+            <Badge tone="cnc">Deposit</Badge>
             <Badge tone="rev">Revisi 1</Badge>
           </div>
         </Card>

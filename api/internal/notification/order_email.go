@@ -111,9 +111,13 @@ func (s *Service) buildOrderEnvelope(ctx context.Context, in OrderEmailInput) (E
 			return Envelope{}, OrderRef{}, fmt.Errorf("%w: %s belum tersedia untuk pesanan %s",
 				ErrDocumentNotReady, kind, ref.Nomor)
 		}
+		number := ref.Nomor
+		if d.DeliveryNumber != "" {
+			number = d.DeliveryNumber
+		}
 		lampiran = append(lampiran, Lampiran{
 			StorageKey:  d.StorageKey,
-			Nama:        namaLampiran(kind, ref.Nomor),
+			Nama:        namaLampiran(kind, number),
 			ContentType: contentTypeDokumen(kind, d.ContentType),
 		})
 	}

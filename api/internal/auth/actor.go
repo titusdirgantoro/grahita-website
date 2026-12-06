@@ -1,7 +1,6 @@
 // Package auth berisi model aktor, sesi, dan otorisasi berbasis role.
 //
-// Otorisasi SELALU diperiksa di layer ini (bukan hanya disembunyikan di UI):
-// hostname portal tidak pernah menjadi dasar keputusan (Architecture.md §6).
+// Kapabilitas ditentukan oleh peran akun dan diperiksa di server.
 package auth
 
 import (
@@ -74,11 +73,9 @@ var capabilities = map[Role]map[Capability]bool{
 		CapDepositSelf: true,
 	},
 	RoleManager: {
-		CapAdminDashboard:   true,
 		CapAdminOrders:      true,
 		CapAdminVerify:      true,
 		CapAdminRevise:      true, // tetap dibatasi setting manager_boleh_revisi di service
-		CapAdminBranches:    true,
 		CapAdminCatalog:     true,
 		CapAdminUsersBranch: true,
 	},

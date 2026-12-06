@@ -37,8 +37,8 @@ services:
     environment:
       APP_ENV: production
       LOG_LEVEL: info
-      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusclaw.com}
-      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusclaw.com}
+      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusapp.com}
+      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusapp.com}
       PUBLIC_SCHEME: https
       SESSION_SECURE: "true"
       CORS_ORIGINS: ""
@@ -52,6 +52,9 @@ services:
     image: ${IMAGE_PREFIX:-ghcr.io/grahita/portal}/api:${IMAGE_TAG:-latest}
     environment:
       APP_ENV: production
+      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusapp.com}
+      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusapp.com}
+      PUBLIC_SCHEME: https
       LOG_LEVEL: info
       SMTP_HOST: smtp.gmail.com
       SMTP_PORT: "587"
@@ -65,8 +68,8 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusclaw.com}
-      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusclaw.com}
+      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusapp.com}
+      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusapp.com}
     volumes:
       - ./infra/caddy/Caddyfile.prod:/etc/caddy/Caddyfile:ro
       - caddydata:/data

@@ -15,7 +15,7 @@ export interface PageHeadProps {
 /** PageHead meniru `.page-head` prototype (judul + subjudul + aksi). */
 export function PageHead({ title, sub, actions, children, className }: PageHeadProps) {
   return (
-    <div className={cn(styles.pageHead, className)}>
+    <div className={cn(styles.pageHead, className)} data-motion="heading">
       <div className={styles.crumb}>
         <h1>{title}</h1>
         {sub ? <p className={styles.sub}>{sub}</p> : null}

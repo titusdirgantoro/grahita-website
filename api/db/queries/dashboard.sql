@@ -138,3 +138,24 @@ SELECT p.id::text            AS product_id,
  GROUP BY p.id, p.nama
  ORDER BY qty DESC, p.nama ASC
  LIMIT sqlc.arg(batas)::int;
+
+-- name: DashboardHasilHarian :many
+SELECT to_char(o.tanggal, 'YYYY-MM-DD') AS kunci, sum(l.qty)::bigint AS jumlah
+  FROM orders o
+  JOIN order_lines l ON l.order_id = o.id AND l.jenis = 'product'
+ WHERE o.status <> 'draft'
+   AND o.tanggal BETWEEN sqlc.arg(dari)::date AND sqlc.arg(sampai)::date
+   AND (sqlc.narg(branch_id)::uuid IS NULL OR o.branch_id = sqlc.narg(branch_id)::uuid)
+ GROUP BY 1
+ ORDER BY 1;
+
+-- name: DashboardHasilCabang :many
+SELECT b.id::text AS branch_id, b.nama, sum(l.qty)::bigint AS jumlah
+  FROM orders o
+  JOIN branches b ON b.id = o.branch_id
+  JOIN order_lines l ON l.order_id = o.id AND l.jenis = 'product'
+ WHERE o.status <> 'draft'
+   AND o.tanggal BETWEEN sqlc.arg(dari)::date AND sqlc.arg(sampai)::date
+ GROUP BY b.id, b.nama
+ ORDER BY jumlah DESC, b.nama, b.id
+ LIMIT 10;

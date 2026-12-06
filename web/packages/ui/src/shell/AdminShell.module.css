@@ -233,6 +233,10 @@
 
   .menuBtn.menuBtn {
     display: inline-grid;
+    flex: 0 0 44px;
+    min-width: 44px;
+    min-height: 44px;
+    position: relative;
   }
 
   .topbar .c {

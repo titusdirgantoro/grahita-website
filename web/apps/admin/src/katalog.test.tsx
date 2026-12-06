@@ -202,7 +202,7 @@ describe("Admin Portal — /katalog (F1-08)", () => {
     konfirmasi.mockRestore();
   });
 
-  it("Tab Matriks menampilkan tarif beserta HJM · P1 · Expres · SPV dan mengirim komponen dari editor", async () => {
+  it("Tab Matriks menampilkan tarif beserta HJM · P1 · SPV dan mengirim komponen dari editor", async () => {
     const panggilan = stubFetch();
 
     render(<RouterProvider router={buatRouter("/katalog")} />);
@@ -211,13 +211,13 @@ describe("Admin Portal — /katalog (F1-08)", () => {
 
     const selA = await screen.findByRole("button", { name: "Tarif Bio Magnetik untuk Grahita Cabang A" });
     expect(selA.textContent).toMatch(/112\.500/);
-    expect(selA.textContent).toContain("100.000 · 10% · 0 · 2.500");
+    expect(selA.textContent).toContain("100.000 · 10% · 2.500");
     // Cabang B belum dijual.
     expect(screen.getByRole("button", { name: "Tarif Bio Magnetik untuk Grahita Cabang B" }).textContent).toBe("Tidak dijual");
 
     fireEvent.click(selA);
     fireEvent.change(await screen.findByLabelText("HJM (Rp)"), { target: { value: "34100" } });
-    fireEvent.change(screen.getByLabelText("P1 (%)"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("PI (%)"), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText("SPV (Rp)"), { target: { value: "2500" } });
     // Pratinjau memakai rumus server: 34.100 + 10% + 2.500 = 40.010.
     expect(screen.getByTestId("pratinjau-tarif").textContent).toMatch(/40\.010/);
@@ -313,7 +313,7 @@ describe("Admin Portal — /katalog (F1-08)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Tarif Bio Magnetik untuk Grahita Cabang B" }));
     fireEvent.change(await screen.findByLabelText("HJM (Rp)"), { target: { value: "50000" } });
-    fireEvent.change(screen.getByLabelText("P1 (%)"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("PI (%)"), { target: { value: "5" } });
     fireEvent.change(screen.getByLabelText("SPV (Rp)"), { target: { value: "1000" } });
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
 

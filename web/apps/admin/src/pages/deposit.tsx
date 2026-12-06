@@ -24,12 +24,10 @@ import { useApi } from "../useApi";
 import { useSesi } from "../session";
 import styles from "./admin-pages.module.css";
 
+import { PratinjauBukti } from "./proof-preview";
+
 /*
- * Deposit cabang di Admin Portal (C4; D3 §7.2, C0 §5). Manager meninjau,
- * menolak, dan mengalokasikan saldo yang SUDAH ada; hanya Superadmin yang
- * menciptakan kredit (verifikasi top-up dan kredit lebih bayar). Tombol hanya
- * membantu — API tetap otoritas akhir. Setiap mutasi uang membawa
- * Idempotency-Key per niat dan versi journal yang dilihat layar.
+ * Manager meninjau antrean top-up. Saldo, alokasi, dan kredit ditangani Superadmin.
  */
 
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
@@ -559,10 +557,12 @@ export function IsianRencanaReversal({
   alokasi,
   rencana,
   onRencana,
+  disabled,
 }: {
   alokasi: AlokasiDeposit[];
   rencana: RencanaReversal;
   onRencana: (id: string, patch: Partial<{ nominal: string; alasan: string }>) => void;
+  disabled?: boolean;
 }) {
   const aktif = alokasi.filter((a) => a.active_amount > 0);
   if (aktif.length === 0) return null;
@@ -578,12 +578,14 @@ export function IsianRencanaReversal({
             <Input
               id={`rev-${a.id}`}
               inputMode="numeric"
+              disabled={disabled}
               value={rencana[a.id]?.nominal ?? ""}
               onChange={(e) => onRencana(a.id, { nominal: e.target.value })}
             />
           </Field>
           <Field label="Alasan" htmlFor={`rev-alasan-${a.id}`}>
-            <Input id={`rev-alasan-${a.id}`} value={rencana[a.id]?.alasan ?? ""} onChange={(e) => onRencana(a.id, { alasan: e.target.value })} />
+            <Input id={`rev-alasan-${a.id}`} value={rencana[a.id]?.alasan ?? ""} disabled={disabled}
+              onChange={(e) => onRencana(a.id, { alasan: e.target.value })} />
           </Field>
         </div>
       ))}
@@ -597,9 +599,10 @@ type AksiTopup = "review" | "reject" | "verify";
 export function DepositAdminPage() {
   const { peran } = useSesi();
   const superadmin = peran === "superadmin";
-  const ikhtisar = useApi<IkhtisarCabang[]>("/admin/deposits");
+  const ikhtisar = useApi<IkhtisarCabang[]>("/admin/deposits", superadmin);
   const antrean = useApi<TopupAdmin[]>("/admin/deposit-topups?limit=100");
   const { tampilkan } = useToast();
+  const [buktiPreview, setBuktiPreview] = useState<TopupAdmin | null>(null);
   const [pilih, setPilih] = useState<{ topup: TopupAdmin; aksi: AksiTopup } | null>(null);
   const [nominal, setNominal] = useState("");
   const [alasan, setAlasan] = useState("");
@@ -619,18 +622,6 @@ export function DepositAdminPage() {
     setGalat(null);
     kunci.current = null;
   }, []);
-
-  const lihatBukti = useCallback(
-    async (t: TopupAdmin) => {
-      try {
-        const dl = await api.get<{ url: string }>(`/admin/deposit-topups/${t.id}/proof`);
-        window.open(dl.url, "_blank", "noopener");
-      } catch (err) {
-        tampilkan(pesanDepositAdmin(err));
-      }
-    },
-    [tampilkan],
-  );
 
   const kirim = useCallback(
     async (e?: FormEvent) => {
@@ -679,11 +670,11 @@ export function DepositAdminPage() {
     <>
       <PageHead
         title="Deposit cabang"
-        sub="Saldo cabang Cash & Carry dan antrean top-up — pesanan C&C dibayar dari saldo ini"
+        sub={superadmin ? "Saldo per cabang dan antrean top-up Deposit" : "Antrean top-up Deposit"}
       />
       <div className={styles.stack}>
         <Card>
-          <CardHead title="Antrean top-up" tools={<span className="muted small">{`${terbuka.length} menunggu`}</span>} />
+          <CardHead title="Antrean Deposit" tools={<span className="muted small">{`${terbuka.length} menunggu`}</span>} />
           {antrean.memuat ? <SkeletonList rows={3} /> : null}
           {antrean.galat ? <Notice tone="danger">{antrean.galat}</Notice> : null}
           {!antrean.memuat && terbuka.length === 0 ? <EmptyState icon="check-circle">Tidak ada top-up yang menunggu.</EmptyState> : null}
@@ -715,7 +706,7 @@ export function DepositAdminPage() {
                     </td>
                     <td>
                       <div className={styles.row} style={{ gap: 6 }}>
-                        <Button variant="secondary" onClick={() => void lihatBukti(t)}>
+                        <Button variant="secondary" onClick={() => setBuktiPreview(t)}>
                           Bukti
                         </Button>
                         {t.status === "pending_review" ? (
@@ -742,11 +733,11 @@ export function DepositAdminPage() {
             <p className="muted small">Kredit saldo hanya dapat diputuskan Superadmin.</p>
           ) : null}
         </Card>
-        <Card>
+        {superadmin ? <Card>
           <CardHead title="Saldo per cabang" />
           {ikhtisar.memuat ? <SkeletonList rows={3} /> : null}
           {!ikhtisar.memuat && (ikhtisar.data ?? []).length === 0 ? (
-            <EmptyState icon="wallet">Belum ada cabang Cash &amp; Carry.</EmptyState>
+            <EmptyState icon="wallet">Belum ada cabang Deposit.</EmptyState>
           ) : null}
           {(ikhtisar.data ?? []).length > 0 ? (
             <Table stack="narrow" caption="Saldo deposit per cabang">
@@ -762,7 +753,7 @@ export function DepositAdminPage() {
                   <tr key={c.branch_id}>
                     <td>
                       {c.branch_nama}
-                      {c.is_cnc ? null : <span className="muted small"> · bukan C&amp;C</span>}
+                      {c.is_cnc ? null : <span className="muted small"> · bukan Deposit</span>}
                     </td>
                     <td className="num tabular">{rupiah.format(c.available_balance)}</td>
                     <td className="num tabular">
@@ -775,8 +766,15 @@ export function DepositAdminPage() {
               </tbody>
             </Table>
           ) : null}
-        </Card>
+        </Card> : null}
       </div>
+      {buktiPreview ? <PratinjauBukti
+        key={buktiPreview.id}
+        path={`/admin/deposit-topups/${buktiPreview.id}/preview`}
+        title="Pratinjau bukti Deposit"
+        caption={`${buktiPreview.branch_nama} · ${buktiPreview.proof_nama_file}`}
+        onClose={() => setBuktiPreview(null)}
+      /> : null}
       <Modal
         open={pilih !== null}
         title={pilih?.aksi === "verify" ? "Verifikasi top-up" : pilih?.aksi === "reject" ? "Tolak top-up" : "Tandai perlu review"}

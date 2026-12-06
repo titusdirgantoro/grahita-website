@@ -68,8 +68,6 @@ SELECT o.id,
            WHEN 'tahun' THEN to_char(COALESCE(o.tanggal, (o.created_at AT TIME ZONE 'Asia/Jakarta')::date), 'YYYY')
          END
        END DESC NULLS LAST,
-       COALESCE(o.tanggal::timestamptz, o.created_at) DESC,
-       o.created_at DESC,
        o.id DESC
  LIMIT sqlc.arg(limit_n)::int OFFSET sqlc.arg(offset_n)::int;
 

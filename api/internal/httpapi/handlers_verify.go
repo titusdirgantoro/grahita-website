@@ -96,11 +96,19 @@ func (a *API) adminOrderVerify(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
+	actor := auth.ActorFrom(r.Context())
+	orderID := chi.URLParam(r, "id")
+	manager := actor.Role == auth.RoleManager
+	if manager {
+		if err := a.managerSettlement(r, actor, orderID, &req); err != nil {
+			return err
+		}
+	}
 	settlement, err := req.settlementInput(strings.TrimSpace(r.Header.Get(headerIdempotency)))
 	if err != nil {
 		return err
 	}
-	out, err := a.d.Verify.MarkVerified(r.Context(), auth.ActorFrom(r.Context()), chi.URLParam(r, "id"), payment.VerifyInput{
+	out, err := a.d.Verify.MarkVerified(r.Context(), actor, orderID, payment.VerifyInput{
 		Hasil:             req.Hasil,
 		Metode:            payment.MetodeManual,
 		TotalTerbaca:      req.TotalTerbaca,
@@ -112,7 +120,39 @@ func (a *API) adminOrderVerify(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return mapDomainErr(err)
 	}
+	if manager {
+		out.Settlement = nil
+	}
 	httpx.OK(w, data(out))
+	return nil
+}
+
+func (a *API) managerSettlement(r *http.Request, actor auth.Actor, orderID string, req *verifyRequest) error {
+	if req.DepositAllocationIDs != nil {
+		return apierr.Forbidden("Alokasi deposit ditentukan oleh sistem.")
+	}
+	for _, split := range req.ProofSplits {
+		if split.CreditedToDeposit != nil || split.CreditedToDepositTotal != nil || split.ApprovedNominal != split.AppliedToOrder {
+			return apierr.Forbidden("Perubahan nominal pengalokasian bukti ditangani Superadmin.")
+		}
+	}
+	// The transfer-only path still accepts the same payload. The payment
+	// transaction requires a full settlement if a deposit allocation exists.
+	if req.Hasil != payment.VerifCocok || req.ExpectedOrderVersion == nil {
+		return nil
+	}
+	if a.d.Deposits == nil {
+		return depositUnavailable()
+	}
+	state, err := a.d.Deposits.OrderPayment(r.Context(), actor, orderID)
+	if err != nil {
+		return mapDomainErr(err)
+	}
+	for _, allocation := range state.Allocations {
+		if allocation.ActiveAmount > 0 {
+			req.DepositAllocationIDs = append(req.DepositAllocationIDs, allocation.ID)
+		}
+	}
 	return nil
 }
 

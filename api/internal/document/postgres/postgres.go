@@ -153,16 +153,17 @@ WHERE bba.branch_id=$1 AND bba.is_allowed AND ba.is_active ORDER BY ba.bank,ba.i
 	}
 
 	out := document.Order{
-		ID:           row.ID,
-		Nomor:        row.Nomor,
-		Status:       row.Status,
-		Versi:        int(row.Versi),
-		BranchID:     row.BranchID,
-		IsCNC:        row.IsCnc,
-		IsTempo:      row.IsTempo,
-		IsSertifikat: row.IsSertifikat,
-		Total:        row.Total,
-		Catatan:      row.Catatan,
+		ID:               row.ID,
+		Nomor:            row.Nomor,
+		Status:           row.Status,
+		Versi:            int(row.Versi),
+		BranchID:         row.BranchID,
+		IsCNC:            row.IsCnc,
+		IsTempo:          row.IsTempo,
+		TempoInitialPaid: row.TempoInitialPaid,
+		IsSertifikat:     row.IsSertifikat,
+		Total:            row.Total,
+		Catatan:          row.Catatan,
 		Cabang: document.Cabang{
 			Nama:    row.CabangNama,
 			Kepala:  row.CabangKepala,
@@ -245,7 +246,9 @@ func (r *Repo) ListByOrder(ctx context.Context, orderID string) ([]document.Docu
 	}
 	out := make([]document.Document, 0, len(rows))
 	for _, d := range rows {
-		out = append(out, toDocument(d.ID, d.OrderID, d.Jenis, int(d.Versi), d.StorageKey, d.UkuranByte, d.CreatedAt))
+		doc := toDocument(d.ID, d.OrderID, d.Jenis, int(d.Versi), d.StorageKey, d.UkuranByte, d.CreatedAt)
+		doc.DeliveryNumber = d.DeliveryNumber
+		out = append(out, doc)
 	}
 	return out, nil
 }
@@ -262,6 +265,7 @@ func (r *Repo) GetByID(ctx context.Context, id string) (document.Document, error
 	doc := toDocument(row.ID, row.OrderID, row.Jenis, int(row.Versi), row.StorageKey, row.UkuranByte, row.CreatedAt)
 	doc.BranchID = row.BranchID
 	doc.OrderNomor = row.OrderNomor
+	doc.DeliveryNumber = row.DeliveryNumber
 	return doc, nil
 }
 
@@ -282,11 +286,12 @@ func (r *Repo) SaveAll(ctx context.Context, req document.SaveRequest) ([]documen
 	out := make([]document.Document, 0, len(req.Docs))
 	for _, d := range req.Docs {
 		row, err := q.InsertDocument(ctx, sqlc.InsertDocumentParams{
-			OrderID:    d.OrderID,
-			Jenis:      sqlc.DocKind(d.Jenis),
-			Versi:      int32(d.Versi),
-			StorageKey: d.StorageKey,
-			UkuranByte: pgtype.Int8{Int64: d.UkuranByte, Valid: true},
+			OrderID:        d.OrderID,
+			Jenis:          sqlc.DocKind(d.Jenis),
+			Versi:          int32(d.Versi),
+			StorageKey:     d.StorageKey,
+			UkuranByte:     pgtype.Int8{Int64: d.UkuranByte, Valid: true},
+			DeliveryNumber: pgtypes.Text(d.DeliveryNumber),
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Bentrok dengan baris yang sudah ada: pakai baris lama itu.
@@ -304,6 +309,7 @@ func (r *Repo) SaveAll(ctx context.Context, req document.SaveRequest) ([]documen
 			final := toDocument(lama.ID, lama.OrderID, lama.Jenis, int(lama.Versi), lama.StorageKey, lama.UkuranByte, lama.CreatedAt)
 			final.BranchID = d.BranchID
 			final.OrderNomor = d.OrderNomor
+			final.DeliveryNumber = lama.DeliveryNumber
 			out = append(out, final)
 			continue
 		}
@@ -313,6 +319,7 @@ func (r *Repo) SaveAll(ctx context.Context, req document.SaveRequest) ([]documen
 		final := toDocument(row.ID, row.OrderID, row.Jenis, int(row.Versi), row.StorageKey, row.UkuranByte, row.CreatedAt)
 		final.BranchID = d.BranchID
 		final.OrderNomor = d.OrderNomor
+		final.DeliveryNumber = row.DeliveryNumber
 		out = append(out, final)
 	}
 
@@ -396,4 +403,46 @@ func toDocument(id, orderID, jenis string, versi int, storageKey string, ukuran 
 		UkuranByte: ukuran,
 		CreatedAt:  createdAt.UTC(),
 	}
+}
+
+// ReserveDeliveryNumber serializes reservations for one order before incrementing
+// the shared monthly counter. The recipient is frozen when the number is assigned.
+func (r *Repo) ReserveDeliveryNumber(ctx context.Context, orderID, recipient string) (string, string, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, "SELECT id FROM orders WHERE id=$1 FOR UPDATE", orderID); err != nil {
+		return "", "", err
+	}
+	var number, name string
+	err = tx.QueryRow(ctx, "SELECT number, recipient FROM delivery_note_numbers WHERE order_id=$1", orderID).Scan(&number, &name)
+	if err == nil {
+		return number, name, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", "", err
+	}
+	err = tx.QueryRow(ctx, `
+        INSERT INTO delivery_note_counters (month, last_number)
+        VALUES (date_trunc('month', wib_today()::timestamp)::date, 1)
+        ON CONFLICT (month) DO UPDATE SET last_number = delivery_note_counters.last_number + 1
+        WHERE delivery_note_counters.last_number < 999
+        RETURNING to_char(month, 'YYYY-MM') || '-' || lpad(last_number::text, 3, '0')`).Scan(&number)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", document.ErrDeliveryNumberLimit
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO delivery_note_numbers (order_id, number, recipient) VALUES ($1,$2,$3)",
+		orderID, number, recipient); err != nil {
+		return "", "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", "", err
+	}
+	return number, recipient, nil
 }

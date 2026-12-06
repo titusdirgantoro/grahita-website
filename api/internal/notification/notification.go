@@ -213,10 +213,11 @@ type OrderRef struct {
 
 // Dokumen adalah satu baris tabel documents milik pesanan.
 type Dokumen struct {
-	Jenis       string
-	Versi       int
-	StorageKey  string
-	ContentType string
+	DeliveryNumber string
+	Jenis          string
+	Versi          int
+	StorageKey     string
+	ContentType    string
 }
 
 // OrderReader membaca data pesanan + dokumennya.

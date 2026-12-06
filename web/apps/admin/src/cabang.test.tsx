@@ -93,7 +93,7 @@ function stubFetch(
             user: {
               id: "a1",
               kind: "admin",
-              role: "manager",
+              role: "superadmin",
               nama: "Budi Santoso",
               email: "budi@example.test",
             },
@@ -127,7 +127,7 @@ beforeEach(() => {
 });
 
 describe("Admin Portal — /cabang (F1-06b)", () => {
-  it("Manager melihat master cabang dengan flag, status akun, dan tab filter", async () => {
+  it("Superadmin melihat master cabang dengan flag, status akun, dan tab filter", async () => {
     stubFetch();
 
     render(<RouterProvider router={buatRouter("/cabang")} />);
@@ -137,7 +137,7 @@ describe("Admin Portal — /cabang (F1-06b)", () => {
     expect(screen.getByText("Grahita Cimahi")).toBeDefined();
 
     // Cara pembayaran dan PI tampil pada kartu cabang.
-    expect(screen.getAllByText("C&C").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Deposit").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Tempo · bayar tanggal 5/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("PI").length).toBeGreaterThanOrEqual(1);
 
@@ -146,11 +146,11 @@ describe("Admin Portal — /cabang (F1-06b)", () => {
     expect(screen.getAllByText("Akun: Belum registrasi").length).toBe(2);
 
     // Tab filter tersedia; ringkasan header menyebut jumlah cabang + akun aktif.
-    for (const label of ["Semua", "C&C", "Tempo", "Nonaktif"]) {
+    for (const label of ["Semua", "Deposit", "Tempo", "Nonaktif"]) {
       expect(screen.getByRole("button", { name: label })).toBeDefined();
     }
     expect(screen.getByText(/3 cabang · 1 akun aktif/)).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Kelola rekening tujuan" })).toBeNull();
+
   });
 
   it("Superadmin menyimpan replacement assignment lengkap termasuk rekening dormant", async () => {
@@ -225,7 +225,7 @@ describe("Admin Portal — /cabang (F1-06b)", () => {
     render(<RouterProvider router={buatRouter("/cabang")} />);
     expect(await screen.findByText("Grahita Bandung")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "C&C" }));
+    fireEvent.click(screen.getByRole("button", { name: "Deposit" }));
     await waitFor(() =>
       expect(panggilan.some((p) => p.url.includes("/admin/branches?cnc=true"))).toBe(true),
     );
@@ -305,8 +305,8 @@ describe("Admin Portal — /cabang (F1-06b)", () => {
     fireEvent.change(screen.getByLabelText("Email cabang"), {
       target: { value: "solo@example.test" },
     });
-    fireEvent.click(screen.getByRole("switch", { name: "Transfer di muka" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Deposit (Cash & Carry)" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Transfer" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Deposit" }));
     fireEvent.click(screen.getByRole("switch", { name: "Pajak In (PI)" }));
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
 
@@ -348,7 +348,7 @@ describe("Admin Portal — /cabang (F1-06b)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Tambah cabang/ }));
     fireEvent.change(await screen.findByLabelText("Nama cabang"), { target: { value: "Grahita Bogor" } });
-    fireEvent.click(screen.getByRole("switch", { name: "Deposit (Cash & Carry)" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Deposit" }));
     fireEvent.click(screen.getByRole("switch", { name: "Tempo" }));
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
 
@@ -360,7 +360,7 @@ describe("Admin Portal — /cabang (F1-06b)", () => {
     });
   });
 
-  it("Manager mematikan tahan Tempo pada cabang bertunggakan lewat form cabang", async () => {
+  it("Superadmin mematikan tahan Tempo pada cabang bertunggakan lewat form cabang", async () => {
     const panggilan = stubFetch((url, init) => {
       if (url.endsWith("/admin/branches/br-b") && init?.method === "PUT") {
         return json({ data: { ...CABANG[1], tahan_bila_telat: false } });

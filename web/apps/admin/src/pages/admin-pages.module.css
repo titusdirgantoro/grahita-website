@@ -91,7 +91,7 @@
   color: var(--text-muted);
 }
 
-/* Sel tarif: tarif final di atas, rincian HJM · P1 · SPV di bawahnya. */
+/* Sel tarif: tarif final di atas, rincian HJM · PI · SPV di bawahnya. */
 .selTarif {
   display: grid;
   justify-items: end;
@@ -335,18 +335,6 @@
   list-style: none;
 }
 
-/* Satu baris dokumen: label + versi di kiri, tombol unduh di kanan. */
-.barisDokumen {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.barisDokumen > :last-child {
-  margin-left: auto;
-}
-
 .daftarBukti {
   display: grid;
   gap: 12px;
@@ -386,4 +374,33 @@
     flex: 1;
     min-width: 0;
   }
+}
+
+.depositPdfPreview {
+  max-height: min(60vh, 40rem);
+  overflow: auto;
+}
+
+.depositPdfPreview canvas:not([hidden]) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.depositPdfControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.depositImagePreview {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  margin-inline: auto;
+  object-fit: contain;
 }

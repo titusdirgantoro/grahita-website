@@ -28,6 +28,7 @@ import (
 	"github.com/grahita/portal/api/internal/platform/database"
 	"github.com/grahita/portal/api/internal/platform/jobs"
 	"github.com/grahita/portal/api/internal/platform/pgtypes"
+	"github.com/grahita/portal/api/internal/receivable"
 )
 
 // Repo adalah repository pesanan berbasis sqlc.
@@ -77,6 +78,7 @@ func (r *Repo) List(ctx context.Context, branchID, status string) ([]order.Order
 			Nomor:           pgtypes.TextOr(row.Nomor),
 			Status:          row.Status,
 			VerifStatus:     row.VerifStatus,
+			AlasanReview:    row.AlasanReview,
 			Versi:           int(row.Versi),
 			IsCNC:           row.IsCnc,
 			IsTempo:         row.IsTempo,
@@ -235,6 +237,8 @@ func insertLines(ctx context.Context, q *sqlc.Queries, orderID string, lines []o
 			PiPerPcs:      l.PIPerPcs,
 			ExpressPerPcs: l.ExpressPerPcs,
 			UseExpress:    l.UseExpress,
+			ServiceLevel:  l.ServiceLevel,
+			ServiceFee:    l.ServiceFee,
 			SpvPerPcs:     l.SPVPerPcs,
 		}); err != nil {
 			return fmt.Errorf("query InsertOrderLineProduct: %w", err)
@@ -291,7 +295,7 @@ func (r *Repo) Submit(ctx context.Context, req order.SubmitRequest) (order.Order
 	var modeCNC, modeTempo, allowTransfer, tahan bool
 	var payDay *int16
 	if err := tx.QueryRow(ctx, `SELECT is_cnc, is_tempo, allow_transfer, tanggal_bayar, tahan_bila_telat
-FROM branches WHERE id=$1 FOR SHARE`, req.BranchID).Scan(&modeCNC, &modeTempo, &allowTransfer, &payDay, &tahan); err != nil {
+FROM branches WHERE id=$1 FOR UPDATE`, req.BranchID).Scan(&modeCNC, &modeTempo, &allowTransfer, &payDay, &tahan); err != nil {
 		return order.Order{}, fmt.Errorf("baca cara pembayaran cabang: %w", err)
 	}
 	if (req.IsCNC && !modeCNC) || (req.IsTempo && !modeTempo) ||
@@ -300,28 +304,17 @@ FROM branches WHERE id=$1 FOR SHARE`, req.BranchID).Scan(&modeCNC, &modeTempo, &
 		return order.Order{}, order.ErrPaymentModeChanged
 	}
 	if req.IsTempo && tahan {
-		var overdue, pending int64
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(amount-paid_amount),0)::bigint
-FROM tempo_charges WHERE branch_id=$1 AND due_date<$2::date`, req.BranchID, req.Tanggal).Scan(&overdue); err != nil {
+		held, err := receivable.HeldTx(ctx, tx, req.BranchID, req.Tanggal)
+		if err != nil {
 			return order.Order{}, err
 		}
-		if overdue > 0 {
-			if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(declared_amount),0)::bigint
-FROM tempo_receipts WHERE branch_id=$1 AND status='pending'`, req.BranchID).Scan(&pending); err != nil {
-				return order.Order{}, err
-			}
-			var grace bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tempo_hold_grace
-WHERE branch_id=$1 AND ends_on >= $2::date)`, req.BranchID, req.Tanggal).Scan(&grace); err != nil {
-				return order.Order{}, err
-			}
-			if pending < overdue || !grace {
-				return order.Order{}, order.ErrOrderHeld
-			}
+		if held {
+			return order.Order{}, order.ErrOrderHeld
 		}
 	}
+
 	var akun deposit.Account
-	if req.IsCNC {
+	if req.IsCNC || req.TempoDepositAmount > 0 {
 		akun, err = depositpg.LockAccount(ctx, tx, req.BranchID)
 		if err != nil {
 			return order.Order{}, fmt.Errorf("kunci akun deposit: %w", err)
@@ -386,6 +379,7 @@ WHERE branch_id=$1 AND ends_on >= $2::date)`, req.BranchID, req.Tanggal).Scan(&g
 			PIPerPcs:       row.PiPerPcs,
 			ExpressPerPcs:  row.ExpressPerPcs,
 			UseExpress:     row.UseExpress,
+			ServiceLevel:   row.ServiceLevel,
 			SPVPerPcs:      row.SpvPerPcs,
 			AdaHargaCabang: row.AdaHargaCabang,
 		})
@@ -470,6 +464,7 @@ WHERE branch_id=$1 AND ends_on >= $2::date)`, req.BranchID, req.Tanggal).Scan(&g
 			PiRatio:       s.PIRatio,
 			PiPerPcs:      s.PIPerPcs,
 			ExpressPerPcs: s.ExpressPerPcs,
+			ServiceFee:    s.ServiceFee,
 			SpvPerPcs:     s.SPVPerPcs,
 			OrderID:       req.ID,
 			LineNo:        int32(s.LineNo),
@@ -515,6 +510,15 @@ WHERE branch_id=$1 AND ends_on >= $2::date)`, req.BranchID, req.Tanggal).Scan(&g
 		}
 	}
 
+	if req.IsTempo {
+		potong = req.TempoDepositAmount
+		if potong > total || potong > akun.Balance {
+			return order.Order{}, order.ErrTempoDepositAmount
+		}
+		if err := receivable.CheckCapacityTx(ctx, tx, req.BranchID, req.Tanggal, total-potong); err != nil {
+			return order.Order{}, err
+		}
+	}
 	changed, err := q.SetOrderSubmitted(ctx, sqlc.SetOrderSubmittedParams{
 		Nomor:    pgtypes.Text(nomor),
 		Tanggal:  req.Tanggal,
@@ -531,8 +535,8 @@ WHERE branch_id=$1 AND ends_on >= $2::date)`, req.BranchID, req.Tanggal).Scan(&g
 		return order.Order{}, order.ErrLocked
 	}
 	if req.IsTempo {
-		if _, err := tx.Exec(ctx, `UPDATE orders SET is_tempo=true, tanggal_bayar_snapshot=$2
-WHERE id=$1 AND branch_id=$3 AND status='submitted'`, req.ID, req.TanggalBayar, req.BranchID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE orders SET is_tempo=true, tanggal_bayar_snapshot=$2, tempo_initial_paid=$4
+WHERE id=$1 AND branch_id=$3 AND status='submitted'`, req.ID, req.TanggalBayar, req.BranchID, potong); err != nil {
 			return order.Order{}, fmt.Errorf("simpan snapshot Tempo: %w", err)
 		}
 	}
@@ -651,6 +655,7 @@ func loadOrder(ctx context.Context, q *sqlc.Queries, id, branchID string) (order
 		Nomor:           pgtypes.TextOr(row.Nomor),
 		Status:          row.Status,
 		VerifStatus:     row.VerifStatus,
+		AlasanReview:    row.AlasanReview,
 		Versi:           int(row.Versi),
 		IsCNC:           row.IsCnc,
 		IsTempo:         row.IsTempo,
@@ -681,6 +686,8 @@ func loadOrder(ctx context.Context, q *sqlc.Queries, id, branchID string) (order
 			PIPerPcs:      l.PiPerPcs,
 			ExpressPerPcs: l.ExpressPerPcs,
 			UseExpress:    l.UseExpress,
+			ServiceLevel:  l.ServiceLevel,
+			ServiceFee:    l.ServiceFee,
 			SPVPerPcs:     l.SpvPerPcs,
 			Produksi:      l.Produksi,
 			PI:            l.Pi,

@@ -1,200 +1,189 @@
 import { Link } from "@tanstack/react-router";
 
 import styles from "./tutorial-guide.module.css";
+import gambar from "./tutorial-screens.json";
 
-type Penanda = { nomor: number; label: string; x: number; y: number; w: number; h: number };
-type Layar = { file: string; alt: string; lebar: number; tinggi: number; penanda: Penanda[] };
 type Bagian = {
   id: string;
   judul: string;
-  ringkas: string;
   langkah: string[];
-  layar?: Layar[];
-  tujuan?: { teks: string; ke: "/" | "/katalog" | "/pesanan" | "/pesanan/baru" | "/deposit" | "/tagihan" | "/invoice" | "/profil" };
+  layar: (keyof typeof gambar)[];
+  tujuan?: { teks: string; ke: "/" | "/katalog" | "/pesanan" | "/pesanan/baru" | "/deposit" | "/tagihan" | "/profil" | "/reporting" };
 };
 
 const BAGIAN: Bagian[] = [
   {
     id: "akses",
-    judul: "Mulai: akun, Beranda, dan harga cabang",
-    ringkas: "Siapkan akun cabang dan periksa produk yang memang dijual kepada cabang Anda.",
+    judul: "Aktivasi akun dan masuk",
     langkah: [
-      "Jika belum punya akun, minta token registrasi dari admin Pusat. Di halaman masuk pilih Daftar dengan token, masukkan token, lalu lengkapi telepon dan kata sandi. Token hanya dapat dipakai satu kali.",
-      "Masuk dengan email cabang dan kata sandi. Jika lupa kata sandi, gunakan Lupa password di halaman masuk.",
-      "Di Beranda, periksa ringkasan pesanan, jumlah yang menunggu verifikasi, dan draft yang belum dikirim. Tombol Buat pesanan membuka editor pesanan baru.",
-      "Buka Katalog untuk memeriksa produk aktif dan harga khusus cabang. Harga Expres ditampilkan sebagai tambahan per pcs bila tersedia; memilih Expres dilakukan nanti di tiap baris pesanan.",
+      "Minta token registrasi dari admin Pusat. Buka Daftar dengan token, isi token, lalu tekan Lanjutkan. Token hanya bisa dipakai satu kali. Jika kedaluwarsa atau sudah terpakai, minta token baru.",
+      "Cocokkan data cabang yang sudah diisi Pusat. Lengkapi nomor telepon, buat kata sandi minimal 8 karakter yang memuat huruf dan angka, lalu konfirmasikan dan pilih Buat akun.",
+      "Masuk dengan email dan kata sandi akun cabang. Jika akun Pusat tidak dapat masuk, gunakan akun Portal Cabang yang diberikan kepada Anda.",
     ],
-    layar: [
-      { file: "beranda.jpg", alt: "Beranda cabang dengan tombol Buat pesanan dan ringkasan status", lebar: 1280, tinggi: 1069, penanda: [
-        { nomor: 1, label: "Buat pesanan", x: 85, y: 5, w: 12, h: 4 },
-        { nomor: 2, label: "Pesanan menunggu verifikasi", x: 73, y: 11, w: 24, h: 12 },
-        { nomor: 3, label: "Draft belum dikirim", x: 60, y: 25, w: 37, h: 13 },
-      ] },
-      { file: "katalog.jpg", alt: "Katalog menampilkan harga cabang dan tambahan Expres bila tersedia", lebar: 1280, tinggi: 900, penanda: [
-        { nomor: 1, label: "Harga produk dan tambahan Expres", x: 21, y: 29, w: 25, h: 22 },
-      ] },
+    layar: ["masuk", "token", "aktivasi"],
+  },
+  {
+    id: "katalog",
+    judul: "Beranda, navigasi, dan Katalog",
+    langkah: [
+      "Gunakan Beranda untuk melihat pesanan bulan ini, draft, dan pesanan yang menunggu verifikasi. Tombol Buat pesanan membawa Anda langsung ke editor.",
+      "Di ponsel, buka Lainnya pada navigasi bawah untuk menemukan Tagihan, Reporting, Tutorial, atau Profil.",
+      "Buka Katalog untuk mencari produk dan memeriksa harga khusus cabang. Produk yang tersedia mengikuti pengaturan Pusat.",
     ],
+    layar: ["beranda", "menu-hp", "katalog"],
     tujuan: { teks: "Buka Katalog", ke: "/katalog" },
   },
   {
     id: "buat",
-    judul: "Buat pesanan per instansi dan produk",
-    ringkas: "Satu pesanan boleh berisi banyak baris dengan Nama Instansi yang berbeda.",
+    judul: "Buat dan kelola draft pesanan",
     langkah: [
-      "Dari Beranda tekan Buat pesanan, atau buka Pesanan lalu Buat pesanan.",
-      "Untuk setiap baris, isi Nama Instansi, jumlah pcs, dan Produk. Gunakan Tambah baris untuk instansi atau produk berikutnya. Nama Instansi dapat berbeda pada setiap baris.",
-      "Geser tabel item ke kanan untuk memeriksa Harga/Pcs, Produksi, PI, Expres, Bea SPV, Total Tagihan, dan Ket. Nomor serial otomatis dibuat saat pesanan dikirim; kolom Cabang mengikuti akun Anda.",
-      "Centang Expres hanya di baris yang membutuhkannya. Tanpa centang, biaya Expres tidak masuk total baris. Jika perlu, isi Ket per baris dan Catatan untuk seluruh pesanan.",
-      "Periksa total lalu tekan Simpan draft. Draft dapat dibuka, diubah, atau dihapus sebelum dikirim. Setelah dikirim, item dan harga dikunci.",
-      "Produk Sertifikat harus berada dalam pesanan terpisah dari produk reguler. Harga Sertifikat Rp0 dan biaya packaging ditambahkan otomatis satu kali per pesanan.",
+      "Buka Buat pesanan. Isi Nama Instansi, Produk, dan Jumlah pcs pada setiap kartu. Pilih Tambah baris untuk produk atau instansi berikutnya. Gunakan Hapus pada kartu yang tidak jadi dipesan.",
+      "Pilih Regular, Express, atau Super Express di setiap kartu. Regular tanpa tambahan. Express Rp100.000 dan Super Express Rp150.000 dikenakan sekali per baris. Periksa Harga/pcs, Produksi, PI, biaya layanan, Bea SPV, dan total. Isi Keterangan per item atau Catatan untuk seluruh pesanan bila perlu.",
+      "Buat pesanan terpisah untuk Sertifikat. Harga produknya Rp0 dan biaya packaging ditambahkan otomatis sekali per pesanan.",
+      "Tekan Simpan draft. Buka detailnya kembali untuk Ubah, Hapus draft, atau Kirim pesanan. Jika sistem mendeteksi draft sudah diubah melalui perangkat lain, salin isian yang masih diperlukan sebelum memuat versi terbaru.",
     ],
-    layar: [
-      { file: "pemesanan.jpg", alt: "Editor pesanan memperlihatkan kolom Nama Instansi, jumlah, Produk, Tambah baris, dan Simpan draft", lebar: 1280, tinggi: 900, penanda: [
-        { nomor: 1, label: "Nama Instansi per baris", x: 38, y: 29, w: 20, h: 9 },
-        { nomor: 2, label: "Jumlah pcs dan Produk", x: 71, y: 29, w: 26, h: 9 },
-        { nomor: 3, label: "Tambah baris", x: 22, y: 39, w: 13, h: 6 },
-        { nomor: 4, label: "Simpan draft", x: 83, y: 70, w: 13, h: 6 },
-      ] },
-      { file: "pemesanan-rincian.jpg", alt: "Sisi kanan tabel item pesanan menampilkan pilihan Expres, rincian biaya, total, dan keterangan", lebar: 1280, tinggi: 900, penanda: [
-        { nomor: 1, label: "Pilihan Expres pada baris ini", x: 45, y: 30, w: 13, h: 9 },
-        { nomor: 2, label: "Bea SPV dan Total Tagihan", x: 59, y: 29, w: 19, h: 9 },
-        { nomor: 3, label: "Keterangan baris", x: 78, y: 30, w: 14, h: 8 },
-      ] },
-    ],
+    layar: ["pemesanan", "sertifikat", "draft"],
     tujuan: { teks: "Buat pesanan", ke: "/pesanan/baru" },
   },
   {
     id: "kirim",
-    judul: "Kirim draft dan pilih cara pembayaran",
-    ringkas: "Cara pembayaran dipilih untuk setiap pesanan dari pilihan yang diizinkan Pusat bagi cabang.",
+    judul: "Kirim pesanan dan pantau verifikasi",
     langkah: [
-      "Buka Pesanan, pilih draft, periksa lagi item dan total, lalu tekan Kirim pesanan.",
-      "Pada dialog, pilih satu cara pembayaran untuk pesanan ini. Cabang dapat memiliki lebih dari satu pilihan: Transfer di muka, Deposit (Cash & Carry), atau Tempo. Contoh gambar hanya menampilkan Deposit karena itu yang diizinkan pada akun uji.",
-      "Baca rincian pembayaran yang muncul sesuai pilihan. Jika wajib transfer, pilih rekening tujuan yang ditampilkan dan lampirkan bukti JPG, PNG, atau PDF. Batas ukuran dan jumlah berkas mengikuti validasi yang ditampilkan sistem.",
-      "Tekan Kirim pesanan pada dialog. Sistem membuat nomor pesanan dan serial number, lalu status menjadi Menunggu verifikasi. Admin Pusat akan meninjau pesanan atau bukti; status Perlu review berarti masih perlu pemeriksaan.",
-      "Pesanan yang telah dikirim tidak lagi bisa diubah atau dihapus dari portal cabang. Jika ada koreksi, hubungi admin Pusat untuk proses revisi invoice.",
+      "Buka detail draft dan tekan Kirim pesanan. Pilih Transfer, Deposit, atau Tempo sesuai opsi yang diberikan Pusat untuk cabang Anda. Panduan untuk setiap cara bayar ada di bagian berikutnya.",
+      "Saat dikirim, pesanan baru mendapat nomor dengan format YYYY-MM-XXXX. Harga dan item terkunci. Pesanan masuk Menunggu verifikasi hingga ditinjau admin Pusat.",
+      "Jika status Perlu review, baca alasannya. Jika form tambah bukti tersedia, pilih berkas tambahan dan unggah dari detail pesanan. Untuk koreksi pesanan setelah dikirim, hubungi admin Pusat.",
     ],
-    layar: [
-      { file: "kirim-pesanan.jpg", alt: "Dialog Kirim pesanan dengan pilihan pembayaran, rincian saldo deposit, dan tombol konfirmasi", lebar: 1280, tinggi: 900, penanda: [
-        { nomor: 1, label: "Cara pembayaran", x: 30, y: 33, w: 41, h: 13 },
-        { nomor: 2, label: "Rincian pembayaran", x: 30, y: 49, w: 41, h: 17 },
-        { nomor: 3, label: "Konfirmasi Kirim pesanan", x: 58, y: 79, w: 13, h: 6 },
-      ] },
-    ],
+    layar: ["perlu-review"],
     tujuan: { teks: "Lihat pesanan", ke: "/pesanan" },
   },
   {
     id: "transfer",
-    judul: "Jika memilih Transfer di muka",
-    ringkas: "Bukti pembayaran diperlukan saat pesanan dikirim; admin Pusat memverifikasinya.",
+    judul: "Kirim pesanan dengan Transfer",
     langkah: [
-      "Pada dialog Kirim pesanan pilih Transfer di muka. Lihat rekening tujuan yang tersedia untuk cabang, lalu lakukan pembayaran sesuai total pesanan.",
-      "Unggah minimal satu bukti transfer berupa JPG, PNG, atau PDF. Jika pembayaran dilakukan dengan beberapa transfer, lampirkan beberapa berkas sesuai batas yang ditampilkan sistem.",
-      "Kirim pesanan dan pantau status di Pesanan. Jika masih Menunggu verifikasi atau Perlu review, buka detail pesanan untuk menambahkan bukti pembayaran bila diperlukan.",
-      "Setelah admin menyetujui pelunasan, status menjadi Selesai; invoice dan surat jalan tersedia setelah dokumen terbit.",
+      "Pastikan rekening tujuan yang berlaku untuk cabang Anda sebelum mengirim dana. Jika dialog menunjukkan rekening belum tersedia atau gagal dimuat, hubungi admin Pusat. Sistem memblokir pengiriman yang memerlukan bukti sampai rekening tersedia.",
+      "Di dialog Kirim pesanan, pilih Transfer. Unggah bukti JPG, PNG, atau PDF. Untuk beberapa transfer, lampirkan masing-masing bukti sesuai batas yang ditampilkan.",
+      "Kirim pesanan dan pantau hasilnya di detail. Bukti yang sudah tersimpan tetap dapat dipakai saat mencoba mengirim ulang. Status menjadi Selesai setelah pembayaran disetujui.",
     ],
+    layar: ["kirim-transfer", "rekening-belum-tersedia"],
     tujuan: { teks: "Lihat pesanan", ke: "/pesanan" },
   },
   {
     id: "deposit",
-    judul: "Jika memilih Deposit (Cash & Carry)",
-    ringkas: "Saldo terverifikasi dipakai lebih dulu, lalu kekurangannya dapat ditransfer.",
+    judul: "Top-up dan bayar pesanan dengan Deposit",
     langkah: [
-      "Buka Deposit dan periksa Saldo tersedia. Angka Top-up menunggu verifikasi belum bisa dipakai untuk pesanan.",
-      "Untuk menambah saldo, pilih Rekening tujuan, isi Nominal ditransfer, lampirkan Bukti transfer, lalu tekan Kirim top-up. Tunggu admin Pusat memverifikasi hingga riwayat menunjukkan Masuk saldo.",
-      "Saat mengirim draft pilih Deposit (Cash & Carry). Dialog menampilkan total, saldo yang dipakai, dan Sisa yang ditransfer.",
-      "Jika sisa Rp0, bukti tambahan tidak diperlukan. Jika saldo kurang, transfer sisa dan unggah bukti pada dialog, atau top-up lebih dulu sampai saldo cukup.",
-      "Saldo dipotong ketika pesanan dikirim. Setelah admin memverifikasi pembayaran, pesanan menjadi Selesai. Periksa Mutasi saldo untuk melihat perubahan deposit.",
+      "Buka Deposit dan periksa Saldo tersedia. Jika cabang mempunyai akses top-up, pilih Rekening tujuan, isi Nominal top-up sesuai transfer, lampirkan bukti, dan tekan Kirim top-up.",
+      "Cek Riwayat top-up untuk melihat pengajuan yang sedang diperiksa, masuk saldo, atau ditolak. Saldo baru bisa dipakai setelah top-up terverifikasi. Jika ditolak, baca alasannya sebelum mengajukan ulang. Periksa semua potongan dan kredit pada Mutasi saldo.",
+      "Saat mengirim pesanan dengan Deposit, periksa saldo terpakai dan Sisa yang ditransfer. Jika saldo cukup, Anda bisa mengirim tanpa bukti. Jika kurang, transfer selisih dan unggah bukti, atau top-up dulu.",
+      "Jika pesanan masih menunggu pemeriksaan dan ada sisa tagihan, isi nominal pada Gunakan deposit di detail pesanan bila tombolnya tersedia. Admin Pusat tetap memeriksa pesanan sebelum statusnya menjadi Selesai.",
     ],
-    layar: [
-      { file: "deposit.jpg", alt: "Halaman Deposit dengan saldo, formulir top-up, riwayat, dan mutasi", lebar: 1280, tinggi: 1058, penanda: [
-        { nomor: 1, label: "Saldo tersedia", x: 21, y: 11, w: 49, h: 11 },
-        { nomor: 2, label: "Rekening, nominal, bukti, dan Kirim top-up", x: 21, y: 25, w: 49, h: 31 },
-        { nomor: 3, label: "Riwayat top-up dan status", x: 21, y: 59, w: 49, h: 17 },
-      ] },
-    ],
+    layar: ["deposit", "kirim-deposit-cukup", "kirim-deposit-kurang", "pakai-deposit-pesanan"],
     tujuan: { teks: "Buka Deposit", ke: "/deposit" },
   },
   {
     id: "tempo",
-    judul: "Jika memilih Tempo dan melunasi tagihan",
-    ringkas: "Pesanan disetujui tanpa bayar di muka, kemudian dilunasi melalui Tagihan.",
+    judul: "Kirim pesanan Tempo dan periksa tagihan",
     langkah: [
-      "Pada dialog Kirim pesanan pilih Tempo. Tidak perlu bukti transfer di muka. Jika pilihan Tempo ditahan karena tagihan lewat jatuh tempo, lunasi tunggakan di Tagihan; cara bayar lain yang diizinkan cabang tetap dapat dipilih.",
-      "Setelah admin menyetujui, pesanan berstatus Disetujui — belum lunas. Invoice dan surat jalan terbit; utang masuk periode bulan kalender berdasarkan tanggal persetujuan.",
-      "Buka Tagihan untuk melihat total piutang, umur piutang, tagihan per periode, tanggal jatuh tempo, dan sisa yang belum dibayar. Surat Tagihan bulanan terbit tanggal 1 bulan berikutnya; invoice tiap pesanan ada di Riwayat invoice.",
-      "Untuk pelunasan, isi Nominal yang ditransfer, pilih Rekening tujuan, lampirkan Bukti transfer, lalu tekan Kirim bukti pelunasan. Pembayaran sebagian diperbolehkan.",
-      "Setelah admin memverifikasi, pembayaran dialokasikan ke invoice terlama lebih dulu. Pesanan berubah menjadi Selesai ketika nilai invoice tersebut lunas penuh. Kelebihan pembayaran menjadi saldo Tempo setelah disetujui Superadmin.",
-      "Jika cabang memiliki aturan tahan pesanan dan ada tunggakan, pilihan Tempo dapat ditahan. Bukti pelunasan yang cukup dan sedang menunggu verifikasi menunda penahanan sementara.",
+      "Pilih Tempo saat mengirim pesanan. Isi Deposit yang ingin dipakai jika Anda memilih membayar sebagian di awal. Biarkan kosong untuk menagihkan seluruhnya melalui Tempo. Periksa sisa yang masuk Tempo dan plafon bulan ini.",
+      "Jika nominal melebihi plafon, sesuaikan pesanan, gunakan sebagian Deposit bila tersedia, atau pilih cara bayar lain yang diizinkan. Jika Tempo ditahan karena tunggakan, cek Tagihan sebelum mengirim lagi. Bukti yang cukup dan sedang diperiksa dapat menunda penahanan sementara.",
+      "Setelah admin menyetujui dan masih ada sisa pembayaran, pesanan berstatus Disetujui, belum lunas. Saldo Deposit tersedia tidak otomatis dipotong saat persetujuan.",
+      "Buka Tagihan untuk melihat sisa per periode, jatuh tempo, dan umur piutang. Unduh Surat Tagihan pada periode yang dokumennya sudah terbit. Invoice tiap pesanan bisa dibuka dari Pesanan.",
     ],
-    layar: [
-      { file: "tagihan.jpg", alt: "Halaman Tagihan dengan ringkasan piutang, periode tagihan, Surat Tagihan, dan formulir pelunasan", lebar: 1280, tinggi: 1294, penanda: [
-        { nomor: 1, label: "Ringkasan piutang dan tunggakan", x: 21, y: 9, w: 76, h: 8 },
-        { nomor: 2, label: "Tagihan per periode", x: 21, y: 27, w: 76, h: 19 },
-        { nomor: 3, label: "Surat Tagihan", x: 21, y: 48, w: 76, h: 9 },
-        { nomor: 4, label: "Formulir pelunasan", x: 21, y: 58, w: 76, h: 29 },
-      ] },
-    ],
+    layar: ["kirim-tempo", "tempo-ditahan", "tempo-belum-lunas", "tagihan"],
     tujuan: { teks: "Buka Tagihan", ke: "/tagihan" },
   },
   {
-    id: "dokumen",
-    judul: "Pantau status dan unduh dokumen",
-    ringkas: "Detail pesanan, invoice, dan surat jalan mengikuti data tiap baris yang sudah dikirim.",
+    id: "pelunasan",
+    judul: "Bayar tagihan lewat Transfer, Deposit, atau gabungan",
     langkah: [
-      "Buka Pesanan untuk memantau Draft, Menunggu verifikasi, Disetujui — belum lunas, dan Selesai. Pilih satu pesanan untuk melihat nomor serial, Nama Instansi, rincian biaya, serta bukti pembayaran.",
-      "Buka Riwayat invoice. Gunakan filter tanggal bila perlu, lalu tekan Unduh pada invoice yang dokumennya sudah siap. Status Belum tersedia berarti pesanan belum disetujui atau dokumen belum selesai dibuat.",
-      "Surat jalan dan invoice terbit setelah pesanan disetujui. Jika admin melakukan revisi invoice, riwayat menyimpan versi yang relevan; periksa versi dan total sebelum menggunakan dokumen.",
-      "Pada dokumen, cocokkan setiap baris: Serial Number, Nama Instansi, Cabang, Jml Pcs, Produk, Harga/Pcs, Produksi, PI, Expres, Bea SPV, Total Tagihan, dan Ket.",
+      "Transfer. Isi nominal yang ditransfer, pilih rekening tujuan, lampirkan JPG, PNG, atau PDF maksimal 10 MB, lalu pilih Kirim bukti pelunasan. Tunggu verifikasi admin.",
+      "Deposit. Isi nominal hingga batas saldo tersedia dan sisa tagihan, lalu pilih Bayar dengan Deposit. Pembayaran tercatat langsung, termasuk untuk pelunasan sebagian. Jika saldo tersedia Rp0, pilih Transfer atau gunakan Deposit setelah saldo bertambah.",
+      "Deposit + Transfer. Isi nominal dari Deposit dan nominal transfer, pilih rekening tujuan, unggah bukti, lalu pilih Ajukan pelunasan. Deposit yang dipilih dicadangkan selama bukti diperiksa.",
+      "Sistem mengalokasikan pelunasan mulai dari invoice terlama. Sisa tagihan tetap tampil jika pembayaran baru menutup sebagian.",
     ],
-    layar: [
-      { file: "invoice.jpg", alt: "Riwayat invoice dengan filter tanggal, status, versi, dan tombol Unduh", lebar: 1280, tinggi: 1015, penanda: [
-        { nomor: 1, label: "Filter tanggal", x: 21, y: 12, w: 76, h: 13 },
-        { nomor: 2, label: "Status dan versi invoice", x: 61, y: 33, w: 22, h: 13 },
-        { nomor: 3, label: "Unduh dokumen yang siap", x: 84, y: 39, w: 12, h: 7 },
-      ] },
+    layar: ["bayar-transfer", "bayar-deposit", "bayar-gabungan", "saldo-deposit-kosong"],
+    tujuan: { teks: "Buka Tagihan", ke: "/tagihan" },
+  },
+  {
+    id: "hasil-bayar",
+    judul: "Cek penolakan, kelebihan transfer, dan mutasi",
+    langkah: [
+      "Buka Riwayat pelunasan untuk melihat pembayaran yang menunggu verifikasi, terverifikasi, atau ditolak. Gunakan Lihat bukti untuk memeriksa berkas transfer yang sudah diunggah.",
+      "Jika bukti ditolak, baca alasannya dan perbaiki sebelum mengajukan kembali. Bagian Deposit yang dicadangkan dikembalikan ke saldo tersedia jika bukti ditolak atau bagian tersebut tidak terpakai.",
+      "Jika transfer melebihi seluruh sisa tagihan, kelebihannya dikreditkan ke Deposit setelah verifikasi Superadmin. Periksa hasil alokasi di Tagihan dan dana masuk di Mutasi saldo. Deposit tersebut dapat dipakai untuk pembayaran berikutnya.",
     ],
-    tujuan: { teks: "Buka Riwayat invoice", ke: "/invoice" },
+    layar: ["riwayat-pelunasan"],
+    tujuan: { teks: "Lihat mutasi Deposit", ke: "/deposit" },
+  },
+  {
+    id: "dokumen",
+    judul: "Buka detail pesanan dan unduh invoice",
+    langkah: [
+      "Di Pesanan, gunakan filter status dan klik bagian mana pun pada baris untuk membuka detail. Tekan tautan nomor pesanan jika memakai keyboard. Periksa item, biaya, status pembayaran, dan bukti yang tersimpan.",
+      "Setelah pesanan disetujui, buka bagian Invoice pada detailnya. Atau pilih tab Riwayat invoice di menu Pesanan dan gunakan filter tanggal untuk menemukan dokumen.",
+      "Nomor invoice baru mengikuti format YYYY-MM-XXXX. Jika ada revisi, periksa versi dan totalnya. Tautan ke versi asli dan revisi yang sudah terbit tersedia di detail. Bila PDF masih bertanda Belum tersedia, periksa kembali setelah dokumen selesai dibuat.",
+    ],
+    layar: ["pesanan", "invoice", "invoice-detail"],
+    tujuan: { teks: "Buka Pesanan", ke: "/pesanan" },
+  },
+  {
+    id: "reporting",
+    judul: "Filter laporan dan unduh Excel",
+    langkah: [
+      "Buka Reporting untuk melihat rincian item termasuk Serial Number. Pilih rentang tanggal dan, bila perlu, status pesanan. Cabang mengikuti akun yang sedang masuk.",
+      "Pilih Terapkan filter dan periksa hasilnya. Jika kosong, sesuaikan tanggal atau status. Untuk menyimpan hasil, pilih Ekspor Excel lalu tunggu sampai Unduh Excel tersedia.",
+    ],
+    layar: ["reporting"],
+    tujuan: { teks: "Buka Reporting", ke: "/reporting" },
   },
   {
     id: "akun",
-    judul: "Kelola akses akun cabang",
-    ringkas: "Data cabang dijaga Pusat; pemilik akun dapat mengganti kata sandi sendiri.",
+    judul: "Atur ulang kata sandi dan kelola Profil",
     langkah: [
-      "Tekan kartu akun di bagian bawah navigasi untuk membuka Profil. Di ponsel, gunakan menu Profil pada navigasi bawah.",
-      "Periksa nama, email, telepon, dan pilihan pembayaran cabang. Jika ada data yang perlu diubah, hubungi admin Pusat karena data cabang di Profil bersifat hanya baca.",
-      "Untuk mengganti kata sandi, isi kata sandi lama dan kata sandi baru beserta konfirmasinya di Profil, lalu simpan. Sesi pada perangkat lain akan diakhiri.",
-      "Jika mengalami kendala pesanan atau pembayaran, hubungi admin Pusat dan sertakan nomor pesanan atau periode tagihan agar dapat ditelusuri.",
+      "Jika lupa kata sandi, pilih Lupa password dari halaman Masuk. Masukkan email akun cabang dan minta tautan atur ulang. Periksa kotak masuk dan spam.",
+      "Buka tautan sekali pakai dari email. Isi dan konfirmasi kata sandi baru, lalu masuk kembali. Jika tautan tidak berlaku, minta tautan baru. Sesi yang lama akan diakhiri setelah kata sandi berhasil diatur ulang.",
+      "Jika masih bisa masuk, buka Profil untuk melihat informasi cabang dan metode bayar aktif. Untuk mengganti kata sandi, isi kata sandi saat ini, kata sandi baru, dan konfirmasi, lalu simpan. Gunakan Keluar ketika selesai di perangkat bersama.",
+      "Untuk koreksi data cabang atau bantuan terkait transaksi, hubungi Pusat. Sertakan nomor pesanan, invoice, atau periode tagihan yang sesuai.",
     ],
+    layar: ["lupa", "atur-ulang", "profil"],
     tujuan: { teks: "Buka Profil", ke: "/profil" },
   },
 ];
 
-function GambarBerpenanda({ layar, judul }: { layar: Layar; judul: string }) {
+function GambarBerpenanda({ layar }: { layar: (typeof gambar)[keyof typeof gambar] }) {
+  const src = `/tutorial/${layar.file}`;
   return (
-    <figure className={styles.figure}>
-      <div className={styles.frame}>
-        <img src={`/tutorial/${layar.file}`} alt={layar.alt} width={layar.lebar} height={layar.tinggi} loading="lazy" />
-        {layar.penanda.map((p) => (
-          <span
-            key={p.nomor}
-            className={styles.marker}
-            style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${p.w}%`, height: `${p.h}%` }}
-            aria-hidden="true"
-          >
-            <span>{p.nomor}</span>
-          </span>
-        ))}
-      </div>
-      <figcaption>
-        <b>{judul}</b>
-        <span>Tangkapan layar akun uji produksi. Isi dan pilihan menu dapat berbeda menurut izin cabang.</span>
-        <a className={styles.fullImage} href={`/tutorial/${layar.file}`} target="_blank" rel="noopener noreferrer">Buka gambar ukuran penuh <span aria-hidden="true">↗</span></a>
-        <ol className={styles.legend} aria-label="Arti penanda pada tangkapan layar">
-          {layar.penanda.map((p) => <li key={p.nomor}><span>{p.nomor}</span>{p.label}</li>)}
-        </ol>
-      </figcaption>
-    </figure>
+    <details className={styles.capture}>
+      <summary>{layar.judul}</summary>
+      <figure className={styles.figure}>
+        <div className={styles.frame}>
+          <img src={src} alt={layar.judul} width={layar.lebar} height={layar.tinggi} loading="lazy" />
+          {layar.penanda.map((p) => (
+            <span
+              key={p.nomor}
+              className={styles.marker}
+              style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${p.w}%`, height: `${p.h}%` }}
+              aria-hidden="true"
+            >
+              <span>{p.nomor}</span>
+            </span>
+          ))}
+        </div>
+        <figcaption>
+          <ol className={styles.legend} role="list" aria-label="Penjelasan penanda">
+            {layar.penanda.map((p) => (
+              <li key={p.nomor}>
+                <span className={styles.legendNumber}>{p.nomor}</span>
+                <div>
+                  <strong>{p.label}</strong>
+                  <p>{p.penjelasan}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <a className={styles.fullImage} href={src} target="_blank" rel="noopener noreferrer">Buka gambar asli di tab baru</a>
+        </figcaption>
+      </figure>
+    </details>
   );
 }
 
@@ -202,22 +191,23 @@ export function PanduanLengkap() {
   return (
     <div className={styles.guide}>
       <header className={styles.intro}>
-        <p className={styles.eyebrow}>PANDUAN LENGKAP · PORTAL CABANG</p>
-        <h2>Alur penggunaan dari awal sampai selesai</h2>
-        <p>Ikuti langkah berurutan dari pendaftaran akun, pembuatan pesanan, pilihan pembayaran, hingga pengunduhan dokumen. Kotak bernomor pada tangkapan layar menunjukkan bagian yang perlu diperhatikan.</p>
+        <h2>Panduan penggunaan Portal Cabang</h2>
+        <p>Buka tangkapan layar untuk melihat letak tombol dan kolom. Cocokkan nomor pada gambar dengan penjelasan di bawahnya. Gambar memakai data simulasi. Pilihan pembayaran dan menu mengikuti izin cabang Anda.</p>
       </header>
       <nav className={styles.contents} aria-label="Daftar isi tutorial">
-        {BAGIAN.map((bagian, i) => <a key={bagian.id} href={`#panduan-${bagian.id}`}><span>{String(i + 1).padStart(2, "0")}</span>{bagian.judul}</a>)}
+        {BAGIAN.map((bagian, i) => <a key={bagian.id} href={`#panduan-${bagian.id}`}><span aria-hidden="true">{i + 1}</span>{bagian.judul}</a>)}
       </nav>
       {BAGIAN.map((bagian, i) => (
         <section className={styles.section} id={`panduan-${bagian.id}`} key={bagian.id} aria-labelledby={`judul-${bagian.id}`}>
           <div className={styles.sectionHead}>
-            <span className={styles.index} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-            <div><h3 id={`judul-${bagian.id}`}>{bagian.judul}</h3><p>{bagian.ringkas}</p></div>
+            <span className={styles.index} aria-hidden="true">{i + 1}</span>
+            <h3 id={`judul-${bagian.id}`}>{bagian.judul}</h3>
           </div>
-          <ol className={styles.steps}>{bagian.langkah.map((langkah, j) => <li key={j}>{langkah}</li>)}</ol>
-          {bagian.layar?.map((layar) => <GambarBerpenanda key={layar.file} layar={layar} judul={bagian.judul} />)}
-          {bagian.tujuan ? <Link className={styles.link} to={bagian.tujuan.ke}>{bagian.tujuan.teks} <span aria-hidden="true">→</span></Link> : null}
+          <ol className={styles.steps}>{bagian.langkah.map((langkah) => <li key={langkah}>{langkah}</li>)}</ol>
+          <div className={styles.gallery}>
+            {bagian.layar.map((id) => <GambarBerpenanda key={id} layar={gambar[id]} />)}
+          </div>
+          {bagian.tujuan ? <Link className={styles.link} to={bagian.tujuan.ke}>{bagian.tujuan.teks}</Link> : null}
         </section>
       ))}
     </div>

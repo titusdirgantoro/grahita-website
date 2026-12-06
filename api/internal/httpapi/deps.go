@@ -117,7 +117,8 @@ type Deps struct {
 	// Reports melayani laporan order line (paginasi) dan ekspor XLSX
 	// asinkron: permintaan job, status, dan tautan unduh hasilnya (F2-24,
 	// PRD §4.7). Khusus Superadmin.
-	Reports *report.Service
+	Reports   *report.Service
+	Transfers *report.TransferService
 
 	// Registration melayani pendaftaran akun cabang dua langkah lewat token
 	// registrasi sekali pakai (F1-07).

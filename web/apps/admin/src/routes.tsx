@@ -5,6 +5,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
@@ -19,6 +20,7 @@ import { HalamanLupa, HalamanMasuk } from "./pages/auth";
 import { LandingPage } from "./pages/public/LandingPage";
 import { ProfilAdminPage } from "./pages/shell-pages";
 import { ReportingPage } from "./pages/reporting";
+import { TransferHistoryPage } from "./pages/transfer-history";
 import { DashboardPage, FilterPeriodeDashboard, type FilterDashboard } from "./pages/dashboard";
 import { FilterCabangTopbar } from "./pages/filter-cabang";
 import {
@@ -68,9 +70,11 @@ function ShellLayout() {
   // Guard the committed page, not a destination still loading (e.g. /lupa).
   const matchedPathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? "/" });
 
+  const dibatasi = status === "masuk" && Boolean(pengguna) && peran === "manager" && ["/", "/cabang", "/reporting", "/riwayat-transfer"].includes(matchedPathname);
   useEffect(() => {
+    if (dibatasi) void navigate({ to: "/pesanan", replace: true });
     if (status === "belum" && matchedPathname !== "/") void navigate({ to: "/masuk", replace: true });
-  }, [status, navigate, matchedPathname]);
+  }, [status, navigate, matchedPathname, dibatasi]);
 
   if (status === "memuat") {
     return (
@@ -80,6 +84,7 @@ function ShellLayout() {
     );
   }
   if (!pengguna) return pathname === "/" ? <LandingPage /> : null;
+  if (dibatasi) return null;
 
   return (
     <AdminShell
@@ -93,13 +98,13 @@ function ShellLayout() {
         {pathname === "/" || pathname === "/pesanan" ? (
           <>
             <FilterCabangTopbar ke={pathname === "/" ? "/" : "/pesanan"} />
-            <Button
+            {peran === "superadmin" ? <Button
               iconOnly
               icon="plus"
               aria-label="Tambah cabang"
               title="Tambah cabang"
               onClick={() => void navigate({ to: "/cabang", search: { tambah: true } })}
-            />
+            /> : null}
           </>
         ) : null}
       </>}
@@ -218,6 +223,7 @@ const katalogRoute = createRoute({ getParentRoute: () => shellRoute, path: "/kat
 const depositRoute = createRoute({ getParentRoute: () => shellRoute, path: "/deposit", component: DepositAdminPage });
 const tagihanRoute = createRoute({ getParentRoute: () => shellRoute, path: "/tagihan", component: TagihanAdminPage });
 const rekeningRoute = createRoute({ getParentRoute: () => shellRoute, path: "/rekening", component: RekeningPage });
+const transferHistoryRoute = createRoute({ getParentRoute: () => shellRoute, path: "/riwayat-transfer", component: TransferHistoryPage });
 const reportingRoute = createRoute({ getParentRoute: () => shellRoute, path: "/reporting", component: ReportingPage });
 const penggunaRoute = createRoute({ getParentRoute: () => shellRoute, path: "/pengguna", component: PenggunaPage });
 const pengaturanRoute = createRoute({ getParentRoute: () => shellRoute, path: "/pengaturan", component: PengaturanPage });
@@ -240,7 +246,14 @@ const auditRoute = createRoute({
   component: AuditPage,
 });
 const profilRoute = createRoute({ getParentRoute: () => shellRoute, path: "/profil", component: ProfilAdminPage });
-const dokumentasiRoute = createRoute({ getParentRoute: () => shellRoute, path: "/dokumentasi", component: () => <DocumentationRoute section="panduan" /> });
+const dokumentasiRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/dokumentasi",
+  beforeLoad: ({ location }) => {
+    if (location.hash === "skenario") throw redirect({ to: "/dokumentasi/teknis", hash: "skenario", replace: true });
+  },
+  component: () => <DocumentationRoute section="panduan" />,
+});
 const dokumentasiTeknisRoute = createRoute({ getParentRoute: () => shellRoute, path: "/dokumentasi/teknis", component: () => <DocumentationRoute section="teknis" /> });
 
 const routeTree = rootRoute.addChildren([
@@ -257,6 +270,7 @@ const routeTree = rootRoute.addChildren([
     katalogRoute,
     rekeningRoute,
     reportingRoute,
+    transferHistoryRoute,
     penggunaRoute,
     pengaturanRoute,
     auditRoute,

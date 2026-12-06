@@ -13,8 +13,8 @@ import (
 // Cookie ini SENGAJA tanpa atribut Domain sehingga browser memperlakukannya
 // sebagai host-only: cookie untuk grahita-branch.tiusclaw.com tidak pernah
 // terkirim ke grahita-admin.tiusclaw.com, dan sebaliknya. Kedua portal tetap
-// memakai API same-origin /api/v1 di host masing-masing, sementara otorisasi
-// ditentukan role akun di server — bukan hostname (keputusan domain user).
+// memakai API same-origin /api/v1 di host masing-masing. Server memeriksa
+// jenis akun sesuai portal sebelum memeriksa kapabilitas role.
 func sessionCookie(cfg config.Config, token string, expires time.Time) *http.Cookie {
 	return &http.Cookie{
 		Name:     cfg.CookieName,

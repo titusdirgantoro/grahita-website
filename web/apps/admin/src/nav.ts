@@ -14,7 +14,7 @@ export const NAV_ADMIN: NavGroup[] = [
   {
     label: "Menu",
     items: [
-      { to: "/", label: "Dashboard", icon: "squares-four" },
+      { to: "/", label: "Dashboard", icon: "squares-four", superadminOnly: true },
       { to: "/pesanan", label: "Riwayat pemesanan", icon: "receipt" },
       { to: "/deposit", label: "Deposit cabang", icon: "wallet" },
       { to: "/tagihan", label: "Tagihan cabang", icon: "file-text" },
@@ -23,7 +23,7 @@ export const NAV_ADMIN: NavGroup[] = [
   {
     label: "Data master",
     items: [
-      { to: "/cabang", label: "Cabang", icon: "storefront" },
+      { to: "/cabang", label: "Cabang", icon: "storefront", superadminOnly: true },
       { to: "/katalog", label: "Katalog product", icon: "tag" },
       { to: "/rekening", label: "Rekening bank", icon: "bank", superadminOnly: true },
     ],
@@ -31,6 +31,7 @@ export const NAV_ADMIN: NavGroup[] = [
   {
     label: "Lainnya",
     items: [
+      { to: "/riwayat-transfer", label: "Riwayat Transfer", icon: "arrows-left-right", superadminOnly: true },
       { to: "/reporting", label: "Reporting", icon: "chart-line", superadminOnly: true },
       { to: "/pengguna", label: "User management", icon: "users-three" },
       { to: "/pengaturan", label: "Pengaturan", icon: "gear-six", superadminOnly: true },

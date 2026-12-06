@@ -371,3 +371,20 @@
 :global(html[data-admin-workspace]) .kpiSm { font-weight: 500; color: #fff0a6; }
 :global(html[data-admin-workspace]) .garisTinta { stroke: #fedb03; }
 :global(html[data-admin-workspace]) .titikTinta { fill: #fedb03; }
+
+.resultDates {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: 12.7% 3.7%;
+  font-size: 0.875rem;
+}
+
+.resultRank {
+  padding: 0;
+  list-style: none;
+}
+
+.resultDays {
+  max-block-size: 15rem;
+  overflow-y: auto;
+}

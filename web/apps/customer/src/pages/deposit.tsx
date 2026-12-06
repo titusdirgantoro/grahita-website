@@ -18,6 +18,7 @@ import {
 
 import { useApi } from "../useApi";
 import styles from "./pesanan.module.css";
+import workspace from "./branch-workspace.module.css";
 
 /*
  * Deposit cabang (C4; D3 §7.1). Saldo hanya per cabang sesi; top-up selalu
@@ -114,6 +115,9 @@ const LABEL_TRANSAKSI: Record<string, string> = {
   order_allocation_debit: "Dipakai untuk pesanan",
   overpay_credit: "Kelebihan bayar dikreditkan",
   allocation_reversal_credit: "Pemakaian dibatalkan",
+  tempo_credit: "Kredit dari tagihan Tempo",
+  tempo_payment_debit: "Deposit untuk tagihan Tempo",
+  tempo_payment_release: "Pengembalian cadangan Tempo",
   topup_reversal_debit: "Koreksi top-up",
   overpay_reversal_debit: "Koreksi kelebihan bayar",
 };
@@ -150,10 +154,10 @@ export function nominalDari(teks: string): number | null {
 /** KartuSaldo menampilkan saldo tersedia terpisah dari top-up pending. */
 function KartuSaldo({ data }: { data: RingkasanDeposit }) {
   return (
-    <Card>
+    <Card as="section" className={workspace.panel}>
       <CardHead title="Saldo deposit cabang" />
-      <dl className={styles.metaGrid}>
-        <div>
+      <dl className={workspace.metrics}>
+        <div className={workspace.keyAmount}>
           <dt>Saldo tersedia</dt>
           <dd className="tabular" data-uji="saldo-tersedia">
             <b>{rupiah.format(data.available_balance)}</b>
@@ -163,13 +167,13 @@ function KartuSaldo({ data }: { data: RingkasanDeposit }) {
           <dt>Top-up menunggu verifikasi</dt>
           <dd className="tabular">
             {data.pending_topup_count > 0
-              ? `${data.pending_topup_count} · ${rupiah.format(data.pending_topup_amount_declared)}`
-              : "—"}
+              ? rupiah.format(data.pending_topup_amount_declared)
+              : "Tidak ada"}
           </dd>
         </div>
       </dl>
       {data.pending_topup_count > 0 ? (
-        <p className="muted small">Top-up pending belum menambah saldo sampai diverifikasi admin Pusat.</p>
+        <p className={workspace.footnote}>{data.pending_topup_count} top-up menunggu verifikasi admin Pusat dan belum menambah saldo.</p>
       ) : null}
     </Card>
   );
@@ -184,6 +188,7 @@ function FormTopup({ onSukses }: { onSukses: () => void }) {
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const kunci = useRef<string | null>(null);
+  const inputBukti = useRef<HTMLInputElement>(null);
   const daftar = rekening.data ?? [];
   const bankTerpilih = bank || (daftar.length === 1 ? (daftar[0]?.id ?? "") : "");
 
@@ -206,6 +211,7 @@ function FormTopup({ onSukses }: { onSukses: () => void }) {
         kunci.current = null;
         setNominal("");
         setBerkas(null);
+        if (inputBukti.current) inputBukti.current.value = "";
         onSukses();
       } catch (err) {
         setGalat(pesanDeposit(err));
@@ -221,14 +227,15 @@ function FormTopup({ onSukses }: { onSukses: () => void }) {
   );
 
   return (
-    <Card>
+    <Card as="section" className={workspace.panel}>
       <CardHead title="Top-up deposit" />
       {rekening.memuat ? <SkeletonList rows={2} /> : null}
-      {!rekening.memuat && daftar.length === 0 ? (
+      {rekening.galat ? <Notice tone="danger">{rekening.galat}</Notice> : null}
+      {!rekening.memuat && !rekening.galat && daftar.length === 0 ? (
         <Notice tone="danger">Rekening tujuan cabang belum ditetapkan. Jangan transfer; hubungi admin.</Notice>
       ) : null}
-      {daftar.length > 0 ? (
-        <form onSubmit={(e) => void kirim(e)} className={styles.stack}>
+      {!rekening.memuat && !rekening.galat && daftar.length > 0 ? (
+        <form onSubmit={(e) => void kirim(e)} className={workspace.form}>
           <Field label="Rekening tujuan" htmlFor="topup-bank">
             <Select id="topup-bank" value={bankTerpilih} onChange={(e) => setBank(e.target.value)} aria-label="Rekening tujuan">
               <option value="">Pilih rekening</option>
@@ -242,6 +249,7 @@ function FormTopup({ onSukses }: { onSukses: () => void }) {
           </Field>
           <Field label="Bukti transfer" htmlFor="topup-bukti">
             <Input
+              ref={inputBukti}
               id="topup-bukti"
               type="file"
               accept="image/jpeg,image/png,application/pdf"
@@ -250,7 +258,7 @@ function FormTopup({ onSukses }: { onSukses: () => void }) {
             />
           </Field>
           {galat ? <Notice tone="danger">{galat}</Notice> : null}
-          <Button type="submit" variant="primary" icon="upload-simple" disabled={sibuk}>
+          <Button className={workspace.control} type="submit" variant="primary" disabled={sibuk}>
             {sibuk ? "Mengirim…" : "Kirim top-up"}
           </Button>
         </form>
@@ -261,11 +269,11 @@ function FormTopup({ onSukses }: { onSukses: () => void }) {
 
 /**
  * DepositPage (/deposit): saldo, top-up, dan riwayat journal cabang sesi.
- * Deposit dipakai cabang Cash & Carry untuk membayar pesanan; cabang lain
+ * Deposit dipakai cabang Deposit untuk membayar pesanan; cabang lain
  * tidak bisa top-up, tetapi tetap melihat saldo (mis. kredit kelebihan bayar).
  */
 export function DepositPage() {
-  const cabang = useApi<{ is_cnc: boolean }>("/me/branch");
+  const cabang = useApi<{ is_cnc: boolean; is_tempo?: boolean; has_tempo_history?: boolean }>("/me/branch");
   const ringkasan = useApi<RingkasanDeposit>("/deposit");
   const topup = useApi<TopupDeposit[]>("/deposit/topups?limit=50");
   const transaksi = useApi<TransaksiDeposit[]>("/deposit/transactions?limit=50");
@@ -287,25 +295,30 @@ export function DepositPage() {
             : "Saldo deposit milik cabang Anda"
         }
       />
-      <div className={styles.detailGrid}>
-        <div className={styles.stack}>
-          {ringkasan.memuat ? <SkeletonList rows={2} /> : null}
-          {ringkasan.galat ? <Notice tone="danger">{ringkasan.galat}</Notice> : null}
-          {ringkasan.data ? <KartuSaldo data={ringkasan.data} /> : null}
-          {sukses ? <Notice tone="success">{sukses}</Notice> : null}
+      <div className={workspace.stack}>
+        {sukses ? <Notice tone="success">{sukses}</Notice> : null}
+        <div className={workspace.split}>
+          {ringkasan.memuat ? <Card><SkeletonList rows={2} /></Card> : ringkasan.galat ? (
+            <Notice tone="danger">{ringkasan.galat}</Notice>
+          ) : ringkasan.data ? <KartuSaldo data={ringkasan.data} /> : null}
+          {cabang.galat ? <Notice tone="danger">{cabang.galat}</Notice> : null}
           {cabang.data?.is_cnc ? <FormTopup onSukses={setelahTopup} /> : null}
           {cabang.data && !cabang.data.is_cnc ? (
             <Notice tone="info">
-              Deposit hanya untuk cabang Cash &amp; Carry. Pesanan cabang Anda dibayar dengan transfer dan
-              bukti per pesanan.
+              {cabang.data.is_tempo || cabang.data.has_tempo_history
+                ? "Saldo tersedia bisa dipilih saat membayar tagihan Tempo."
+                : "Top-up tersedia untuk cabang yang memakai metode Deposit saat membuat pesanan."}
             </Notice>
           ) : null}
-          <Card>
+        </div>
+          <Card as="section" className={workspace.panel}>
             <CardHead title="Riwayat top-up" />
-            {(topup.data ?? []).length === 0 && !topup.memuat ? (
+            {topup.memuat ? <SkeletonList rows={2} /> : topup.galat ? (
+              <Notice tone="danger">{topup.galat}</Notice>
+            ) : !topup.data?.length ? (
               <EmptyState icon="wallet">Belum ada top-up.</EmptyState>
             ) : (
-              <Table stack="narrow" caption="Riwayat top-up deposit">
+              <Table stack="narrow" caption="Riwayat top-up deposit" className={workspace.table}>
                 <thead>
                   <tr>
                     <th scope="col">Tanggal</th>
@@ -335,12 +348,14 @@ export function DepositPage() {
               </Table>
             )}
           </Card>
-          <Card>
+          <Card as="section" className={workspace.panel}>
             <CardHead title="Mutasi saldo" />
-            {(transaksi.data ?? []).length === 0 && !transaksi.memuat ? (
+            {transaksi.memuat ? <SkeletonList rows={2} /> : transaksi.galat ? (
+              <Notice tone="danger">{transaksi.galat}</Notice>
+            ) : !transaksi.data?.length ? (
               <EmptyState icon="list">Belum ada mutasi saldo.</EmptyState>
             ) : (
-              <Table stack="narrow" caption="Mutasi saldo deposit">
+              <Table stack="narrow" caption="Mutasi saldo deposit" className={workspace.table}>
                 <thead>
                   <tr>
                     <th scope="col">Tanggal</th>
@@ -363,7 +378,6 @@ export function DepositPage() {
               </Table>
             )}
           </Card>
-        </div>
       </div>
     </>
   );

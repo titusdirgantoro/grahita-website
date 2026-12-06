@@ -39,7 +39,7 @@ func DefaultSubject(jenis string) string {
 	case JenisSuratJalanAdmin:
 		return "Surat Jalan — Grahita Indonesia"
 	case JenisReminderCNC:
-		return "Pengingat pembayaran pesanan Cash & Carry"
+		return "Pengingat pembayaran pesanan Deposit"
 	case JenisTempoStatement:
 		return "Surat Tagihan Tempo — Grahita Indonesia"
 	case JenisTempoReminder:
@@ -357,7 +357,7 @@ func tplSuratJalanHTML(p map[string]any) string {
 func tplReminder(p map[string]any) string {
 	return fmt.Sprintf(
 		"Halo %s,\n\n"+
-			"Pengingat pembayaran (%s) untuk pesanan Cash & Carry %s.\n"+
+			"Pengingat pembayaran (%s) untuk pesanan Deposit %s.\n"+
 			"Jatuh tempo: %s.\nTotal pesanan: %s.\n\n"+
 			"Mohon selesaikan pembayaran agar pesanan dapat diproses.\n",
 		sapaan(p), str(p, "tahap"), str(p, "nomor"), str(p, "jatuh_tempo"), rupiah(num(p, "total")))
@@ -366,7 +366,7 @@ func tplReminder(p map[string]any) string {
 func tplReminderHTML(p map[string]any) string {
 	return fmt.Sprintf(
 		"<p>Halo %s,</p>"+
-			"<p>Pengingat pembayaran (%s) untuk pesanan Cash &amp; Carry <strong>%s</strong>.</p>"+
+			"<p>Pengingat pembayaran (%s) untuk pesanan Deposit <strong>%s</strong>.</p>"+
 			"<p>Jatuh tempo: <strong>%s</strong>.<br>Total pesanan: <strong>%s</strong>.</p>"+
 			"<p>Mohon selesaikan pembayaran agar pesanan dapat diproses.</p>",
 		esc(sapaan(p)), esc(str(p, "tahap")), esc(str(p, "nomor")), esc(str(p, "jatuh_tempo")), rupiah(num(p, "total")))

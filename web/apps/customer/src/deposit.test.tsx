@@ -108,7 +108,7 @@ describe("Customer Portal — deposit (C4)", () => {
     buka("/deposit");
 
     expect(await screen.findByText("Saldo deposit milik cabang Anda")).toBeTruthy();
-    expect(await screen.findByText(/Deposit hanya untuk cabang Cash & Carry/i)).toBeTruthy();
+    expect(await screen.findByText(/Top-up tersedia untuk cabang yang memakai metode Deposit/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Kirim top-up" })).toBeNull();
     expect(panggilan.some((p) => p.url.endsWith("/deposit"))).toBe(true);
     expect(panggilan.some((p) => p.url.includes("/deposit/topups"))).toBe(true);

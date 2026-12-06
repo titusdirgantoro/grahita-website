@@ -1,3 +1,4 @@
+import { ReportingPage } from "./pages/reporting";
 import { useEffect, useMemo } from "react";
 import {
   Link,
@@ -5,6 +6,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
   useNavigate,
   useRouterState,
 } from "@tanstack/react-router";
@@ -19,7 +21,6 @@ import { useApi } from "./useApi";
 import { HalamanDaftar, HalamanLupa, HalamanMasuk } from "./pages/auth";
 import { KatalogPage, ProfilPage } from "./pages/shell-pages";
 import { BerandaPage } from "./pages/beranda";
-import { InvoicePage } from "./pages/invoice";
 import { TutorialPage } from "./pages/tutorial";
 import { DepositPage } from "./pages/deposit";
 import { TagihanPage } from "./pages/tagihan";
@@ -134,12 +135,13 @@ const katalogRoute = createRoute({ getParentRoute: () => shellRoute, path: "/kat
 const pesananRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/pesanan",
-  validateSearch: (search: Record<string, unknown>): { status?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { status?: string; tab?: "invoice"; dari?: string; sampai?: string } => ({
     status: typeof search.status === "string" ? search.status : undefined,
+    tab: search.tab === "invoice" ? "invoice" : undefined,
+    ...periodeInvoice(search),
   }),
   component: function PesananRoute() {
-    const { status } = pesananRoute.useSearch();
-    return <PesananPage statusAwal={status} />;
+    return <PesananPage {...pesananRoute.useSearch()} />;
   },
 });
 const pesananBaruRoute = createRoute({
@@ -163,26 +165,24 @@ const pesananDetailRoute = createRoute({
     return <PesananDetailPage id={id} />;
   },
 });
-/**
- * Rute riwayat invoice (F1-19): filter periode disimpan di URL search param
- * (`/invoice?dari=2026-10-01&sampai=2026-10-31`) supaya dapat di-bookmark dan
- * di-share (SystemDesign.md §7.2). Tanggal divalidasi bentuknya di service;
- * router hanya memastikan nilainya string.
- */
+function periodeInvoice(search: Record<string, unknown>) {
+  return {
+    dari: typeof search.dari === "string" && search.dari !== "" ? search.dari : undefined,
+    sampai: typeof search.sampai === "string" && search.sampai !== "" ? search.sampai : undefined,
+  };
+}
+
 const invoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/invoice",
-  validateSearch: (search: Record<string, unknown>): { dari?: string; sampai?: string } => ({
-    dari: typeof search.dari === "string" && search.dari !== "" ? search.dari : undefined,
-    sampai: typeof search.sampai === "string" && search.sampai !== "" ? search.sampai : undefined,
-  }),
-  component: function InvoiceRoute() {
-    const { dari, sampai } = invoiceRoute.useSearch();
-    return <InvoicePage dari={dari} sampai={sampai} />;
+  validateSearch: periodeInvoice,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: "/pesanan", search: { tab: "invoice", ...search }, replace: true });
   },
 });
 const depositRoute = createRoute({ getParentRoute: () => shellRoute, path: "/deposit", component: DepositPage });
 const tagihanRoute = createRoute({ getParentRoute: () => shellRoute, path: "/tagihan", component: TagihanPage });
+const reportingRoute = createRoute({ getParentRoute: () => shellRoute, path: "/reporting", component: ReportingPage });
 const tutorialRoute = createRoute({ getParentRoute: () => shellRoute, path: "/tutorial", component: TutorialPage });
 const profilRoute = createRoute({ getParentRoute: () => shellRoute, path: "/profil", component: ProfilPage });
 
@@ -201,6 +201,7 @@ const routeTree = rootRoute.addChildren([
     invoiceRoute,
     depositRoute,
     tagihanRoute,
+    reportingRoute,
     tutorialRoute,
     profilRoute,
   ]),

@@ -32,7 +32,7 @@ export interface KartuMasterProps {
 
 export function KartuMaster({ judul, status, sub, children, kaki, redup, onBuka }: KartuMasterProps) {
   return (
-    <li className={redup ? `${styles.item} ${styles.redup}` : styles.item}>
+    <li className={redup ? `${styles.item} ${styles.redup}` : styles.item} data-motion="surface">
       <button type="button" className={styles.kartu} onClick={onBuka} aria-haspopup="dialog">
         <span className={styles.kepala}>
           <span className={styles.judul}>{judul}</span>

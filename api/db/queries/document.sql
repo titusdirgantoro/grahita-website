@@ -16,6 +16,7 @@ SELECT o.id,
        o.branch_id::text                 AS branch_id,
        o.is_cnc,
        o.is_tempo,
+       o.tempo_initial_paid,
        o.tempo_due_date,
        o.is_sertifikat,
        o.total,
@@ -38,7 +39,8 @@ SELECT d.id,
        d.versi,
        COALESCE(d.ukuran_byte, 0)::bigint AS ukuran_byte,
        d.storage_key,
-       d.created_at
+       d.created_at,
+       COALESCE(d.delivery_number, '')::text AS delivery_number
   FROM documents d
  WHERE d.order_id = sqlc.arg(order_id)::uuid
  ORDER BY d.versi, d.jenis;
@@ -53,6 +55,7 @@ SELECT d.id,
        COALESCE(d.ukuran_byte, 0)::bigint AS ukuran_byte,
        d.storage_key,
        d.created_at,
+       COALESCE(d.delivery_number, '')::text AS delivery_number,
        o.branch_id::text                 AS branch_id,
        COALESCE(o.nomor, '')::text       AS order_nomor
   FROM documents d
@@ -63,9 +66,9 @@ SELECT d.id,
 -- Menyimpan satu dokumen. `ON CONFLICT DO NOTHING` membuat render ulang
 -- idempoten: baris yang sudah ada TIDAK ditimpa, dan pemanggil membacanya
 -- kembali lewat GetDocumentByOrderJenisVersi.
-INSERT INTO documents (order_id, jenis, versi, storage_key, ukuran_byte)
+INSERT INTO documents (order_id, jenis, versi, storage_key, ukuran_byte, delivery_number)
 VALUES (sqlc.arg(order_id)::uuid, sqlc.arg(jenis)::doc_kind, sqlc.arg(versi),
-        sqlc.arg(storage_key), sqlc.arg(ukuran_byte))
+        sqlc.arg(storage_key), sqlc.arg(ukuran_byte), sqlc.narg(delivery_number))
 ON CONFLICT (order_id, jenis, versi) DO NOTHING
 RETURNING id,
           order_id::text                  AS order_id,
@@ -73,7 +76,8 @@ RETURNING id,
           versi,
           COALESCE(ukuran_byte, 0)::bigint AS ukuran_byte,
           storage_key,
-          created_at;
+          created_at,
+          COALESCE(delivery_number, '')::text AS delivery_number;
 
 -- name: GetDocumentByOrderJenisVersi :one
 SELECT id,
@@ -82,7 +86,8 @@ SELECT id,
        versi,
        COALESCE(ukuran_byte, 0)::bigint AS ukuran_byte,
        storage_key,
-       created_at
+       created_at,
+       COALESCE(delivery_number, '')::text AS delivery_number
   FROM documents
  WHERE order_id = sqlc.arg(order_id)::uuid
    AND jenis = sqlc.arg(jenis)::doc_kind

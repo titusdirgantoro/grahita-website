@@ -71,6 +71,11 @@ func (m *Memory) ListLines(_ context.Context, q Query) ([]Line, error) {
 	}
 	sort.SliceStable(cocok, func(i, j int) bool { return lebihAwal(cocok[i], cocok[j]) })
 
+	var saldo int64
+	for i := range cocok {
+		saldo += cocok[i].Subtotal
+		cocok[i].NeracaSaldo = saldo
+	}
 	if q.Offset > 0 {
 		if q.Offset >= len(cocok) {
 			return []Line{}, nil
@@ -110,6 +115,7 @@ func (m *Memory) InsertJob(_ context.Context, req JobRequest) (Job, error) {
 		Jenis:       req.Jenis,
 		Status:      StatusQueued,
 		DimintaNama: req.DimintaNama,
+		BranchID:    req.BranchID,
 		Filter:      req.Filter,
 		CreatedAt:   time.Now().UTC(),
 	}
@@ -204,11 +210,7 @@ func barisCocok(l Line, q Query) bool {
 		return false
 	}
 	if q.SetelahTanggal != nil {
-		kursor := Line{
-			Nomor:        q.SetelahNomor,
-			LineNo:       q.SetelahLineNo,
-			TanggalWaktu: *q.SetelahTanggal,
-		}
+		kursor := Line{Nomor: q.SetelahNomor, LineNo: q.SetelahLineNo, TanggalWaktu: *q.SetelahTanggal}
 		if !lebihAwal(kursor, l) {
 			return false
 		}

@@ -156,6 +156,8 @@ type Line struct {
 	PIPerPcs      int64  `json:"pi_per_pcs"`
 	ExpressPerPcs int64  `json:"express_per_pcs"`
 	UseExpress    bool   `json:"use_express"`
+	ServiceLevel  string `json:"service_level,omitempty"`
+	ServiceFee    int64  `json:"service_fee"`
 	SPVPerPcs     int64  `json:"spv_per_pcs"`
 	Produksi      int64  `json:"produksi"`
 	PI            int64  `json:"pi"`
@@ -185,14 +187,15 @@ type Order struct {
 	IsSertifikat    bool   `json:"is_sertifikat"`
 	// Tanggal adalah tanggal submit (WIB) dalam bentuk YYYY-MM-DD; kosong
 	// selama masih draft (BR-04).
-	Tanggal     string    `json:"tanggal,omitempty"`
-	Catatan     string    `json:"catatan"`
-	Total       int64     `json:"total"`
-	JumlahItem  int64     `json:"jumlah_item"`
-	SubmittedAt string    `json:"submitted_at,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	Lines       []Line    `json:"lines,omitempty"`
+	Tanggal      string    `json:"tanggal,omitempty"`
+	Catatan      string    `json:"catatan"`
+	AlasanReview string    `json:"alasan_review,omitempty"`
+	Total        int64     `json:"total"`
+	JumlahItem   int64     `json:"jumlah_item"`
+	SubmittedAt  string    `json:"submitted_at,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	Lines        []Line    `json:"lines,omitempty"`
 }
 
 // LineInput adalah satu baris yang dikirim editor.
@@ -203,6 +206,7 @@ type LineInput struct {
 	NamaInstansi string
 	Keterangan   string
 	UseExpress   bool
+	ServiceLevel string
 }
 
 // DraftInput adalah isi draft yang dikirim klien.
@@ -457,35 +461,41 @@ func (s *Service) buildLines(ctx context.Context, branchID string, in DraftInput
 		if baris.Qty > maxQty {
 			return "", nil, fmt.Errorf("%w: qty baris %d maksimal %d", ErrInvalidData, i+1, maxQty)
 		}
-		if p.Harga > 0 && int64(baris.Qty) > math.MaxInt64/p.Harga {
-			return "", nil, fmt.Errorf("%w: nilai baris %d terlalu besar", ErrInvalidData, i+1)
+		level := baris.ServiceLevel
+		if level == "" {
+			level = "regular"
+			if baris.UseExpress {
+				level = "express"
+			}
+		} else if baris.UseExpress {
+			return "", nil, fmt.Errorf("%w: pilih satu layanan pada baris %d", ErrInvalidData, i+1)
 		}
-
-		harga := p.Harga
-		hargaDasar, piPerPcs, expressPerPcs, spvPerPcs, piRatio := p.HargaDasar, p.PI, p.Express, p.SPV, p.P1
-		if !baris.UseExpress {
-			harga -= expressPerPcs
-			expressPerPcs = 0
+		fee, err := serviceFee(level)
+		if err != nil {
+			return "", nil, err
 		}
+		harga := p.Harga - p.Express
+		hargaDasar, piPerPcs, spvPerPcs, piRatio := p.HargaDasar, p.PI, p.SPV, p.P1
 		if harga < 0 {
 			return "", nil, fmt.Errorf("%w: tarif Expres baris %d melebihi harga", ErrInvalidData, i+1)
 		}
-		if hargaDasar == 0 && harga > 0 && piPerPcs == 0 && expressPerPcs == 0 && spvPerPcs == 0 {
+		if hargaDasar == 0 && harga > 0 && piPerPcs == 0 && spvPerPcs == 0 {
 			hargaDasar = harga
 		}
 		if piRatio == "" {
 			piRatio = "0"
 		}
 		if p.Jenis == catalog.JenisSertifikat {
-			if baris.UseExpress {
-				return "", nil, fmt.Errorf("%w: Expres tidak tersedia untuk Sertifikat", ErrInvalidData)
-			}
 			// CP-SER-01/BR-06: harga Sertifikat SELALU 0 berapa pun qty.
 			harga = 0
-			hargaDasar, piPerPcs, expressPerPcs, spvPerPcs, piRatio = 0, 0, 0, 0, "0"
+			hargaDasar, piPerPcs, spvPerPcs, piRatio = 0, 0, 0, "0"
 			sertifikat++
 		} else {
 			reguler++
+		}
+		subtotal, err := lineSubtotal(baris.Qty, harga, fee)
+		if err != nil {
+			return "", nil, err
 		}
 		lines = append(lines, Line{
 			LineNo:       i + 1,
@@ -495,19 +505,19 @@ func (s *Service) buildLines(ctx context.Context, branchID string, in DraftInput
 			NamaInstansi: instansi,
 			Keterangan:   keterangan,
 
-			Qty:           baris.Qty,
-			HargaSatuan:   harga,
-			HargaDasar:    hargaDasar,
-			PIRatio:       piRatio,
-			PIPerPcs:      piPerPcs,
-			ExpressPerPcs: expressPerPcs,
-			UseExpress:    baris.UseExpress,
-			SPVPerPcs:     spvPerPcs,
-			Produksi:      int64(baris.Qty) * hargaDasar,
-			PI:            int64(baris.Qty) * piPerPcs,
-			Express:       int64(baris.Qty) * expressPerPcs,
-			BeaSPV:        int64(baris.Qty) * spvPerPcs,
-			Subtotal:      int64(baris.Qty) * harga,
+			Qty:          baris.Qty,
+			HargaSatuan:  harga,
+			HargaDasar:   hargaDasar,
+			PIRatio:      piRatio,
+			PIPerPcs:     piPerPcs,
+			SPVPerPcs:    spvPerPcs,
+			Produksi:     int64(baris.Qty) * hargaDasar,
+			PI:           int64(baris.Qty) * piPerPcs,
+			Express:      fee,
+			BeaSPV:       int64(baris.Qty) * spvPerPcs,
+			Subtotal:     subtotal,
+			ServiceFee:   fee,
+			ServiceLevel: level,
 		})
 	}
 
@@ -596,4 +606,26 @@ func normStatus(s string) (string, error) {
 	default:
 		return "", fmt.Errorf("%w: status %q tidak dikenal", ErrInvalidData, s)
 	}
+}
+
+// serviceFee returns the fixed surcharge for a single product line.
+// An empty service level is retained for orders predating service levels.
+func serviceFee(level string) (int64, error) {
+	switch level {
+	case "", "regular":
+		return 0, nil
+	case "express":
+		return 100_000, nil
+	case "super_express":
+		return 150_000, nil
+	default:
+		return 0, fmt.Errorf("%w: layanan pesanan tidak dikenal", ErrInvalidData)
+	}
+}
+
+func lineSubtotal(qty int, harga, fee int64) (int64, error) {
+	if harga > 0 && int64(qty) > (math.MaxInt64-fee)/harga {
+		return 0, fmt.Errorf("%w: nilai baris terlalu besar", ErrInvalidData)
+	}
+	return int64(qty)*harga + fee, nil
 }

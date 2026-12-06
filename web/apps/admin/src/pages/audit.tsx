@@ -74,6 +74,7 @@ export function queryAudit(f: FilterAudit): string {
  */
 export const ENTITAS_AUDIT: { nilai: string; label: string }[] = [
   { nilai: "order", label: "Pesanan (verifikasi/revisi)" },
+  { nilai: "transfer_history", label: "Riwayat Transfer" },
   { nilai: "branch", label: "Cabang" },
   { nilai: "branch_price", label: "Harga cabang" },
   { nilai: "product", label: "Produk" },
@@ -83,7 +84,7 @@ export const ENTITAS_AUDIT: { nilai: string; label: string }[] = [
   { nilai: "setting", label: "Pengaturan" },
   { nilai: "tutorial", label: "Tutorial" },
   { nilai: "email", label: "Email pesanan" },
-  { nilai: "cnc_reminder", label: "Pengingat C&C" },
+  { nilai: "cnc_reminder", label: "Pengingat Deposit" },
 ];
 
 /** AKSI_AUDIT adalah nilai kolom `action` yang dikenal server. */
@@ -92,6 +93,7 @@ export const AKSI_AUDIT: { nilai: string; label: string }[] = [
   { nilai: "update", label: "Ubah" },
   { nilai: "delete", label: "Hapus" },
   { nilai: "verify", label: "Verifikasi" },
+  { nilai: "tempo_convert", label: "Alihkan sisa ke Tempo" },
   { nilai: "revise", label: "Revisi invoice" },
   { nilai: "reset", label: "Tautan/atur ulang" },
   { nilai: "resend", label: "Kirim ulang" },

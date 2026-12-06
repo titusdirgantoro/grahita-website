@@ -118,7 +118,7 @@ func TestInvoiceHTMLVersiDanPenanda(t *testing.T) {
 	}
 	// Invoice hanya terbit untuk pesanan yang sudah diverifikasi lunas; C&C
 	// (dibayar dari deposit) tetap LUNAS dengan keterangan Cash & Carry.
-	if !strings.Contains(html, "LUNAS — CASH &amp; CARRY") {
+	if !strings.Contains(html, "LUNAS — DEPOSIT") {
 		t.Errorf("penanda C&C salah: %s", cuplikan(html, "LUNAS", 120))
 	}
 	if strings.Contains(html, "jatuh tempo") {
@@ -332,7 +332,7 @@ func TestSuratJalanHTMLKonsistenDenganXLSX(t *testing.T) {
 	for _, s := range []string{"SURAT JALAN", "2026-10-0001", "08 Oktober 2026",
 		"Grahita Bandung", "20261008001", "20261008002", "Bio Magnetik", "Bio Listrik",
 		"A4 landscape", "data:image/png;base64,", "Jml Pcs", "Harga/Pcs", "Produksi",
-		"Expres", "Bea SPV", "Total Tagihan", "Penerima,", "Pengemudi,"} {
+		"Expres", "Bea SPV", "Total Tagihan", "Penerima,", "Hormat kami,"} {
 		if !strings.Contains(html, s) {
 			t.Errorf("surat jalan HTML tidak memuat %q", s)
 		}
@@ -344,25 +344,23 @@ func TestSuratJalanHTMLKonsistenDenganXLSX(t *testing.T) {
 	}
 }
 
-func TestSuratJalanPanjangMembawaBarisBersamaTandaTangan(t *testing.T) {
-	for _, jumlah := range []int{23, 29, 100} {
-		lines := make([]lineView, jumlah)
-		for i := range lines {
-			lines[i].No = fmt.Sprint(i + 1)
+func TestPDFMengelompokkanBarisTerakhirDanTandaTangan(t *testing.T) {
+	o := fixtureOrder("o1")
+	o.Lines = append(o.Lines, Line{LineNo: 3, SerialNumber: "20261008003"})
+	for _, html := range []func(Order) ([]byte, error){invoiceHTML, suratJalanHTML} {
+		b, err := html(o)
+		if err != nil {
+			t.Fatal(err)
 		}
-		pages := suratJalanPages(lines)
-		if len(pages) < 2 {
-			t.Fatalf("%d baris harus berlanjut ke halaman lain", jumlah)
+		group := strings.Index(string(b), `<tbody class="last-items">`)
+		end := strings.LastIndex(string(b), "</tbody>")
+		if group < 0 || end < group {
+			t.Fatal("kelompok penutup tidak ditemukan")
 		}
-		total := 0
-		for i, page := range pages {
-			if len(page.Lines) == 0 || len(page.Lines) > 13 || len(page.BarisKosong) != 0 || page.Last != (i == len(pages)-1) {
-				t.Fatalf("%d baris, halaman %d tidak layak: %+v", jumlah, i+1, page)
-			}
-			total += len(page.Lines)
-		}
-		if total != jumlah || len(pages[len(pages)-1].Lines) < 5 {
-			t.Fatalf("%d baris harus lengkap dan halaman akhir punya rincian: %+v", jumlah, pages)
+		last := string(b[group:end])
+		if strings.Contains(last, "20261008001") || !strings.Contains(last, "20261008002") ||
+			!strings.Contains(last, "20261008003") || !strings.Contains(last, "Hormat kami,") {
+			t.Fatal("bagian penutup harus memuat dua baris terakhir dan tanda tangan")
 		}
 	}
 }

@@ -1,0 +1,1275 @@
+{
+  "masuk": {
+    "file": "masuk-20261206.jpg",
+    "judul": "Masuk ke Portal Cabang",
+    "lebar": 400,
+    "tinggi": 567,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Email",
+        "penjelasan": "Isi alamat email yang terdaftar untuk akun cabang Anda.",
+        "x": 7.5,
+        "y": 27.63,
+        "w": 85,
+        "h": 9.89
+      },
+      {
+        "nomor": 2,
+        "label": "Kata sandi",
+        "penjelasan": "Masukkan kata sandi akun cabang. Periksa huruf besar dan kecil jika gagal masuk.",
+        "x": 7.5,
+        "y": 42.98,
+        "w": 85,
+        "h": 9.89
+      },
+      {
+        "nomor": 3,
+        "label": "Masuk",
+        "penjelasan": "Tekan Masuk setelah email dan kata sandi terisi untuk membuka portal.",
+        "x": 7.5,
+        "y": 58.69,
+        "w": 85,
+        "h": 10.24
+      },
+      {
+        "nomor": 4,
+        "label": "Lupa password",
+        "penjelasan": "Buka tautan ini jika lupa kata sandi dan ingin meminta tautan atur ulang lewat email.",
+        "x": 66.23,
+        "y": 53.4,
+        "w": 26.27,
+        "h": 4.06
+      },
+      {
+        "nomor": 5,
+        "label": "Daftar dengan token",
+        "penjelasan": "Pilih ini untuk aktivasi akun pertama kali jika sudah mendapat token dari admin Pusat.",
+        "x": 7.5,
+        "y": 75.82,
+        "w": 85,
+        "h": 9.53
+      }
+    ]
+  },
+  "token": {
+    "file": "token-20261206.jpg",
+    "judul": "Daftar dengan token",
+    "lebar": 364,
+    "tinggi": 218,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Token registrasi",
+        "penjelasan": "Masukkan token dari admin Pusat. Token registrasi hanya bisa dipakai sekali.",
+        "x": 0,
+        "y": 29.82,
+        "w": 100,
+        "h": 31.19
+      },
+      {
+        "nomor": 2,
+        "label": "Lanjutkan",
+        "penjelasan": "Tekan Lanjutkan untuk memeriksa token. Jika sudah digunakan atau kedaluwarsa, minta token baru.",
+        "x": 0,
+        "y": 64.68,
+        "w": 100,
+        "h": 21.1
+      }
+    ]
+  },
+  "aktivasi": {
+    "file": "aktivasi-20261206.jpg",
+    "judul": "Lengkapi akun cabang",
+    "lebar": 364,
+    "tinggi": 628,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Data cabang dari Pusat",
+        "penjelasan": "Cocokkan email, nama cabang, dan nama kepala cabang. Hubungi Pusat jika ada yang perlu dikoreksi.",
+        "x": 0,
+        "y": 37.74,
+        "w": 100,
+        "h": 10.83
+      },
+      {
+        "nomor": 2,
+        "label": "Nomor telepon",
+        "penjelasan": "Isi nomor telepon yang bisa dihubungi, misalnya dengan awalan 08 atau +62.",
+        "x": 0,
+        "y": 49.84,
+        "w": 100,
+        "h": 14.33
+      },
+      {
+        "nomor": 3,
+        "label": "Kata sandi",
+        "penjelasan": "Buat kata sandi minimal 8 karakter yang memuat huruf dan angka.",
+        "x": 0,
+        "y": 65.45,
+        "w": 100,
+        "h": 14.33
+      },
+      {
+        "nomor": 4,
+        "label": "Konfirmasi",
+        "penjelasan": "Ketik ulang kata sandi yang baru dibuat agar sama dengan isian sebelumnya.",
+        "x": 0,
+        "y": 84.55,
+        "w": 100,
+        "h": 7.32
+      },
+      {
+        "nomor": 5,
+        "label": "Buat akun",
+        "penjelasan": "Tekan Buat akun. Setelah berhasil, gunakan email cabang dan kata sandi tadi untuk masuk.",
+        "x": 0,
+        "y": 93.15,
+        "w": 100,
+        "h": 6.85
+      }
+    ]
+  },
+  "lupa": {
+    "file": "lupa-20261206.jpg",
+    "judul": "Minta tautan atur ulang kata sandi",
+    "lebar": 364,
+    "tinggi": 238,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Email akun cabang",
+        "penjelasan": "Masukkan alamat email yang dipakai untuk masuk ke Portal Cabang.",
+        "x": 0,
+        "y": 35.71,
+        "w": 100,
+        "h": 28.57
+      },
+      {
+        "nomor": 2,
+        "label": "Kirim tautan",
+        "penjelasan": "Tekan Kirim tautan atur ulang, lalu periksa kotak masuk dan folder spam.",
+        "x": 0,
+        "y": 67.65,
+        "w": 100,
+        "h": 19.33
+      }
+    ]
+  },
+  "atur-ulang": {
+    "file": "atur-ulang-20261206.jpg",
+    "judul": "Buat kata sandi baru",
+    "lebar": 364,
+    "tinggi": 356,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Kata sandi baru",
+        "penjelasan": "Buat kata sandi baru dengan minimal 8 karakter serta kombinasi huruf dan angka.",
+        "x": 0,
+        "y": 29.49,
+        "w": 100,
+        "h": 25.28
+      },
+      {
+        "nomor": 2,
+        "label": "Konfirmasi",
+        "penjelasan": "Ketik kembali kata sandi baru untuk memastikan kedua isian sama.",
+        "x": 0,
+        "y": 57.02,
+        "w": 100,
+        "h": 19.1
+      },
+      {
+        "nomor": 3,
+        "label": "Simpan kata sandi",
+        "penjelasan": "Simpan kata sandi untuk mengakhiri sesi lama. Masuk kembali dengan kata sandi yang baru.",
+        "x": 0,
+        "y": 78.37,
+        "w": 100,
+        "h": 12.92
+      }
+    ]
+  },
+  "beranda": {
+    "file": "beranda-20261206.jpg",
+    "judul": "Ringkasan Beranda Cabang",
+    "lebar": 1028,
+    "tinggi": 995,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Buat pesanan",
+        "penjelasan": "Tekan Buat pesanan untuk langsung mengisi item pada pesanan baru.",
+        "x": 82.42,
+        "y": 4.12,
+        "w": 15.14,
+        "h": 4.62
+      },
+      {
+        "nomor": 2,
+        "label": "Total pesanan bulan ini",
+        "penjelasan": "Lihat nilai pesanan yang masuk dalam periode bulan berjalan.",
+        "x": 36.51,
+        "y": 12.66,
+        "w": 17.87,
+        "h": 9.05
+      },
+      {
+        "nomor": 3,
+        "label": "Menunggu verifikasi",
+        "penjelasan": "Lihat jumlah pesanan yang sudah dikirim dan masih menunggu pemeriksaan admin Pusat.",
+        "x": 68.55,
+        "y": 12.66,
+        "w": 12.43,
+        "h": 9.05
+      }
+    ]
+  },
+  "menu-hp": {
+    "file": "menu-hp-20261206.jpg",
+    "judul": "Menu Lainnya di ponsel",
+    "lebar": 390,
+    "tinggi": 468,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Tagihan",
+        "penjelasan": "Buka Tagihan untuk memeriksa tanggal jatuh tempo, sisa tagihan, dan cara pelunasan.",
+        "x": 4.62,
+        "y": 55.56,
+        "w": 90.77,
+        "h": 10.68
+      },
+      {
+        "nomor": 2,
+        "label": "Reporting",
+        "penjelasan": "Buka Reporting untuk memfilter rincian pesanan cabang dan mengekspornya ke Excel.",
+        "x": 4.62,
+        "y": 65.81,
+        "w": 90.77,
+        "h": 10.68
+      },
+      {
+        "nomor": 3,
+        "label": "Tutorial",
+        "penjelasan": "Buka Tutorial untuk melihat langkah penggunaan portal dan gambar yang diberi penanda.",
+        "x": 4.62,
+        "y": 76.07,
+        "w": 90.77,
+        "h": 10.68
+      },
+      {
+        "nomor": 4,
+        "label": "Profil",
+        "penjelasan": "Buka Profil untuk memeriksa data akun, mengganti kata sandi, atau keluar.",
+        "x": 4.62,
+        "y": 86.32,
+        "w": 90.77,
+        "h": 10.68
+      }
+    ]
+  },
+  "katalog": {
+    "file": "katalog-20261206.jpg",
+    "judul": "Cari produk dan periksa harga cabang",
+    "lebar": 1028,
+    "tinggi": 470,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cari produk",
+        "penjelasan": "Ketik nama produk di kolom pencarian untuk menemukan produk yang tersedia bagi cabang Anda.",
+        "x": 4.47,
+        "y": 31.49,
+        "w": 91.05,
+        "h": 9.79
+      },
+      {
+        "nomor": 2,
+        "label": "Produk dan harga",
+        "penjelasan": "Cocokkan nama produk dan harga untuk cabang sebelum menambahkannya ke pesanan.",
+        "x": 4.47,
+        "y": 57.87,
+        "w": 10.27,
+        "h": 5.53
+      },
+      {
+        "nomor": 3,
+        "label": "Sertifikat",
+        "penjelasan": "Label ini menandai produk sertifikat. Pesan produk ini secara terpisah dari produk reguler.",
+        "x": 68.55,
+        "y": 58.3,
+        "w": 7.05,
+        "h": 5.53
+      }
+    ]
+  },
+  "pemesanan": {
+    "file": "pemesanan-20261206.jpg",
+    "judul": "Isi satu kartu untuk setiap item pesanan",
+    "lebar": 1028,
+    "tinggi": 1010,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Nama instansi",
+        "penjelasan": "Isi nama instansi yang memesan item ini. Setiap baris boleh memakai nama instansi yang berbeda.",
+        "x": 6.13,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 7.13
+      },
+      {
+        "nomor": 2,
+        "label": "Produk",
+        "penjelasan": "Pilih produk untuk baris ini. Rincian harga mengikuti produk dan harga yang berlaku untuk cabang.",
+        "x": 28.21,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 7.13
+      },
+      {
+        "nomor": 3,
+        "label": "Layanan",
+        "penjelasan": "Pilih Regular, Express, atau Super Express. Biaya layanan tambahan berlaku sekali per baris.",
+        "x": 50.29,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 9.31
+      },
+      {
+        "nomor": 4,
+        "label": "Jumlah pcs",
+        "penjelasan": "Tentukan jumlah unit yang dipesan. Total baris akan menyesuaikan jumlah yang Anda isi.",
+        "x": 72.37,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 7.33
+      },
+      {
+        "nomor": 5,
+        "label": "Rincian harga",
+        "penjelasan": "Periksa harga per unit, komponen biaya, dan total tagihan baris sebelum menyimpan.",
+        "x": 6.13,
+        "y": 48.61,
+        "w": 87.74,
+        "h": 7.13
+      },
+      {
+        "nomor": 6,
+        "label": "Tambah baris",
+        "penjelasan": "Tambah baris untuk item atau instansi berikutnya dalam pesanan yang sama.",
+        "x": 4.47,
+        "y": 58.02,
+        "w": 14.87,
+        "h": 4.95
+      },
+      {
+        "nomor": 7,
+        "label": "Simpan draft",
+        "penjelasan": "Simpan isian sebagai draft agar bisa diperiksa atau diubah sebelum dikirim ke Pusat.",
+        "x": 80.78,
+        "y": 86.93,
+        "w": 14.74,
+        "h": 4.95
+      }
+    ]
+  },
+  "sertifikat": {
+    "file": "sertifikat-20261206.jpg",
+    "judul": "Pesanan Sertifikat dengan biaya packaging otomatis",
+    "lebar": 1028,
+    "tinggi": 1108,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Produk Sertifikat",
+        "penjelasan": "Pilih Sertifikat pada pesanan tersendiri agar tidak tercampur dengan produk reguler.",
+        "x": 28.21,
+        "y": 33.66,
+        "w": 21.5,
+        "h": 6.5
+      },
+      {
+        "nomor": 2,
+        "label": "Biaya packaging otomatis",
+        "penjelasan": "Cek biaya packaging yang ditambahkan otomatis sekali per pesanan sertifikat.",
+        "x": 4.47,
+        "y": 56.14,
+        "w": 91.05,
+        "h": 4.69
+      },
+      {
+        "nomor": 3,
+        "label": "Total draft",
+        "penjelasan": "Periksa total pesanan setelah biaya packaging dihitung, lalu simpan draft.",
+        "x": 4.47,
+        "y": 88.63,
+        "w": 28.81,
+        "h": 3.25
+      }
+    ]
+  },
+  "draft": {
+    "file": "draft-20261206-detail.jpg",
+    "judul": "Buka, ubah, hapus, atau kirim draft",
+    "lebar": 1028,
+    "tinggi": 593,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Ubah isi draft",
+        "x": 72.27,
+        "y": 14.33,
+        "w": 9.69,
+        "h": 7.76,
+        "penjelasan": "Pilih Ubah untuk memperbaiki produk, instansi, jumlah, atau catatan sebelum pengiriman."
+      },
+      {
+        "nomor": 2,
+        "label": "Hapus draft",
+        "x": 58.11,
+        "y": 14.33,
+        "w": 13.97,
+        "h": 7.76,
+        "penjelasan": "Pilih Hapus draft jika pesanan batal dibuat, lalu periksa kembali sebelum mengonfirmasi."
+      },
+      {
+        "nomor": 3,
+        "label": "Kirim pesanan",
+        "x": 82.16,
+        "y": 14.33,
+        "w": 15.41,
+        "h": 7.76,
+        "penjelasan": "Pilih Kirim pesanan untuk membuka dialog pembayaran. Pengiriman dilakukan setelah Anda mengonfirmasi di dialog."
+      }
+    ]
+  },
+  "kirim-transfer": {
+    "file": "kirim-transfer-20261206.jpg",
+    "judul": "Kirim pesanan dengan bukti Transfer",
+    "lebar": 560,
+    "tinggi": 704,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pilih Transfer",
+        "penjelasan": "Pilih Transfer jika pesanan akan dibayar dengan transfer bank dan bukti pembayarannya siap diunggah.",
+        "x": 5.54,
+        "y": 31.89,
+        "w": 88.93,
+        "h": 9.61
+      },
+      {
+        "nomor": 2,
+        "label": "Harga dan item dikunci setelah dikirim",
+        "penjelasan": "Periksa item dan harga sebelum mengirim. Keduanya dikunci setelah pesanan dikirim.",
+        "x": 10.71,
+        "y": 11.39,
+        "w": 83.57,
+        "h": 8.54
+      },
+      {
+        "nomor": 3,
+        "label": "Lampirkan bukti",
+        "penjelasan": "Pilih bukti transfer JPG, PNG, atau PDF. Lampirkan bukti untuk setiap transfer bila pembayarannya lebih dari sekali.",
+        "x": 3.21,
+        "y": 75.09,
+        "w": 93.57,
+        "h": 12.81
+      },
+      {
+        "nomor": 4,
+        "label": "Kirim pesanan",
+        "penjelasan": "Tekan Kirim pesanan untuk mengajukan pesanan dan bukti kepada admin Pusat.",
+        "x": 68.5,
+        "y": 91.17,
+        "w": 28.28,
+        "h": 6.55
+      }
+    ]
+  },
+  "kirim-deposit-kurang": {
+    "file": "kirim-deposit-kurang-20261206.jpg",
+    "judul": "Kirim pesanan dengan Deposit dan transfer sisa",
+    "lebar": 560,
+    "tinggi": 870,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pilih Deposit",
+        "penjelasan": "Pilih Deposit untuk memakai saldo tersedia terlebih dahulu pada pesanan ini.",
+        "x": 5.54,
+        "y": 33.76,
+        "w": 88.93,
+        "h": 7.76
+      },
+      {
+        "nomor": 2,
+        "label": "Sisa yang ditransfer",
+        "penjelasan": "Lihat kekurangan setelah saldo diperhitungkan. Transfer sebesar angka ini atau tambah saldo lebih dulu.",
+        "x": 5.89,
+        "y": 64.69,
+        "w": 88.21,
+        "h": 3.8
+      },
+      {
+        "nomor": 3,
+        "label": "Bukti transfer sisa",
+        "penjelasan": "Jika kekurangan dibayar lewat bank, lampirkan bukti transfer selisih sebelum mengirim pesanan.",
+        "x": 3.21,
+        "y": 79.87,
+        "w": 93.57,
+        "h": 10.35
+      }
+    ]
+  },
+  "kirim-deposit-cukup": {
+    "file": "kirim-deposit-cukup-20261206.jpg",
+    "judul": "Kirim pesanan dengan Deposit yang mencukupi",
+    "lebar": 560,
+    "tinggi": 788,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Saldo terpakai dan sisa transfer",
+        "penjelasan": "Cocokkan jumlah yang diambil dari Deposit. Sisa transfer Rp0 berarti saldo menutup seluruh tagihan pesanan.",
+        "x": 3.21,
+        "y": 57.59,
+        "w": 93.57,
+        "h": 19.68
+      },
+      {
+        "nomor": 2,
+        "label": "Pesan bahwa bukti transfer tidak diperlukan",
+        "penjelasan": "Jika pesan ini tampil, Anda bisa mengirim tanpa melampirkan bukti transfer. Pesanan tetap diperiksa admin.",
+        "x": 10.71,
+        "y": 80.06,
+        "w": 83.57,
+        "h": 7.62
+      },
+      {
+        "nomor": 3,
+        "label": "Kirim pesanan",
+        "penjelasan": "Tekan Kirim pesanan untuk mengajukan pesanan dengan pembayaran penuh dari Deposit.",
+        "x": 68.5,
+        "y": 92.13,
+        "w": 28.28,
+        "h": 5.84
+      }
+    ]
+  },
+  "kirim-tempo": {
+    "file": "kirim-tempo-20261206.jpg",
+    "judul": "Kirim Tempo dengan pilihan Deposit awal",
+    "lebar": 560,
+    "tinggi": 732,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pilih Tempo",
+        "penjelasan": "Pilih Tempo jika pesanan akan ditagihkan setelah disetujui admin Pusat.",
+        "x": 5.54,
+        "y": 49.69,
+        "w": 88.93,
+        "h": 9.24
+      },
+      {
+        "nomor": 2,
+        "label": "Deposit awal opsional",
+        "penjelasan": "Isi bagian yang ingin dibayar lebih dulu dengan Deposit. Kosongkan jika seluruh nominal akan masuk Tempo.",
+        "x": 5.89,
+        "y": 63.86,
+        "w": 88.21,
+        "h": 12.32
+      },
+      {
+        "nomor": 3,
+        "label": "Sisa yang masuk Tempo",
+        "penjelasan": "Periksa nominal yang akan masuk Tagihan setelah potongan Deposit awal, jika diisi.",
+        "x": 5.89,
+        "y": 76.18,
+        "w": 88.21,
+        "h": 3.56
+      },
+      {
+        "nomor": 4,
+        "label": "Sisa plafon bulan ini",
+        "penjelasan": "Bandingkan sisa yang masuk Tempo dengan plafon bulan ini. Sesuaikan nominal atau pilih cara bayar lain jika melebihi plafon.",
+        "x": 5.89,
+        "y": 79.74,
+        "w": 88.21,
+        "h": 3.56
+      }
+    ]
+  },
+  "tempo-ditahan": {
+    "file": "tempo-ditahan-20261206.jpg",
+    "judul": "Tempo ditahan karena tunggakan",
+    "lebar": 560,
+    "tinggi": 646,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pilihan Tempo ditahan",
+        "penjelasan": "Jika opsi Tempo dinonaktifkan karena tunggakan, buka Tagihan untuk memeriksa dan membayar sisa yang jatuh tempo.",
+        "x": 5.54,
+        "y": 56.19,
+        "w": 88.93,
+        "h": 13.16
+      },
+      {
+        "nomor": 2,
+        "label": "Pilihan bayar lain yang diizinkan",
+        "penjelasan": "Pilih cara bayar lain yang masih tersedia untuk mengirim pesanan tersebut.",
+        "x": 5.54,
+        "y": 34.67,
+        "w": 88.93,
+        "h": 10.45
+      }
+    ]
+  },
+  "perlu-review": {
+    "file": "perlu-review-20261206-detail.jpg",
+    "judul": "Rincian pesanan Perlu review",
+    "lebar": 1028,
+    "tinggi": 1513,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Alasan pemeriksaan",
+        "x": 6.52,
+        "y": 23.73,
+        "w": 24.38,
+        "h": 1.59,
+        "penjelasan": "Baca alasan yang ditampilkan untuk mengetahui apa yang masih perlu diperiksa atau dilengkapi."
+      },
+      {
+        "nomor": 2,
+        "label": "Lihat bukti yang tersimpan",
+        "x": 61.07,
+        "y": 73.43,
+        "w": 9.42,
+        "h": 3.04,
+        "penjelasan": "Pilih Lihat untuk memeriksa kembali berkas yang sudah tersimpan pada pesanan ini."
+      },
+      {
+        "nomor": 3,
+        "label": "Pilih bukti tambahan",
+        "x": 61.07,
+        "y": 80.3,
+        "w": 34.46,
+        "h": 3.04,
+        "penjelasan": "Pilih berkas bukti tambahan dalam format JPG, PNG, atau PDF bila diminta."
+      },
+      {
+        "nomor": 4,
+        "label": "Kirim bukti tambahan",
+        "x": 61.07,
+        "y": 83.61,
+        "w": 34.46,
+        "h": 3.04,
+        "penjelasan": "Tekan Unggah bukti setelah memilih berkas agar admin Pusat dapat memeriksanya."
+      }
+    ]
+  },
+  "deposit": {
+    "file": "deposit-20261206.jpg",
+    "judul": "Saldo, formulir top-up, dan mutasi Deposit",
+    "lebar": 1028,
+    "tinggi": 1034,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Saldo tersedia",
+        "penjelasan": "Cek saldo yang sudah bisa digunakan. Top-up yang menunggu verifikasi belum menambah angka ini.",
+        "x": 2.43,
+        "y": 10.15,
+        "w": 46.98,
+        "h": 19.82
+      },
+      {
+        "nomor": 2,
+        "label": "Formulir top-up",
+        "penjelasan": "Jika tersedia untuk cabang, pilih rekening, isi nominal sesuai transfer, lalu lampirkan bukti dan kirim top-up.",
+        "x": 50.58,
+        "y": 10.15,
+        "w": 46.98,
+        "h": 34.62
+      },
+      {
+        "nomor": 3,
+        "label": "Riwayat top-up",
+        "penjelasan": "Periksa apakah top-up masih diperiksa, sudah masuk saldo, atau ditolak. Baca alasan jika pengajuan ditolak.",
+        "x": 2.43,
+        "y": 45.94,
+        "w": 95.14,
+        "h": 26.98
+      },
+      {
+        "nomor": 4,
+        "label": "Mutasi saldo",
+        "penjelasan": "Cocokkan saldo masuk dan keluar, termasuk pemakaian Deposit dan kredit dari kelebihan pembayaran.",
+        "x": 2.43,
+        "y": 74.08,
+        "w": 95.14,
+        "h": 21.57
+      }
+    ]
+  },
+  "tagihan": {
+    "file": "tagihan-20261206.jpg",
+    "judul": "Tagihan per periode, Surat Tagihan, dan riwayat",
+    "lebar": 1028,
+    "tinggi": 1355,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Ringkasan tagihan",
+        "penjelasan": "Lihat total yang masih harus dibayar, jumlah tunggakan, dan berapa lama tagihan lewat jatuh tempo.",
+        "x": 2.43,
+        "y": 7.75,
+        "w": 46.98,
+        "h": 21.37
+      },
+      {
+        "nomor": 2,
+        "label": "Tagihan per periode",
+        "penjelasan": "Cocokkan periode, jatuh tempo, nominal yang sudah dibayar, dan sisa tiap periode.",
+        "x": 2.43,
+        "y": 39.78,
+        "w": 95.14,
+        "h": 16.46
+      },
+      {
+        "nomor": 3,
+        "label": "Surat Tagihan dan unduh PDF",
+        "penjelasan": "Pilih Unduh PDF pada periode yang dokumennya sudah terbit. Cek versi surat jika tersedia lebih dari satu.",
+        "x": 2.43,
+        "y": 57.12,
+        "w": 95.14,
+        "h": 18.08
+      },
+      {
+        "nomor": 4,
+        "label": "Riwayat pelunasan",
+        "penjelasan": "Periksa apakah pembayaran tercatat, menunggu verifikasi, atau ditolak.",
+        "x": 4.47,
+        "y": 77.64,
+        "w": 14.58,
+        "h": 2.07
+      }
+    ]
+  },
+  "bayar-transfer": {
+    "file": "bayar-transfer-20261206.jpg",
+    "judul": "Lunasi tagihan dengan Transfer",
+    "lebar": 477,
+    "tinggi": 416,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cara bayar",
+        "penjelasan": "Pilih Transfer jika seluruh nominal yang ingin dibayarkan dikirim lewat bank.",
+        "x": 3.77,
+        "y": 23.08,
+        "w": 92.45,
+        "h": 17.31
+      },
+      {
+        "nomor": 2,
+        "label": "Nominal dan rekening tujuan",
+        "penjelasan": "Isi nominal yang benar-benar ditransfer dan pilih rekening yang menerima dana.",
+        "x": 3.77,
+        "y": 41.83,
+        "w": 92.45,
+        "h": 17.31
+      },
+      {
+        "nomor": 3,
+        "label": "Bukti transfer",
+        "penjelasan": "Lampirkan bukti JPG, PNG, atau PDF maksimal 10 MB. Cocokkan berkas dengan rekening dan nominal yang diisi.",
+        "x": 3.77,
+        "y": 60.58,
+        "w": 92.45,
+        "h": 21.63
+      },
+      {
+        "nomor": 4,
+        "label": "Kirim pembayaran",
+        "penjelasan": "Tekan Kirim bukti pelunasan, lalu cek Riwayat pelunasan untuk hasil verifikasi admin.",
+        "x": 3.77,
+        "y": 83.65,
+        "w": 38.38,
+        "h": 12.02
+      }
+    ]
+  },
+  "bayar-deposit": {
+    "file": "bayar-deposit-20261206.jpg",
+    "judul": "Lunasi tagihan dengan Deposit",
+    "lebar": 477,
+    "tinggi": 342,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cara bayar",
+        "penjelasan": "Pilih Deposit untuk membayar tagihan dari saldo cabang yang tersedia.",
+        "x": 3.77,
+        "y": 28.07,
+        "w": 92.45,
+        "h": 21.05
+      },
+      {
+        "nomor": 2,
+        "label": "Nominal dari Deposit dan saldo tersedia",
+        "penjelasan": "Isi nominal hingga batas yang tampil. Anda bisa membayar sebagian selama saldo tersedia.",
+        "x": 3.77,
+        "y": 50.88,
+        "w": 92.45,
+        "h": 27.49
+      },
+      {
+        "nomor": 3,
+        "label": "Kirim pembayaran",
+        "penjelasan": "Tekan Bayar dengan Deposit untuk mencatat pembayaran langsung, lalu periksa perubahan sisa tagihan.",
+        "x": 3.77,
+        "y": 80.12,
+        "w": 39.6,
+        "h": 14.62
+      }
+    ]
+  },
+  "bayar-gabungan": {
+    "file": "bayar-gabungan-20261206.jpg",
+    "judul": "Lunasi tagihan dengan Deposit dan Transfer",
+    "lebar": 477,
+    "tinggi": 570,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cara bayar",
+        "penjelasan": "Pilih Deposit + Transfer jika sebagian pembayaran diambil dari saldo dan sisanya dibayar lewat bank.",
+        "x": 3.77,
+        "y": 16.84,
+        "w": 92.45,
+        "h": 12.63
+      },
+      {
+        "nomor": 2,
+        "label": "Nominal dari Deposit dan saldo tersedia",
+        "penjelasan": "Isi bagian yang dibayar dari saldo sesuai batas yang tampil. Nominal ini dicadangkan selama bukti transfer diperiksa.",
+        "x": 3.77,
+        "y": 30.53,
+        "w": 92.45,
+        "h": 16.49
+      },
+      {
+        "nomor": 3,
+        "label": "Nominal dan rekening tujuan",
+        "penjelasan": "Isi hanya nominal yang ditransfer lewat bank, lalu pilih rekening yang menerima dana transfer tersebut.",
+        "x": 3.77,
+        "y": 57.54,
+        "w": 92.45,
+        "h": 12.63
+      },
+      {
+        "nomor": 4,
+        "label": "Bukti transfer",
+        "penjelasan": "Lampirkan bukti transfer untuk nominal pada penanda 3. Gunakan JPG, PNG, atau PDF maksimal 10 MB.",
+        "x": 3.77,
+        "y": 71.23,
+        "w": 92.45,
+        "h": 15.79
+      },
+      {
+        "nomor": 5,
+        "label": "Kirim pembayaran",
+        "penjelasan": "Tekan Ajukan pelunasan. Cek Riwayat pelunasan untuk status pemeriksaan. Deposit yang tidak terpakai kembali ke saldo tersedia.",
+        "x": 3.77,
+        "y": 88.07,
+        "w": 32.99,
+        "h": 8.77
+      }
+    ]
+  },
+  "riwayat-pelunasan": {
+    "file": "riwayat-pelunasan-20261206.jpg",
+    "judul": "Periksa cadangan, penolakan, dan pembayaran tercatat",
+    "lebar": 972,
+    "tinggi": 273,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pengajuan menunggu verifikasi",
+        "penjelasan": "Status ini berarti bukti sudah diterima dan admin masih memeriksanya. Jika Deposit dicadangkan, nominalnya tampil di sini.",
+        "x": 49.86,
+        "y": 35.44,
+        "w": 13.97,
+        "h": 10.99
+      },
+      {
+        "nomor": 2,
+        "label": "Alasan ditolak",
+        "penjelasan": "Baca alasan penolakan, lalu lengkapi atau perbaiki bukti sebelum mengajukan kembali.",
+        "x": 49.86,
+        "y": 60.99,
+        "w": 32.73,
+        "h": 9.89
+      },
+      {
+        "nomor": 3,
+        "label": "Contoh pembayaran Deposit yang tercatat",
+        "penjelasan": "Status Terverifikasi menandakan nominal Deposit sudah tercatat sebagai pembayaran.",
+        "x": 49.86,
+        "y": 76.65,
+        "w": 9.2,
+        "h": 10.99
+      }
+    ]
+  },
+  "pesanan": {
+    "file": "pesanan-20261206.jpg",
+    "judul": "Daftar dan status pesanan cabang",
+    "lebar": 1028,
+    "tinggi": 612,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pindah ke Riwayat Invoice",
+        "penjelasan": "Pilih Riwayat invoice untuk mencari invoice dari pesanan cabang berdasarkan periode.",
+        "x": 15.23,
+        "y": 17.16,
+        "w": 12.02,
+        "h": 8.17
+      },
+      {
+        "nomor": 2,
+        "label": "Filter status pesanan",
+        "penjelasan": "Pilih status untuk menyaring daftar, misalnya Draft, Menunggu verifikasi, atau Selesai.",
+        "x": 4.47,
+        "y": 36.44,
+        "w": 91.05,
+        "h": 9.8
+      },
+      {
+        "nomor": 3,
+        "label": "Klik baris untuk membuka detail",
+        "penjelasan": "Klik satu baris untuk membuka detailnya. Jika memakai keyboard, fokuskan tautan nomor pesanan dan tekan Enter.",
+        "x": 4.47,
+        "y": 51.63,
+        "w": 91.05,
+        "h": 10.13
+      }
+    ]
+  },
+  "invoice": {
+    "file": "invoice-20261206.jpg",
+    "judul": "Cari invoice berdasarkan tanggal dan versi",
+    "lebar": 1028,
+    "tinggi": 708,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Filter periode invoice",
+        "penjelasan": "Pilih tanggal awal dan akhir untuk membatasi periode invoice yang ingin ditampilkan.",
+        "x": 2.43,
+        "y": 23.45,
+        "w": 95.14,
+        "h": 21.19
+      },
+      {
+        "nomor": 2,
+        "label": "Versi terbaru dan versi lama",
+        "penjelasan": "Periksa nomor revisi dan penanda versi terbaru sebelum memilih dokumen untuk digunakan.",
+        "x": 48.9,
+        "y": 60.42,
+        "w": 6.24,
+        "h": 4.24
+      },
+      {
+        "nomor": 3,
+        "label": "Unduh PDF",
+        "penjelasan": "Tekan Unduh pada baris yang sesuai untuk membuka PDF invoice yang sudah terbit.",
+        "x": 86.19,
+        "y": 59,
+        "w": 8.17,
+        "h": 7.06
+      },
+      {
+        "nomor": 4,
+        "label": "PDF belum terbit",
+        "penjelasan": "Jika tombol bertuliskan Belum tersedia, periksa kembali setelah PDF selesai dibuat.",
+        "x": 80.64,
+        "y": 74.86,
+        "w": 13.72,
+        "h": 7.06
+      }
+    ]
+  },
+  "invoice-detail": {
+    "file": "invoice-detail-20261206-detail.jpg",
+    "judul": "Invoice asli dan revisi dari detail pesanan",
+    "lebar": 391,
+    "tinggi": 356,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Identitas dan total invoice",
+        "x": 4.61,
+        "y": 15.18,
+        "w": 90.77,
+        "h": 40.41,
+        "penjelasan": "Cocokkan nomor dan total invoice dengan pesanan yang sedang dibuka."
+      },
+      {
+        "nomor": 2,
+        "label": "Versi terbaru",
+        "x": 18.29,
+        "y": 64.3,
+        "w": 16.68,
+        "h": 8.43,
+        "penjelasan": "Gunakan penanda Terbaru untuk mengenali versi yang berlaku setelah invoice direvisi."
+      },
+      {
+        "nomor": 3,
+        "label": "Unduh PDF asli",
+        "x": 66.17,
+        "y": 78.64,
+        "w": 29.22,
+        "h": 14.05,
+        "penjelasan": "Buka PDF invoice asli untuk memeriksa rincian sebelum revisi."
+      },
+      {
+        "nomor": 4,
+        "label": "Unduh PDF revisi",
+        "x": 66.17,
+        "y": 61.49,
+        "w": 29.22,
+        "h": 14.05,
+        "penjelasan": "Unduh PDF revisi yang sesuai jika membutuhkan dokumen dengan rincian hasil perubahan."
+      }
+    ]
+  },
+  "reporting": {
+    "file": "reporting-20261206.jpg",
+    "judul": "Filter data cabang dan unduh Excel",
+    "lebar": 1028,
+    "tinggi": 592,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Tanggal, Cabang, dan Status",
+        "penjelasan": "Pilih rentang tanggal dan, bila perlu, status pesanan, lalu tekan Terapkan filter. Kolom Cabang mengikuti akun Anda.",
+        "x": 4.47,
+        "y": 21.28,
+        "w": 91.05,
+        "h": 11.49
+      },
+      {
+        "nomor": 2,
+        "label": "Minta ekspor",
+        "penjelasan": "Tekan Ekspor Excel untuk menyiapkan file berdasarkan filter yang sudah diterapkan.",
+        "x": 80.96,
+        "y": 41.55,
+        "w": 14.56,
+        "h": 7.77
+      },
+      {
+        "nomor": 3,
+        "label": "Unduh Excel",
+        "penjelasan": "Tekan Unduh Excel setelah sistem menampilkan jumlah baris yang siap diunduh.",
+        "x": 18.13,
+        "y": 50.34,
+        "w": 14.25,
+        "h": 7.77
+      }
+    ]
+  },
+  "profil": {
+    "file": "profil-20261206.jpg",
+    "judul": "Profil cabang, ganti kata sandi, dan keluar",
+    "lebar": 1028,
+    "tinggi": 1068,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Data cabang",
+        "penjelasan": "Periksa nama, email, dan telepon cabang. Hubungi admin Pusat jika data perlu diperbarui.",
+        "x": 4.47,
+        "y": 13.39,
+        "w": 9.96,
+        "h": 2.62
+      },
+      {
+        "nomor": 2,
+        "label": "Pilihan pembayaran yang aktif",
+        "penjelasan": "Lihat cara bayar yang diaktifkan untuk akun cabang Anda, termasuk tanggal bayar jika menggunakan Tempo.",
+        "x": 23.42,
+        "y": 46.91,
+        "w": 15.34,
+        "h": 2.81
+      },
+      {
+        "nomor": 3,
+        "label": "Ganti kata sandi",
+        "penjelasan": "Isi kata sandi saat ini, kata sandi baru, dan konfirmasinya untuk mengubah kata sandi.",
+        "x": 4.47,
+        "y": 59.74,
+        "w": 12.4,
+        "h": 2.62
+      },
+      {
+        "nomor": 4,
+        "label": "Simpan kata sandi",
+        "penjelasan": "Tekan Simpan kata sandi. Setelah berhasil, sesi di perangkat lain akan diakhiri.",
+        "x": 4.47,
+        "y": 86.52,
+        "w": 91.05,
+        "h": 4.31
+      },
+      {
+        "nomor": 5,
+        "label": "Keluar",
+        "penjelasan": "Tekan Keluar untuk mengakhiri sesi, terutama setelah memakai perangkat bersama.",
+        "x": 4.47,
+        "y": 50.56,
+        "w": 10.36,
+        "h": 4.31
+      }
+    ]
+  },
+  "pakai-deposit-pesanan": {
+    "file": "pakai-deposit-pesanan-20261206-detail.jpg",
+    "judul": "Tambahkan Deposit ke pesanan yang sedang diperiksa",
+    "lebar": 391,
+    "tinggi": 334,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Sisa tagihan",
+        "x": 4.61,
+        "y": 34.13,
+        "w": 44.1,
+        "h": 14.37,
+        "penjelasan": "Periksa sisa yang perlu dibayar untuk pesanan ini. Bukti transfer yang masih diperiksa belum dihitung sebagai pembayaran."
+      },
+      {
+        "nomor": 2,
+        "label": "Saldo dan nominal Deposit",
+        "x": 4.61,
+        "y": 57.49,
+        "w": 90.77,
+        "h": 20.36,
+        "penjelasan": "Isi nominal Deposit hingga batas saldo tersedia dan sisa pembayaran pesanan."
+      },
+      {
+        "nomor": 3,
+        "label": "Gunakan deposit",
+        "x": 4.61,
+        "y": 80.84,
+        "w": 90.77,
+        "h": 13.77,
+        "penjelasan": "Tekan Gunakan deposit untuk menerapkan nominal yang diisi pada pesanan ini."
+      }
+    ]
+  },
+  "tempo-belum-lunas": {
+    "file": "tempo-belum-lunas-20261206-detail.jpg",
+    "judul": "Rincian pembayaran pesanan Tempo yang belum lunas",
+    "lebar": 391,
+    "tinggi": 294,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Terbayar",
+        "x": 51.28,
+        "y": 38.78,
+        "w": 44.11,
+        "h": 16.33,
+        "penjelasan": "Lihat nominal pembayaran yang sudah tercatat untuk pesanan Tempo ini."
+      },
+      {
+        "nomor": 2,
+        "label": "Sisa",
+        "x": 4.61,
+        "y": 58.5,
+        "w": 44.1,
+        "h": 16.33,
+        "penjelasan": "Lihat bagian dari total pesanan yang masih harus dibayar."
+      },
+      {
+        "nomor": 3,
+        "label": "Jatuh tempo",
+        "x": 51.28,
+        "y": 58.5,
+        "w": 44.11,
+        "h": 16.33,
+        "penjelasan": "Cek tanggal batas pembayaran yang tertera untuk pesanan tersebut."
+      },
+      {
+        "nomor": 4,
+        "label": "Lihat Tagihan",
+        "x": 4.61,
+        "y": 76.87,
+        "w": 23.85,
+        "h": 17.01,
+        "penjelasan": "Pilih Lihat Tagihan untuk memeriksa rincian periode dan melanjutkan pembayaran."
+      }
+    ]
+  },
+  "rekening-belum-tersedia": {
+    "file": "rekening-belum-tersedia-20261206.jpg",
+    "judul": "Transfer diblokir ketika rekening belum tersedia",
+    "lebar": 560,
+    "tinggi": 706,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pemberitahuan rekening belum tersedia",
+        "penjelasan": "Jika informasi rekening belum tersedia, hubungi admin Pusat untuk memastikan rekening sebelum mentransfer dana.",
+        "x": 10.71,
+        "y": 66.08,
+        "w": 83.57,
+        "h": 5.96
+      },
+      {
+        "nomor": 2,
+        "label": "Kirim pesanan tidak aktif",
+        "penjelasan": "Kirim pesanan baru bisa digunakan setelah rekening tersedia dan persyaratan pengiriman lainnya terpenuhi.",
+        "x": 68.5,
+        "y": 91.2,
+        "w": 28.28,
+        "h": 6.53
+      }
+    ]
+  },
+  "saldo-deposit-kosong": {
+    "file": "saldo-deposit-kosong-20261206.jpg",
+    "judul": "Deposit belum dapat dipakai ketika saldo tersedia Rp0",
+    "lebar": 477,
+    "tinggi": 342,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Saldo tersedia dan batas Deposit",
+        "penjelasan": "Periksa saldo tersedia dan batas Deposit pada formulir. Batas Rp0 berarti tidak ada nominal yang dapat dipakai.",
+        "x": 3.77,
+        "y": 50.88,
+        "w": 92.45,
+        "h": 27.49
+      },
+      {
+        "nomor": 2,
+        "label": "Bayar dengan Deposit tidak aktif",
+        "penjelasan": "Tombol Bayar dengan Deposit tidak aktif. Anda bisa memilih Transfer atau menunggu sampai saldo tersedia.",
+        "x": 3.77,
+        "y": 80.12,
+        "w": 39.6,
+        "h": 14.62
+      }
+    ]
+  }
+}

@@ -308,7 +308,8 @@ WHERE v.id=$1`, replay.DepositVerificationLogID).Scan(&topupID); err != nil || t
  (p.purpose='deposit_topup' AND p.branch_id=t.branch_id
   AND b.is_active AND b.bank_allowlist_version=$4
   AND ba.is_active AND x.is_allowed
-  AND au.is_active AND au.role='superadmin') AS source_valid
+  AND au.is_active AND au.role='superadmin'
+ AND NOT EXISTS (SELECT 1 FROM tempo_conversion_payments cp WHERE cp.branch_id=p.branch_id AND cp.proof_hash=p.sha256)) AS source_valid
 FROM deposit_topups t
 JOIN payment_proofs p ON p.id=t.payment_proof_id
 JOIN branches b ON b.id=t.branch_id
@@ -379,8 +380,9 @@ func (r *Repo) Allocate(ctx context.Context, in deposit.AllocationInput) (deposi
 	var orderBranch, status string
 	var orderVersion int32
 	var total int64
-	if err := tx.QueryRow(ctx, `SELECT branch_id,status::text,versi,total FROM orders WHERE id=$1 FOR UPDATE`, in.OrderID).
-		Scan(&orderBranch, &status, &orderVersion, &total); err != nil {
+	var isTempo bool
+	if err := tx.QueryRow(ctx, `SELECT branch_id,status::text,versi,total,is_tempo FROM orders WHERE id=$1 FOR UPDATE`, in.OrderID).
+		Scan(&orderBranch, &status, &orderVersion, &total, &isTempo); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return deposit.AllocationResult{}, deposit.ErrNotFound
 		}
@@ -388,6 +390,9 @@ func (r *Repo) Allocate(ctx context.Context, in deposit.AllocationInput) (deposi
 	}
 	if orderBranch != in.BranchID {
 		return deposit.AllocationResult{}, deposit.ErrBranchMismatch
+	}
+	if isTempo {
+		return deposit.AllocationResult{}, deposit.ErrTempoAllocation
 	}
 	if status != "submitted" {
 		return deposit.AllocationResult{}, deposit.ErrOrderNotSubmitted
@@ -453,7 +458,8 @@ func (r *Repo) ReverseAllocation(ctx context.Context, in deposit.ReversalInput) 
 		return deposit.ReversalResult{}, err
 	}
 	var orderBranch string
-	if err := tx.QueryRow(ctx, `SELECT branch_id FROM orders WHERE id=$1 FOR UPDATE`, in.OrderID).Scan(&orderBranch); err != nil {
+	var isTempo bool
+	if err := tx.QueryRow(ctx, `SELECT branch_id,is_tempo FROM orders WHERE id=$1 FOR UPDATE`, in.OrderID).Scan(&orderBranch, &isTempo); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return deposit.ReversalResult{}, deposit.ErrNotFound
 		}
@@ -461,6 +467,9 @@ func (r *Repo) ReverseAllocation(ctx context.Context, in deposit.ReversalInput) 
 	}
 	if orderBranch != in.BranchID {
 		return deposit.ReversalResult{}, deposit.ErrBranchMismatch
+	}
+	if isTempo {
+		return deposit.ReversalResult{}, deposit.ErrTempoAllocation
 	}
 	var a deposit.Allocation
 	if err := tx.QueryRow(ctx, `SELECT id,branch_id,order_id,order_version,debit_transaction_id,

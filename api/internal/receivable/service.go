@@ -96,10 +96,10 @@ func (s *Service) Approve(ctx context.Context, actor auth.Actor, orderID string)
 	var status string
 	var isTempo bool
 	var payDay *int16
-	var total int64
-	if err := tx.QueryRow(ctx, `SELECT tanggal,status::text,is_tempo,tanggal_bayar_snapshot,total
+	var total, initialPaid int64
+	if err := tx.QueryRow(ctx, `SELECT tanggal,status::text,is_tempo,tanggal_bayar_snapshot,total,tempo_initial_paid
 FROM orders WHERE id=$1 AND branch_id=$2 FOR UPDATE`, orderID, branchID).
-		Scan(&submitted, &status, &isTempo, &payDay, &total); err != nil {
+		Scan(&submitted, &status, &isTempo, &payDay, &total, &initialPaid); err != nil {
 		return "", err
 	}
 	if !isTempo {
@@ -109,6 +109,24 @@ FROM orders WHERE id=$1 AND branch_id=$2 FOR UPDATE`, orderID, branchID).
 		return "", ErrConflict
 	}
 	if submitted == nil || payDay == nil {
+		return "", ErrConflict
+	}
+	due, err := s.approveLocked(ctx, tx, actor, orderID, branchID, *submitted, int(*payDay), total, initialPaid)
+	if err != nil {
+		return "", err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return due, nil
+}
+
+func (s *Service) approveLocked(ctx context.Context, tx pgx.Tx, actor auth.Actor, orderID, branchID string,
+	submitted time.Time, payDay int, total, initialPaid int64) (string, error) {
+	if s.jobs == nil {
+		return "", fmt.Errorf("penjadwal dokumen Tempo belum tersedia")
+	}
+	if initialPaid < 0 || initialPaid > total {
 		return "", ErrConflict
 	}
 	var hasAccount bool
@@ -121,27 +139,23 @@ FROM orders WHERE id=$1 AND branch_id=$2 FOR UPDATE`, orderID, branchID).
 		return "", ErrNoBankAccount
 	}
 	now := s.clk.Now().UTC()
-	due := DueDate(*submitted, now, int(*payDay))
+	due := DueDate(submitted, now, payDay)
+	var err error
 	approvedStatus := "approved_unpaid"
-	if total == 0 {
+	if initialPaid == total {
 		approvedStatus = "done"
-		_, err = tx.Exec(ctx, `UPDATE orders SET status='done',verif_status='cocok',done_at=$2,
- tempo_approved_at=$2,tempo_due_date=$3,updated_at=$2 WHERE id=$1`, orderID, now, due)
+		_, err = tx.Exec(ctx, `UPDATE orders SET status='done',verif_status='cocok',alasan_review=NULL,done_at=$2,
+ tempo_approved_at=$2,tempo_due_date=$3,tempo_paid_amount=$4,updated_at=$2 WHERE id=$1`, orderID, now, due, initialPaid)
 	} else {
 		_, err = tx.Exec(ctx, `UPDATE orders SET status='approved_unpaid',tempo_approved_at=$2,
- tempo_due_date=$3,updated_at=$2 WHERE id=$1`, orderID, now, due)
+ tempo_due_date=$3,tempo_paid_amount=$4,verif_status='belum',alasan_review=NULL,updated_at=$2 WHERE id=$1`, orderID, now, due, initialPaid)
 	}
 	if err != nil {
 		return "", fmt.Errorf("setujui pesanan Tempo: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO tempo_charges(branch_id,order_id,amount,due_date)
-VALUES($1,$2,$3,$4)`, branchID, orderID, total, due); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO tempo_charges(branch_id,order_id,amount,due_date,paid_amount)
+VALUES($1,$2,$3,$4,$5)`, branchID, orderID, total, due, initialPaid); err != nil {
 		return "", err
-	}
-	if total > 0 {
-		if err := ApplyAvailableCreditsTx(ctx, tx, branchID); err != nil {
-			return "", err
-		}
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO order_events
 (order_id,at,icon,teks,actor_kind,actor_id) VALUES ($1,$2,'selesai',
@@ -156,96 +170,7 @@ VALUES($1,$2,$3,$4)`, branchID, orderID, total, due); err != nil {
 	if _, err := s.jobs.InsertTx(ctx, tx, jobs.RenderDokumenArgs{OrderID: orderID}, nil); err != nil {
 		return "", err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return "", err
-	}
 	return due.Format("2006-01-02"), nil
-}
-
-// ApplyAvailableCreditsTx applies approved Tempo credit to the oldest open
-// invoice, then to its oldest charge. Caller holds the branch row lock.
-func ApplyAvailableCreditsTx(ctx context.Context, tx pgx.Tx, branchID string) error {
-	creditRows, err := tx.Query(ctx, `SELECT id::text,remaining FROM tempo_credit_entries
-WHERE branch_id=$1 AND remaining>0 ORDER BY created_at,id FOR UPDATE`, branchID)
-	if err != nil {
-		return err
-	}
-	type credit struct {
-		id     string
-		amount int64
-	}
-	credits := []credit{}
-	for creditRows.Next() {
-		var c credit
-		if err := creditRows.Scan(&c.id, &c.amount); err != nil {
-			creditRows.Close()
-			return err
-		}
-		credits = append(credits, c)
-	}
-	if err := creditRows.Err(); err != nil {
-		creditRows.Close()
-		return err
-	}
-	creditRows.Close()
-	chargeRows, err := tx.Query(ctx, `SELECT c.id::text,c.order_id::text,c.amount-c.paid_amount
-FROM tempo_charges c JOIN orders o ON o.id=c.order_id
-WHERE c.branch_id=$1 AND c.amount>c.paid_amount AND o.status='approved_unpaid'
-ORDER BY o.tanggal,o.id,c.created_at,c.id FOR UPDATE OF c`, branchID)
-	if err != nil {
-		return err
-	}
-	type charge struct {
-		id, orderID string
-		remaining   int64
-	}
-	charges := []charge{}
-	for chargeRows.Next() {
-		var c charge
-		if err := chargeRows.Scan(&c.id, &c.orderID, &c.remaining); err != nil {
-			chargeRows.Close()
-			return err
-		}
-		charges = append(charges, c)
-	}
-	if err := chargeRows.Err(); err != nil {
-		chargeRows.Close()
-		return err
-	}
-	chargeRows.Close()
-	chargeIndex := 0
-	for _, credit := range credits {
-		left := credit.amount
-		for left > 0 && chargeIndex < len(charges) {
-			charge := &charges[chargeIndex]
-			if charge.remaining == 0 {
-				chargeIndex++
-				continue
-			}
-			amount := left
-			if amount > charge.remaining {
-				amount = charge.remaining
-			}
-			if _, err := tx.Exec(ctx, `INSERT INTO tempo_allocations(branch_id,order_id,charge_id,credit_entry_id,amount)
-VALUES($1,$2,$3,$4,$5)`, branchID, charge.orderID, charge.id, credit.id, amount); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(ctx, `UPDATE tempo_charges SET paid_amount=paid_amount+$2 WHERE id=$1`, charge.id, amount); err != nil {
-				return err
-			}
-			if err := increasePaid(ctx, tx, charge.orderID, amount); err != nil {
-				return err
-			}
-			charge.remaining -= amount
-			left -= amount
-		}
-		if left != credit.amount {
-			if _, err := tx.Exec(ctx, `UPDATE tempo_credit_entries SET remaining=$2 WHERE id=$1`, credit.id, left); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func increasePaid(ctx context.Context, tx pgx.Tx, orderID string, amount int64) error {

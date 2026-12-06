@@ -81,7 +81,7 @@ function dashboardUji(nilai: boolean, patch?: Partial<DashboardData>): Dashboard
  * riwayat pemesanan (tujuan chip diklik).
  */
 function stubDashboard(opsi?: { peran?: string; nilai?: boolean; emailGagal?: number; tempo?: { overdue: number; total_receivable: number; items: Array<{ status: string; remaining: number }> } }) {
-  const peran = opsi?.peran ?? "manager";
+  const peran = opsi?.peran ?? "superadmin";
   const nilai = opsi?.nilai ?? peran === "superadmin";
   const panggilan: string[] = [];
 
@@ -97,7 +97,7 @@ function stubDashboard(opsi?: { peran?: string; nilai?: boolean; emailGagal?: nu
           },
         });
       }
-      if (url.includes("/admin/branches")) {
+      if (url.includes("/admin/branch-options") || url.includes("/admin/branches")) {
         return json({
           data: [
             { id: "b1", nama: "Grahita Bandung", is_active: true },
@@ -130,15 +130,12 @@ function stubDashboard(opsi?: { peran?: string; nilai?: boolean; emailGagal?: nu
 }
 
 describe("Dashboard admin (F1-20, tata letak admin_v2.html)", () => {
-  it("Manager melihat jumlah pesanan beserta pembandingnya tanpa satu pun nilai rupiah", async () => {
-    stubDashboard();
-    render(<RouterProvider router={buatRouter("/")} />);
-
-    expect((await screen.findByTestId("kpi-periode")).textContent).toBe("5 pesanan");
-    expect(screen.getByText(/Halo, Budi\. Ini ringkasan pesanan cabang bulan ini/)).toBeDefined();
-    // 5 pesanan bulan ini dibanding 2 pada periode sepadan bulan lalu.
-    expect(screen.getByText("Lebih tinggi dari bulan lalu").textContent).toContain("+3");
-    expect(screen.queryByText(/Rp/)).toBeNull();
+  it("Manager dialihkan dari Dashboard tanpa meminta metrik", async () => {
+    const { panggilan } = stubDashboard({ peran: "manager" });
+    const router = buatRouter("/");
+    render(<RouterProvider router={router} />);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/pesanan"));
+    expect(panggilan.some((url) => url.includes("/admin/dashboard"))).toBe(false);
   });
 
   it("Superadmin melihat penjualan, rata-rata nilai, dan cabang teraktif dalam rupiah", async () => {
@@ -251,7 +248,7 @@ describe("Dashboard admin (F1-20, tata letak admin_v2.html)", () => {
   });
 
   it("grafik bulanan: 12 slot bulan, batang hanya untuk bulan berisi, gelembung perubahan bulan berjalan", async () => {
-    stubDashboard();
+    stubDashboard({ nilai: false });
     render(<RouterProvider router={buatRouter("/")} />);
     await screen.findByTestId("kpi-periode");
 
@@ -275,7 +272,7 @@ describe("Dashboard admin (F1-20, tata letak admin_v2.html)", () => {
   });
 
   it("status pembayaran, komposisi, dan product terlaris memakai angka dari server", async () => {
-    stubDashboard();
+    stubDashboard({ nilai: false });
     render(<RouterProvider router={buatRouter("/")} />);
     await screen.findByTestId("kpi-periode");
 
@@ -287,7 +284,7 @@ describe("Dashboard admin (F1-20, tata letak admin_v2.html)", () => {
     expect(screen.getByText("2,4")).toBeDefined();
     expect(screen.getByText("0,4 lebih banyak")).toBeDefined();
     expect(screen.getByText("1 sertifikat")).toBeDefined();
-    expect(screen.getByText("dibayar deposit")).toBeDefined();
+    expect(screen.getByText(/dibayar deposit/i)).toBeDefined();
     expect(screen.getByText("80,0%")).toBeDefined();
     const produk = screen.getByTestId("produk-terlaris").textContent ?? "";
     expect(produk.indexOf("Bio Magnetik")).toBeLessThan(produk.indexOf("Rimpang Daun"));

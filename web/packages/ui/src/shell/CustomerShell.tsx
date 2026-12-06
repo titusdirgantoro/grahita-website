@@ -1,11 +1,13 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { cn } from "../cn";
 import { Icon } from "../icon";
 import { Avatar, AvatarLink } from "../components/Avatar";
 import { Brand } from "../components/Brand";
+import { Modal } from "../components/Modal";
 import { DefaultShellLink, isActive, type NavItem, type ShellLink } from "./nav";
 import styles from "./CustomerShell.module.css";
+import { useContentEntrance } from "./useContentEntrance";
 
 export interface CustomerShellAccount {
   nama: string;
@@ -40,8 +42,11 @@ export function CustomerShell({
   children,
   profileTo = "/profil",
 }: CustomerShellProps) {
+  const contentRef = useContentEntrance(active);
   const sideItems = nav.filter((n) => n.sidebar !== false);
   const bottomItems = nav.filter((n) => n.bottomLabel);
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menuOpen = menuPath === active;
 
   return (
     <div className={styles.shell}>
@@ -84,7 +89,7 @@ export function CustomerShell({
           <span className={styles.ttl}>{account.nama}</span>
           <AvatarLink small nama={account.nama} href={profileTo} label="Profil" />
         </header>
-        <div className={styles.content}>{children}</div>
+        <div ref={contentRef} className={styles.content} data-content-motion>{children}</div>
       </main>
 
       <nav className={cn(styles.bottom)} aria-label="Navigasi bawah">
@@ -94,7 +99,23 @@ export function CustomerShell({
             <span>{item.bottomLabel}</span>
           </Link>
         ))}
+        <button type="button" className={styles.more} aria-haspopup="dialog" aria-expanded={menuOpen}
+          onClick={() => setMenuPath(active)}>
+          <Icon name="list" /><span>Lainnya</span>
+        </button>
       </nav>
+      {menuOpen ? <Modal open title="Menu Cabang" onClose={() => setMenuPath(null)}>
+        <nav className={styles.moreLinks} aria-label="Semua menu Cabang"
+          onClick={(event) => {
+            if (event.target instanceof Element && event.target.closest("a")) setMenuPath(null);
+          }}>
+          {nav.map((item) => (
+            <Link key={item.to} to={item.to} title={item.label} active={isActive(item.to, active)}>
+              <Icon name={item.icon} />{item.label}
+            </Link>
+          ))}
+        </nav>
+      </Modal> : null}
     </div>
   );
 }

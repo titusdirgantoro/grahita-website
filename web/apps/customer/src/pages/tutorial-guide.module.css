@@ -1,4 +1,5 @@
 .guide {
+  min-width: 0;
   max-width: 1120px;
   display: grid;
   gap: 20px;
@@ -15,15 +16,6 @@
 
 .intro {
   padding: clamp(20px, 3vw, 32px);
-  background: linear-gradient(130deg, var(--brand-50, #f7f5fa), #fff 72%);
-}
-
-.eyebrow {
-  margin: 0 0 10px;
-  color: var(--brand-900, #332945);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .08em;
 }
 
 .intro h2 {
@@ -78,7 +70,7 @@
 
 .sectionHead {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
 }
 
@@ -92,16 +84,10 @@
 }
 
 .sectionHead h3 {
-  margin: 0 0 4px;
+  margin: 0;
   color: var(--ink, #1b1723);
   font-size: clamp(18px, 2.3vw, 22px);
   line-height: 1.3;
-}
-
-.sectionHead p {
-  margin: 0;
-  color: var(--text-muted, #625d69);
-  line-height: 1.5;
 }
 
 .steps {
@@ -121,23 +107,60 @@
   font-weight: 800;
 }
 
-.figure {
-  margin: 20px 0 0;
+.gallery {
+  display: grid;
+  gap: 8px;
+}
+
+.capture {
+  min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line, #e7e5eb);
-  border-radius: 16px;
+  border-radius: 10px;
+}
+
+.capture summary {
+  min-height: 44px;
+  padding: 11px 14px;
+  color: var(--brand-900, #332945);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.capture summary:hover,
+.capture[open] summary {
+  background: var(--brand-50, #f7f5fa);
+}
+
+.capture summary:active {
+  text-decoration: underline;
+}
+
+.capture summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+
+.figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  margin: 0;
+  padding: clamp(16px, 2.5vw, 22px);
+  border-top: 1px solid var(--line, #e7e5eb);
 }
 
 .frame {
   position: relative;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   line-height: 0;
   background: #f4f3f5;
 }
 
 .frame img {
   display: block;
-  width: 100%;
+  max-width: 100%;
   height: auto;
 }
 
@@ -152,12 +175,13 @@
 
 .marker > span {
   position: absolute;
-  top: -15px;
-  left: -15px;
+  top: -11px;
+  left: -22px;
   display: grid;
   place-items: center;
-  width: 29px;
-  height: 29px;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
   border: 2px solid #fff;
   border-radius: 50%;
   background: #17101e;
@@ -171,19 +195,18 @@
 .figure figcaption {
   display: grid;
   gap: 6px;
-  padding: 14px 16px;
+  justify-self: stretch;
+  padding-top: 10px;
   color: var(--text-muted, #625d69);
   font-size: 13px;
   line-height: 1.5;
 }
 
-.figure figcaption b {
-  color: var(--ink, #1b1723);
-}
-
 .fullImage {
+  display: inline-flex;
+  align-items: center;
   width: fit-content;
-  min-height: 32px;
+  min-height: 44px;
   color: var(--brand-900, #332945);
   font-weight: 700;
 }
@@ -194,24 +217,34 @@
 }
 
 .legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 8px 0 0;
+  display: grid;
+  gap: 12px;
+  max-width: 76ch;
+  margin: 8px 0;
   padding: 0;
   list-style: none;
+  font-size: 14px;
 }
 
 .legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
 }
 
-.legend li span {
+.legend strong {
+  display: block;
+  color: var(--ink, #1b1723);
+}
+
+.legend p {
+  margin: 2px 0 0;
+}
+
+.legendNumber {
   display: grid;
   place-items: center;
-  width: 20px;
   height: 20px;
   border-radius: 50%;
   background: #17101e;
@@ -251,5 +284,5 @@
   .index { flex-basis: 38px; height: 38px; }
   .steps { padding-left: 21px; }
   .marker { border-width: 2px; border-radius: 4px; }
-  .marker > span { top: -11px; left: -11px; width: 23px; height: 23px; font-size: 11px; }
+  .marker > span { top: -7px; left: -16px; width: 18px; height: 18px; font-size: 10px; }
 }

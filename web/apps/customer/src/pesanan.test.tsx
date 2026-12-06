@@ -147,6 +147,7 @@ function fetchPesanan(
   opsi: {
     daftar?: unknown[];
     detail?: unknown;
+    dokumen?: { id: string; versi: number }[];
     bukti?: unknown[];
     rekening?: unknown[];
     rekeningGagalSetelah?: number;
@@ -192,6 +193,8 @@ function fetchPesanan(
     vi.fn(async (input: string, init?: RequestInit) => {
       panggilan.push({ url: input, init });
       if (input.endsWith("/auth/me")) return json({ data: { user: penggunaCabang } });
+      if (input.endsWith("/orders/o2/documents")) return json({ data: opsi.dokumen ?? [] });
+      if (input.endsWith("/documents/invoice-revisi/download")) return json({ data: { url: "/files/invoice-revisi.pdf" } });
       if (input.endsWith("/catalog")) return json({ data: katalog });
       if (input.endsWith("/bank-accounts")) {
         jumlahRekening += 1;
@@ -351,8 +354,8 @@ describe("Customer Portal — detail pesanan (F1-11)", () => {
     expect(screen.getByText("dikirim pagi")).toBeDefined();
     expect(screen.getByRole("button", { name: "Ubah" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Hapus draft" })).toBeDefined();
-    // Draft memakai urutan kolom yang sama, tetapi serial baru diterbitkan saat submit.
-    expect(screen.getByRole("columnheader", { name: "Serial Number" })).toBeDefined();
+    expect(screen.getByRole("list", { name: "Daftar item pesanan" })).toBeDefined();
+    expect(screen.getByRole("region", { name: "Ringkasan pesanan" })).toBeDefined();
   });
 
   it("menghapus draft setelah konfirmasi modal", async () => {
@@ -373,7 +376,7 @@ describe("Customer Portal — detail pesanan (F1-11)", () => {
   });
 
   it("mengunci pesanan yang sudah dikirim: tanpa tombol ubah/hapus", async () => {
-    fetchPesanan();
+    const panggilan = fetchPesanan();
 
     render(<RouterProvider router={buatRouter("/pesanan/o2")} />);
 
@@ -381,11 +384,31 @@ describe("Customer Portal — detail pesanan (F1-11)", () => {
     expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hapus draft" })).toBeNull();
     expect(screen.getByText(/sudah dikirim/)).toBeDefined();
-    // Pesanan yang sudah dikirim menampilkan serial number.
-    expect(screen.getByRole("columnheader", { name: "Serial Number" })).toBeDefined();
-    expect(screen.getByText("20261008001")).toBeDefined();
+    const items = screen.getByRole("list", { name: "Daftar item pesanan" });
+    expect(within(items).queryByText("20261008001")).toBeNull();
+    expect(screen.getByRole("link", { name: "Pembayaran" }).getAttribute("href")).toBe("#pembayaran-pesanan");
+    expect(screen.getByRole("link", { name: "Invoice" }).getAttribute("href")).toBe("#invoice");
     expect(screen.getByText("TK A")).toBeDefined();
+    expect(screen.getByText("Invoice akan tersedia setelah pesanan disetujui dan dokumen terbit.")).toBeDefined();
+    expect(panggilan.some((p) => p.url.endsWith("/orders/o2/documents"))).toBe(false);
     expect(screen.getAllByRole("link", { name: "Pesanan" }).some((link) => link.getAttribute("href") === "/pesanan")).toBe(true);
+  });
+
+  it("menampilkan invoice Tempo yang sudah disetujui beserta versi lama dan mengunduh PDF pilihan", async () => {
+    const panggilan = fetchPesanan({
+      detail: { ...terkirim, is_tempo: true, status: "approved_unpaid", versi: 1 },
+      dokumen: [{ id: "invoice-asli", versi: 0 }, { id: "invoice-revisi", versi: 1 }],
+    });
+    const buka = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<RouterProvider router={buatRouter("/pesanan/o2#invoice")} />);
+
+    const versi = await screen.findByRole("list", { name: "Versi invoice" });
+    const baris = within(versi).getAllByRole("listitem");
+    expect(within(baris[0]).getByText("Terbaru")).toBeDefined();
+    expect(within(baris[1]).getByText("Asli")).toBeDefined();
+    fireEvent.click(within(baris[0]).getByRole("button", { name: "Unduh PDF invoice revisi 1" }));
+    await waitFor(() => expect(buka).toHaveBeenCalledWith("/files/invoice-revisi.pdf", "_blank", "noopener,noreferrer"));
+    expect(panggilan.some((p) => p.url.endsWith("/documents/invoice-revisi/download"))).toBe(true);
   });
 
   it("tetap menampilkan snapshot Tempo order lama setelah izin cabang berubah", async () => {
@@ -428,24 +451,26 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
     expect((screen.getByRole("button", { name: "Simpan draft" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("memilih Expres per baris dan memperbarui total sesuai qty", async () => {
+  it("menghitung tambahan Express dan Super Express sekali per baris", async () => {
     const panggilan = fetchPesanan();
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
     fireEvent.change(await screen.findByLabelText("Produk baris 1"), { target: { value: "p2" } });
     fireEvent.change(screen.getByLabelText("Nama Instansi baris 1"), { target: { value: "TK A" } });
     expect(screen.getByTestId("total-draft").textContent).toMatch(/112\.500/);
-    const expres = screen.getByRole("checkbox", { name: "Gunakan Expres baris 1" });
-    fireEvent.click(expres);
-    expect(screen.getByTestId("total-draft").textContent).toMatch(/114\.000/);
+    fireEvent.change(screen.getByLabelText("Layanan baris 1"), { target: { value: "express" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tambah qty baris 1" }));
+    expect(screen.getByTestId("total-draft").textContent).toMatch(/325\.000/);
     fireEvent.click(screen.getByRole("button", { name: "Tambah baris" }));
     fireEvent.change(screen.getByLabelText("Produk baris 2"), { target: { value: "p2" } });
     fireEvent.change(screen.getByLabelText("Nama Instansi baris 2"), { target: { value: "SD B" } });
-    expect((screen.getByRole("checkbox", { name: "Gunakan Expres baris 2" }) as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByTestId("total-draft").textContent).toMatch(/226\.500/);
+    expect((screen.getByLabelText("Layanan baris 2") as HTMLSelectElement).value).toBe("regular");
+    fireEvent.change(screen.getByLabelText("Layanan baris 2"), { target: { value: "super_express" } });
+    expect(screen.getByTestId("total-draft").textContent).toMatch(/587\.500/);
     fireEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
     await waitFor(() => {
       const kirim = panggilan.find((p) => p.init?.method === "POST" && p.url.endsWith("/orders"));
-      expect(JSON.parse(String(kirim?.init?.body)).lines.map((l: { use_express: boolean }) => l.use_express)).toEqual([true, false]);
+      expect(JSON.parse(String(kirim?.init?.body)).lines.map((l: { service_level: string }) => l.service_level))
+        .toEqual(["express", "super_express"]);
     });
   });
   it("menghitung subtotal & total live dari harga cabang lalu menyimpan draft", async () => {
@@ -476,7 +501,7 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
       // Harga/total dihitung server; nama instansi melekat pada baris.
       expect(JSON.parse(String(kirim?.init?.body))).toEqual({
         catatan: "dikirim pagi",
-        lines: [{ product_id: "p1", qty: 2, nama_instansi: "TK A", keterangan: "", use_express: false }],
+        lines: [{ product_id: "p1", qty: 2, nama_instansi: "TK A", keterangan: "", service_level: "regular" }],
       });
     });
   });
@@ -508,8 +533,8 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
       const kirim = panggilan.find((p) => p.init?.method === "POST" && p.url.endsWith("/orders"));
       expect(kirim).toBeDefined();
       expect(JSON.parse(String(kirim?.init?.body)).lines).toEqual([
-        { product_id: "p1", qty: 1, nama_instansi: "TK A", keterangan: "", use_express: false },
-        { product_id: "p1", qty: 1, nama_instansi: "SD B", keterangan: "", use_express: false },
+        { product_id: "p1", qty: 1, nama_instansi: "TK A", keterangan: "", service_level: "regular" },
+        { product_id: "p1", qty: 1, nama_instansi: "SD B", keterangan: "", service_level: "regular" },
       ]);
     });
   });
@@ -547,7 +572,7 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
       expect(JSON.parse(String(kirim?.init?.body))).toEqual({
         expected_updated_at: draft.updated_at,
         catatan: "dikirim pagi",
-        lines: [{ product_id: "p1", qty: 4, nama_instansi: "TK A", keterangan: "", use_express: false }],
+        lines: [{ product_id: "p1", qty: 4, nama_instansi: "TK A", keterangan: "", service_level: "regular" }],
       });
     });
   });
@@ -592,7 +617,7 @@ describe("Customer Portal — Sertifikat & Cash and Carry (F1-12)", () => {
 
     expect(await screen.findByRole("heading", { name: "2026-10-02" })).toBeDefined();
     // Penanda C&C (PRD CP-CNC-03); C&C dibayar deposit sehingga tidak berutang.
-    expect(screen.getByText("Cash & Carry")).toBeDefined();
+    expect(screen.getByText("Deposit")).toBeDefined();
     expect(screen.getByText("Sertifikat")).toBeDefined();
     expect(screen.queryByText(/Jatuh tempo/)).toBeNull();
     // Baris biaya packaging tampil di rincian dengan harga snapshot-nya.
@@ -642,7 +667,7 @@ describe("Customer Portal — kirim pesanan (F1-14)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kirim pesanan" }));
     const dialog = await screen.findByRole("dialog");
 
-    expect(within(dialog).getByText(/nomor pesanan dan serial number dibuat/)).toBeDefined();
+    expect(within(dialog).getByText(/nomor pesanan dibuat/)).toBeDefined();
     expect(within(dialog).getByLabelText(/minimal satu berkas/)).toBeDefined();
     // Cabang tanpa flag C&C tidak memakai deposit (CP-CNC-01).
     expect(within(dialog).queryByTestId("rincian-bayar")).toBeNull();
@@ -695,7 +720,7 @@ describe("Customer Portal — kirim pesanan (F1-14)", () => {
     // Setelah berhasil: halaman memuat ulang detail yang sudah dikirim.
     expect(await screen.findByRole("heading", { name: "2026-10-01" })).toBeDefined();
     expect(
-      screen.getByText(/Pesanan sudah dikirim\. Nomor pesanan dan serial number sudah terbit/),
+      screen.getByText(/Pesanan sudah dikirim\. Nomor pesanan sudah terbit/),
     ).toBeDefined();
     expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
   });
@@ -707,12 +732,12 @@ describe("Customer Portal — kirim pesanan (F1-14)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kirim pesanan" }));
     const dialog = await screen.findByRole("dialog");
 
-    expect(within(dialog).getByRole("radio", { name: /Transfer di muka/ })).toBeDefined();
-    expect(within(dialog).getByRole("radio", { name: /Deposit \(Cash & Carry\)/ })).toBeDefined();
+    expect(within(dialog).getByRole("radio", { name: /Transfer/ })).toBeDefined();
+    expect(within(dialog).getByRole("radio", { name: /Deposit/ })).toBeDefined();
     await waitFor(() => expect(within(dialog).getByRole("radio", { name: /Tempo/ }).hasAttribute("disabled")).toBe(true));
     expect(within(dialog).getByRole("button", { name: "Kirim pesanan" }).hasAttribute("disabled")).toBe(true);
 
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Deposit \(Cash & Carry\)/ }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Deposit/ }));
     await within(dialog).findByTestId("rincian-bayar");
     fireEvent.click(within(dialog).getByRole("button", { name: "Kirim pesanan" }));
     await waitFor(() => expect(panggilan.some((p) => p.url.endsWith("/orders/o1/submit"))).toBe(true));
@@ -751,8 +776,8 @@ describe("Customer Portal — kirim pesanan (F1-14)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Kirim pesanan" }));
     const dialog = await screen.findByRole("dialog");
 
-    expect(within(dialog).getByRole("radio", { name: /Transfer di muka/ })).toBeDefined();
-    expect(within(dialog).queryByRole("radio", { name: /Deposit \(Cash & Carry\)/ })).toBeNull();
+    expect(within(dialog).getByRole("radio", { name: /Transfer/ })).toBeDefined();
+    expect(within(dialog).queryByRole("radio", { name: /Deposit/ })).toBeNull();
     expect(within(dialog).queryByRole("radio", { name: /^Tempo/ })).toBeNull();
   });
 

@@ -340,6 +340,15 @@ func (s *AdminService) Get(ctx context.Context, actor auth.Actor, id string) (Ad
 		return AdminDetail{}, err
 	}
 	fillDetailSlices(&d)
+	if actor.Role == auth.RoleManager {
+		timeline := append([]Event{}, d.Timeline...)
+		for i := range timeline {
+			if strings.HasPrefix(timeline[i].Teks, "Dibayar dari saldo deposit Rp ") {
+				timeline[i].Teks = "Pembayaran memakai Deposit"
+			}
+		}
+		d.Timeline = timeline
+	}
 	return d, nil
 }
 

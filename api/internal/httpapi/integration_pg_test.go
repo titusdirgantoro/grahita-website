@@ -59,6 +59,8 @@ import (
 	"github.com/grahita/portal/api/internal/receivable"
 	"github.com/grahita/portal/api/internal/registration"
 	registrationpg "github.com/grahita/portal/api/internal/registration/postgres"
+	"github.com/grahita/portal/api/internal/report"
+	reportpg "github.com/grahita/portal/api/internal/report/postgres"
 	"github.com/grahita/portal/api/internal/settings"
 	settingspg "github.com/grahita/portal/api/internal/settings/postgres"
 	"github.com/grahita/portal/api/internal/users"
@@ -419,6 +421,7 @@ func newPGFixture(t *testing.T, clocks ...pgFixtureClock) *pgFixture {
 		AdminOrders: order.NewAdminService(orderRepo, order.WithEmailGagal(notifSvc)),
 		Revise:      f.revise,
 		Receivables: receivable.New(pool, jobQueue, receivable.WithClock(receivableClock)),
+		Transfers:   &report.TransferService{Repo: reportpg.New(pool)},
 		Dashboard: dashboard.NewService(dashboardpg.New(pool),
 			dashboard.WithEmailGagal(notifSvc)),
 		Payments:            paySvc,
@@ -765,9 +768,9 @@ func TestPGOtorisasiLintasCabangDanRole(t *testing.T) {
 		}
 	}
 
-	// Manager boleh master cabang, dilarang rekening/reporting/pengaturan/user admin.
+	// Manager hanya boleh melihat pilihan cabang untuk filter pesanan.
 	cookiesMgr, _ := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
-	status, _, _ = apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/branches", "", cookiesMgr, "")
+	status, _, _ = apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/branch-options", "", cookiesMgr, "")
 	if status != http.StatusOK {
 		t.Errorf("manager harus boleh daftar cabang, dapat %d", status)
 	}

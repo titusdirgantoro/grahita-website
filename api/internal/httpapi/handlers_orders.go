@@ -29,6 +29,7 @@ type draftLineRequest struct {
 	NamaInstansi string `json:"nama_instansi" validate:"required,max=160"`
 	Keterangan   string `json:"keterangan" validate:"omitempty,max=250"`
 	UseExpress   bool   `json:"use_express"`
+	ServiceLevel string `json:"service_level"`
 }
 
 // draftRequest adalah body POST /api/v1/orders dan PUT /api/v1/orders/{id}.
@@ -42,7 +43,7 @@ type draftRequest struct {
 func (r draftRequest) draftInput() order.DraftInput {
 	lines := make([]order.LineInput, 0, len(r.Lines))
 	for _, l := range r.Lines {
-		lines = append(lines, order.LineInput{ProductID: strings.TrimSpace(l.ProductID), Qty: l.Qty, NamaInstansi: l.NamaInstansi, Keterangan: l.Keterangan, UseExpress: l.UseExpress})
+		lines = append(lines, order.LineInput{ProductID: strings.TrimSpace(l.ProductID), Qty: l.Qty, NamaInstansi: l.NamaInstansi, Keterangan: l.Keterangan, UseExpress: l.UseExpress, ServiceLevel: l.ServiceLevel})
 	}
 	return order.DraftInput{Catatan: r.Catatan, Lines: lines, ExpectedUpdatedAt: r.ExpectedUpdatedAt}
 }
@@ -144,7 +145,7 @@ func (a *API) orderSubmit(w http.ResponseWriter, r *http.Request) error {
 	if a.d.Orders == nil {
 		return ordersUnavailable()
 	}
-	files, expectedJournal, paymentMode, tutup, err := a.bacaSubmit(w, r)
+	files, input, tutup, err := a.bacaSubmit(w, r)
 	if err != nil {
 		return err
 	}
@@ -166,7 +167,7 @@ func (a *API) orderSubmit(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	o, err := a.d.Orders.Submit(r.Context(), actor, orderID, order.SubmitInput{ExpectedJournalVersion: expectedJournal, PaymentMode: paymentMode})
+	o, err := a.d.Orders.Submit(r.Context(), actor, orderID, input)
 	if err != nil {
 		return mapDomainErr(err)
 	}

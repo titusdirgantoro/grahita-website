@@ -128,6 +128,11 @@ export class ApiClient {
     return this.request<T>("PUT", path, body, options);
   }
 
+  /** patch mengubah sebagian isi sumber daya. */
+  patch<T>(path: string, body: unknown, options: RequestOptions = {}): Promise<T> {
+    return this.request<T>("PATCH", path, body, options);
+  }
+
   /** delete menghapus sumber daya. */
   delete<T>(path: string, options: RequestOptions = {}): Promise<T> {
     return this.request<T>("DELETE", path, undefined, options);

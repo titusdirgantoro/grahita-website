@@ -25,7 +25,8 @@
 -- TimeZone sesi — persis sumber pergeseran satu hari.
 --
 -- `setelah_*` adalah kursor: diisi bersama-sama dengan baris terakhir batch
--- sebelumnya, atau kosong untuk mengambil batch pertama.
+-- sebelumnya, atau kosong untuk mengambil batch pertama. Neraca saldo pada daftar
+-- dihitung sebelum OFFSET. Ekspor melanjutkan akumulasi di penulis XLSX.
 SELECT o.tanggal,
        COALESCE(o.nomor, '')                                        AS nomor,
        o.versi,
@@ -46,9 +47,10 @@ SELECT o.tanggal,
        (l.qty * CASE WHEN l.harga_dasar=0 AND l.harga_satuan>0 AND l.pi_per_pcs=0 AND l.express_per_pcs=0 AND l.spv_per_pcs=0
                      THEN l.harga_satuan ELSE l.harga_dasar END)::bigint AS produksi,
        (l.qty*l.pi_per_pcs)::bigint AS pi,
-       (l.qty*l.express_per_pcs)::bigint AS express,
+       (l.qty*l.express_per_pcs+l.service_fee)::bigint AS express,
        (l.qty*l.spv_per_pcs)::bigint AS bea_spv,
        COALESCE(l.subtotal, 0)::bigint                              AS subtotal,
+       sum(COALESCE(l.subtotal, 0)) OVER (ORDER BY o.tanggal, o.nomor, l.line_no ROWS UNBOUNDED PRECEDING)::bigint AS neraca_saldo,
        l.keterangan,
        o.status::text                                               AS status,
        o.done_at,
@@ -97,17 +99,18 @@ SELECT count(*)::bigint            AS jumlah_baris,
 -- name: InsertReportJob :one
 -- Membuat baris pekerjaan ekspor. Diminta DI DALAM transaksi yang juga
 -- menitipkan job River-nya.
-INSERT INTO report_jobs (jenis, diminta_oleh, diminta_nama, filter, status)
+INSERT INTO report_jobs (jenis, diminta_oleh, diminta_nama, filter, status, request_branch_id)
 VALUES (sqlc.arg(jenis)::text,
         sqlc.narg(diminta_oleh)::uuid,
         sqlc.arg(diminta_nama)::text,
         sqlc.arg(filter)::jsonb,
-        'queued')
+        'queued',
+        sqlc.narg(request_branch_id)::uuid)
 RETURNING id, jenis, diminta_nama, filter, status::text AS status,
           nama_file, jumlah_baris, pesan, created_at, started_at, finished_at;
 
 -- name: GetReportJob :one
-SELECT id, jenis, diminta_nama, filter, status::text AS status,
+SELECT id, jenis, diminta_nama, filter, status::text AS status, request_branch_id,
        storage_key, nama_file, jumlah_baris, pesan,
        created_at, started_at, finished_at
   FROM report_jobs

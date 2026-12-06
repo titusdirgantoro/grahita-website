@@ -150,7 +150,7 @@ func TestExpresDipilihPerBarisDanTidakMengubahTarifMaster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(o.Lines) != 2 || o.Lines[0].UseExpress || o.Lines[0].HargaSatuan != 112500 || o.Lines[0].ExpressPerPcs != 0 || !o.Lines[1].UseExpress || o.Lines[1].HargaSatuan != 114000 || o.Lines[1].ExpressPerPcs != 1500 || o.Total != 567000 {
+	if len(o.Lines) != 2 || o.Lines[0].UseExpress || o.Lines[0].HargaSatuan != 112500 || o.Lines[0].ExpressPerPcs != 0 || o.Lines[1].ServiceLevel != "express" || o.Lines[1].HargaSatuan != 112500 || o.Lines[1].ServiceFee != 100000 || o.Total != 662500 {
 		t.Fatalf("pilihan Expres harus terpisah untuk tiap baris: %+v", o)
 	}
 }

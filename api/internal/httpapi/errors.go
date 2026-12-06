@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"github.com/grahita/portal/api/internal/receivable"
 	"net/http"
 
 	"github.com/grahita/portal/api/internal/audit"
@@ -158,6 +159,10 @@ func mapDomainErr(err error) error {
 			map[string]string{"lines": "minimal satu baris produk"})
 	case errors.Is(err, order.ErrNoBranch):
 		return apierr.New(http.StatusConflict, "BRANCH_MISSING", "Akun ini belum terhubung ke cabang mana pun.")
+	case errors.Is(err, receivable.ErrMonthlyLimit):
+		return apierr.Conflict("TEMPO_MONTHLY_LIMIT", err.Error())
+	case errors.Is(err, order.ErrTempoDepositAmount):
+		return apierr.Validation("Nominal Deposit harus sesuai saldo yang tersedia dan tidak melebihi total pesanan.", nil)
 	case errors.Is(err, order.ErrOrderHeld):
 		return apierr.Conflict("TEMPO_ORDER_HELD", "Pilihan Tempo ditahan karena tagihan lewat jatuh tempo. Pilih pembayaran di muka atau lihat menu Tagihan.")
 	case errors.Is(err, order.ErrPaymentModeRequired):
@@ -172,7 +177,7 @@ func mapDomainErr(err error) error {
 		// Cabang C&C wajib menyebut versi saldo deposit yang ia lihat supaya
 		// potongan tidak pernah berubah diam-diam (CP-CNC-02).
 		return apierr.Validation("Versi saldo deposit belum dikirim.",
-			map[string]string{"expected_journal_version": "wajib untuk cabang Cash & Carry"})
+			map[string]string{"expected_journal_version": "wajib saat pesanan memakai saldo Deposit"})
 	case errors.Is(err, order.ErrProofRequired):
 		// Bagian yang dibayar transfer wajib disertai bukti (PRD CP-ORD-04):
 		// seluruh pesanan non-C&C, atau sisa C&C setelah saldo deposit.
@@ -360,6 +365,8 @@ func mapDomainErr(err error) error {
 		return apierr.Forbidden("Anda tidak memiliki akses ke dokumen pesanan ini.")
 	case errors.Is(err, document.ErrNotFound):
 		return apierr.NotFound("Pesanan atau dokumen yang diminta tidak ditemukan.")
+	case errors.Is(err, document.ErrDeliveryNumberLimit):
+		return apierr.Conflict("DELIVERY_NUMBER_LIMIT", "Nomor Surat Jalan bulan ini sudah mencapai 999.")
 	case errors.Is(err, document.ErrNotDone):
 		return apierr.Conflict("ORDER_NOT_DONE",
 			"Dokumen terbit setelah pesanan Transfer/Deposit lunas atau pesanan Tempo disetujui.")

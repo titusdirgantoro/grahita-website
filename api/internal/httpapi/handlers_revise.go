@@ -49,6 +49,9 @@ func (a *API) adminOrderRevise(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
 	}
+	if auth.ActorFrom(r.Context()).Role == auth.RoleManager && len(req.DepositReversals) > 0 {
+		return apierr.Forbidden("Koreksi alokasi deposit ditangani Superadmin.")
+	}
 	lines := make([]order.ReviseLineInput, 0, len(req.Lines))
 	for _, l := range req.Lines {
 		lines = append(lines, order.ReviseLineInput{

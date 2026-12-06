@@ -9,6 +9,7 @@ import (
 	auditpg "github.com/grahita/portal/api/internal/audit/postgres"
 	"github.com/grahita/portal/api/internal/auth"
 	"github.com/grahita/portal/api/internal/db/sqlc"
+	depositpg "github.com/grahita/portal/api/internal/deposit/postgres"
 	"github.com/grahita/portal/api/internal/order"
 	"github.com/grahita/portal/api/internal/platform/jobs"
 	"github.com/grahita/portal/api/internal/platform/pgtypes"
@@ -44,7 +45,7 @@ func (r *Repo) reviseTempo(ctx context.Context, tx pgx.Tx, q *sqlc.Queries, row 
 				NamaSnapshot: l.Nama, NamaInstansi: l.NamaInstansi, Keterangan: l.Keterangan,
 				Qty: int32(l.Qty), HargaSatuan: l.HargaSatuan, HargaDasar: l.HargaDasar,
 				PiRatio: l.PIRatio, PiPerPcs: l.PIPerPcs, ExpressPerPcs: l.ExpressPerPcs,
-				SpvPerPcs: l.SPVPerPcs, SerialNumber: pgtypes.Text(l.Serial)}); err != nil {
+				SpvPerPcs: l.SPVPerPcs, ServiceLevel: l.ServiceLevel, ServiceFee: l.ServiceFee, SerialNumber: pgtypes.Text(l.Serial)}); err != nil {
 				return order.ReviseOutcome{}, err
 			}
 		}
@@ -53,7 +54,20 @@ func (r *Repo) reviseTempo(ctx context.Context, tx pgx.Tx, q *sqlc.Queries, row 
 	if err != nil {
 		return order.ReviseOutcome{}, err
 	}
+	var period time.Time
+	var depositApplied int64
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(tempo_period_date,tanggal),
+ (SELECT COALESCE(sum(amount-reversed_amount),0)::bigint FROM deposit_allocations WHERE order_id=orders.id)
+ FROM orders WHERE id=$1`, req.OrderID).Scan(&period, &depositApplied); err != nil {
+		return order.ReviseOutcome{}, err
+	}
+	if total < depositApplied {
+		return order.ReviseOutcome{}, fmt.Errorf("%w: total revisi di bawah Deposit yang sudah dipakai", order.ErrInvalidData)
+	}
 	delta := total - row.Total
+	if err := receivable.CheckCapacityTx(ctx, tx, row.BranchID, period, delta); err != nil {
+		return order.ReviseOutcome{}, err
+	}
 	due := *row.TempoDueDate
 	if delta > 0 && order.TanggalWIB(time.Now()).After(due) {
 		due = receivable.NextPayDay(time.Now(), int(row.TanggalBayarSnapshot.Int16))
@@ -90,9 +104,7 @@ func (r *Repo) reviseTempo(ctx context.Context, tx pgx.Tx, q *sqlc.Queries, row 
 		}
 		priorPaid -= credit
 		if credit > 0 {
-			if _, err := tx.Exec(ctx, `INSERT INTO tempo_credit_entries
- (branch_id,revision_id,amount,remaining,approved_by)
- VALUES($1,$2,$3,$3,$4)`, row.BranchID, revisionID, credit, req.Actor.UserID); err != nil {
+			if err := depositpg.TempoRevisionCreditLocked(ctx, tx, row.BranchID, revisionID, req.Actor.UserID, credit); err != nil {
 				return order.ReviseOutcome{}, err
 			}
 		}
@@ -118,9 +130,6 @@ func (r *Repo) reviseTempo(ctx context.Context, tx pgx.Tx, q *sqlc.Queries, row 
 	if _, err := tx.Exec(ctx, `UPDATE orders SET status=$2::order_status,verif_status=$3::verif_status,
  tempo_paid_amount=$4,done_at=$5,updated_at=now() WHERE id=$1`,
 		req.OrderID, status, verif, priorPaid, doneAt); err != nil {
-		return order.ReviseOutcome{}, err
-	}
-	if err := receivable.ApplyAvailableCreditsTx(ctx, tx, row.BranchID); err != nil {
 		return order.ReviseOutcome{}, err
 	}
 	if err := q.InsertOrderEvent(ctx, sqlc.InsertOrderEventParams{

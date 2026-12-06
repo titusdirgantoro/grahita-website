@@ -28,6 +28,7 @@ export function Notice({ tone = "info", icon, children, className, ...rest }: No
     <div
       className={cn(styles.notice, styles[tone], className)}
       role={tone === "danger" ? "alert" : "status"}
+      data-motion="feedback"
       {...rest}
     >
       <Icon name={icon ?? IKON_BAWAAN[tone]} />

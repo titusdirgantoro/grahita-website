@@ -987,3 +987,39 @@ func TestKeterjadianAlamiTidakAdaBerkasHilang(t *testing.T) {
 		t.Errorf("ada %d/%d percobaan yang kehilangan berkas meski barisnya ada (harus 0)", hilang, percobaan)
 	}
 }
+
+func TestDeliveryNumberMonthlyLimitAndStableRecipient(t *testing.T) {
+	repo := NewMemory()
+	now := time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC)
+	repo.now = func() time.Time { return now }
+	repo.deliveryCounters["2026-12"] = 998
+	repo.SetOrder(fixtureOrder(orderA))
+	svc := NewService(repo, newStoreHitung(), &rendererPalsu{})
+	docs, err := svc.Ensure(t.Context(), orderA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range docs {
+		if doc.Jenis != JenisInvoicePDF && doc.DeliveryNumber != "2026-12-999" {
+			t.Fatalf("nomor Surat Jalan PDF/XLSX harus sama: %+v", doc)
+		}
+	}
+	repo.SetOrder(fixtureOrder(orderB))
+	if _, err := svc.Ensure(t.Context(), orderB); !errors.Is(err, ErrDeliveryNumberLimit) {
+		t.Fatalf("nomor setelah 999 harus ditahan: %v", err)
+	}
+	now = now.Add(2 * time.Hour)
+	docs, err = svc.Ensure(t.Context(), orderB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range docs {
+		if doc.Jenis != JenisInvoicePDF && doc.DeliveryNumber != "2027-01-001" {
+			t.Fatalf("bulan baru dimulai dari 001: %+v", doc)
+		}
+	}
+	number, recipient, err := repo.ReserveDeliveryNumber(t.Context(), orderA, "Nama Pengganti")
+	if err != nil || number != "2026-12-999" || recipient == "Nama Pengganti" {
+		t.Fatalf("nomor dan penerima harus tersimpan: %q %q %v", number, recipient, err)
+	}
+}

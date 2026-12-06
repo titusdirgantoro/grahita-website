@@ -166,21 +166,21 @@ func TestPGDashboardMetrikChipDanRole(t *testing.T) {
 		t.Fatalf("akun cabang harus 403, dapat %d (%v)", st, body)
 	}
 	for _, path := range []string{"/api/v1/admin/dashboard?periode=dekade", "/api/v1/admin/dashboard?cabang=bukan-uuid"} {
-		st, body, _ = dashboardGet(t, f.srv, path, acMgr, csrfMgr)
+		st, body, _ = dashboardGet(t, f.srv, path, acSA, csrfSA)
 		if st != http.StatusBadRequest {
 			t.Fatalf("filter tak dikenal pada %s harus 400, dapat %d (%v)", path, st, body)
 		}
 	}
 
-	// --- Manager: jumlah saja, tanpa rupiah ---------------------------------
-	st, raw, bentuk := dashboardGet(t, f.srv, "/api/v1/admin/dashboard", acMgr, csrfMgr)
+	st, body, _ = dashboardGet(t, f.srv, "/api/v1/admin/dashboard", acMgr, csrfMgr)
+	if st != http.StatusForbidden {
+		t.Fatalf("dashboard Manager harus 403, dapat %d (%v)", st, body)
+	}
+	st, raw, bentuk := dashboardGet(t, f.srv, "/api/v1/admin/dashboard", acSA, csrfSA)
 	if st != http.StatusOK {
-		t.Fatalf("dashboard Manager harus 200, dapat %d (%v)", st, raw)
+		t.Fatalf("dashboard Superadmin harus 200, dapat %d (%s)", st, raw)
 	}
 	d := dashboardData(t, bentuk)
-	if containsKey(raw, "nilai") {
-		t.Fatalf("respons Manager TIDAK boleh memuat kunci nilai: %s", raw)
-	}
 
 	filter := d["filter"].(map[string]any)
 	if filter["periode"] != "bulan" || filter["zona"] != "Asia/Jakarta" {
@@ -194,9 +194,6 @@ func TestPGDashboardMetrikChipDanRole(t *testing.T) {
 	ringkasan := metrikMap(t, d["ringkasan"])
 	if angka(t, ringkasan, "jumlah") != 5 {
 		t.Fatalf("ringkasan jumlah bulan ini harus 5 (historis 2020 di luar periode), dapat %v", ringkasan)
-	}
-	if angka(t, ringkasan, "nilai") != -1 {
-		t.Fatalf("Manager tidak boleh menerima nilai: %v", ringkasan)
 	}
 
 	pay := d["pembayaran"].(map[string]any)
@@ -245,7 +242,7 @@ func TestPGDashboardMetrikChipDanRole(t *testing.T) {
 
 	// --- Chip tidak dibatasi periode ---------------------------------------
 	for _, periode := range []string{"hari", "minggu", "tahun"} {
-		_, _, bentuk := dashboardGet(t, f.srv, "/api/v1/admin/dashboard?periode="+periode, acMgr, csrfMgr)
+		_, _, bentuk := dashboardGet(t, f.srv, "/api/v1/admin/dashboard?periode="+periode, acSA, csrfSA)
 		dc := dashboardData(t, bentuk)
 		if got := chipDashboard(t, dc)["menunggu"]; got != 4 {
 			t.Fatalf("chip menunggu pada periode %s harus 4 (tidak dibatasi periode), dapat %d", periode, got)
@@ -320,7 +317,7 @@ func TestPGDashboardMetrikChipDanRole(t *testing.T) {
 	}
 
 	// --- Filter satu cabang -------------------------------------------------
-	_, _, bentukA := dashboardGet(t, f.srv, "/api/v1/admin/dashboard?cabang="+f.branchA, acMgr, csrfMgr)
+	_, _, bentukA := dashboardGet(t, f.srv, "/api/v1/admin/dashboard?cabang="+f.branchA, acSA, csrfSA)
 	dA := dashboardData(t, bentukA)
 	if dA["filter"].(map[string]any)["cabang"] != f.branchA {
 		t.Fatalf("filter cabang tidak diakui: %v", dA["filter"])
@@ -480,7 +477,8 @@ func TestPGDashboardEmailGagalSetelahRetry(t *testing.T) {
 
 	// Chip dashboard memuatnya, dan daftar terfilternya konsisten.
 	acMgr, csrfMgr := login(t, f.srv, "budi@example.test")
-	st, raw, bentuk := dashboardGet(t, f.srv, "/api/v1/admin/dashboard", acMgr, csrfMgr)
+	acSA, csrfSA := login(t, f.srv, "rina@example.test")
+	st, raw, bentuk := dashboardGet(t, f.srv, "/api/v1/admin/dashboard", acSA, csrfSA)
 	if st != http.StatusOK {
 		t.Fatalf("dashboard harus 200, dapat %d (%v)", st, raw)
 	}

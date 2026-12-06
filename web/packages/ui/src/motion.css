@@ -1,0 +1,63 @@
+/* Shared entrance rhythm for both workspaces. Content is visible by default;
+   animations never gate interaction or reserve extra layout space. */
+:root {
+  --motion-page: 280ms;
+  --motion-section: 320ms;
+  --motion-feedback: 240ms;
+  --motion-dialog: 300ms;
+  --motion-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes grahita-content-enter {
+  from { opacity: 0.45; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes grahita-content-fade {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-content-motion] [data-motion="heading"],
+  [data-content-motion] [data-motion="surface"] {
+    animation: grahita-content-enter var(--motion-section) var(--motion-ease-enter) backwards;
+  }
+
+  [data-content-motion] [data-motion="heading"] {
+    animation-duration: var(--motion-page);
+  }
+
+  /* A short, capped sequence: even long catalogues never wait for prior rows. */
+  [data-content-motion] [data-motion="surface"]:nth-child(2) { animation-delay: 40ms; }
+  [data-content-motion] [data-motion="surface"]:nth-child(n + 3) { animation-delay: 80ms; }
+
+  /* Nested cards move with their parent rather than stacking translations. */
+  [data-content-motion] [data-motion="surface"] [data-motion="surface"] {
+    animation: none;
+  }
+
+  [data-content-motion] [data-motion="table"],
+  [data-content-motion] [data-motion="empty"],
+  [data-content-motion] [data-motion="feedback"],
+  [data-content-motion] [role="tabpanel"]:not([hidden]) {
+    animation: grahita-content-fade var(--motion-page) var(--motion-ease-enter);
+  }
+
+  [data-content-motion] [data-motion="feedback"] {
+    animation-duration: var(--motion-feedback);
+  }
+
+  /* Focusing a newly mounted field should make its container settle immediately. */
+  [data-content-motion] [data-motion]:focus-within {
+    animation: none;
+  }
+}
+
+@media print {
+  [data-content-motion], [data-content-motion] *, [role="dialog"] {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

@@ -112,9 +112,8 @@ func TestLayananMasterCabangDibatasiKapabilitas(t *testing.T) {
 				t.Errorf("%s oleh %q harus ErrForbidden, dapat %v", nama, aktor.Kind, err)
 			}
 		}
-		// Manager punya kapabilitas master cabang (PRD §2.1).
-		if err := jalankan(managerAktor()); errors.Is(err, ErrForbidden) {
-			t.Errorf("%s oleh manager tidak boleh ditolak kapabilitas", nama)
+		if err := jalankan(managerAktor()); errors.Is(err, ErrForbidden) != (nama != "daftar") {
+			t.Errorf("akses manager pada %s tidak sesuai: %v", nama, err)
 		}
 	}
 }

@@ -1,0 +1,287 @@
+.stack {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.stack > *,
+.panel {
+  min-width: 0;
+}
+
+.panel {
+  container-type: inline-size;
+  box-shadow: none;
+}
+
+.footnote {
+  color: var(--text-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.split {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  margin: 0;
+  gap: 1px;
+  border: 1px solid var(--line);
+  background: var(--line);
+  border-radius: var(--radius-control);
+  overflow: clip;
+}
+
+.metrics > div {
+  min-width: 0;
+  padding: clamp(12px, 3cqi, 18px);
+  background: var(--surface-sunken);
+}
+
+.metrics dt,
+.aging dt {
+  color: var(--text-muted);
+  font-size: .875rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.metrics dd,
+.aging dd {
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.metrics dd {
+  font-size: clamp(1.05rem, 3.4cqi, 1.5rem);
+  line-height: 1.3;
+}
+
+.keyAmount dd {
+  color: var(--ink);
+  font-size: clamp(1.3rem, 5cqi, 1.95rem);
+}
+
+.overdue {
+  color: var(--danger-fg);
+}
+
+.aging {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  gap: 8px 18px;
+}
+
+.agingGroup {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.agingGroup h3 {
+  margin: 0;
+  font-size: .875rem;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.filterStrip {
+  margin-bottom: 12px;
+}
+
+.statusFilter {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 5px;
+  padding: 5px;
+  border-radius: var(--radius-control);
+}
+
+.statusFilter button {
+  min-height: 44px;
+  border-radius: calc(var(--radius-control) - 3px);
+  flex: 0 1 auto;
+  white-space: normal;
+}
+
+.statusFilter button:not([aria-pressed="true"]):hover {
+  background: var(--surface);
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.form > :is(button, a) {
+  justify-self: start;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.control,
+.panel .control {
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  border-radius: var(--radius-control);
+}
+
+.control:not(:disabled):active,
+.statusFilter button:active {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.panel input,
+.panel select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+.panel label[for] {
+  cursor: pointer;
+}
+
+.table td {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.table td:first-child {
+  font-weight: 650;
+}
+
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  align-items: center;
+}
+
+.textLink {
+  color: var(--ink);
+  font-weight: 650;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  overflow-wrap: anywhere;
+}
+
+.textLink:hover,
+.textLink:active {
+  color: var(--brand-500);
+}
+
+.sectionNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sectionNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: var(--text-muted);
+  font-weight: 650;
+  border-bottom: 2px solid transparent;
+}
+
+.sectionNav a:hover {
+  text-decoration: underline;
+}
+
+.sectionNav a[aria-current="page"],
+.sectionNav a:active {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.linkRow {
+  position: relative;
+}
+
+.linkRow:is(:hover, :focus-within) {
+  background: var(--surface-sunken);
+}
+
+.rowLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.invoicePanel {
+  scroll-margin-top: 5rem;
+}
+
+.invoicePanel .metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.invoicePanel .metrics > div:last-child {
+  grid-column: 1 / -1;
+}
+
+.invoicePanel .metrics dd {
+  font-size: 1rem;
+}
+
+.invoiceVersions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.invoiceVersions li,
+.invoiceVersions li > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.invoiceVersions li {
+  justify-content: space-between;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.stack :is(p, dl) {
+  min-width: 0;
+}
+
+@container (max-width: 24rem) {
+  .statusFilter button {
+    flex: 1 1 40%;
+  }
+}

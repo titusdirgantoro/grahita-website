@@ -98,8 +98,10 @@ describe("Admin Portal — shell, guard peran, & navigasi", () => {
 
     render(<RouterProvider router={buatRouter("/cabang")} />);
 
-    expect(await screen.findByText("Grahita Bandung")).toBeDefined();
+    await screen.findByText("Manager");
     const sidebar = screen.getByRole("complementary");
+    expect(within(sidebar).queryByRole("link", { name: "Cabang" })).toBeNull();
+    expect(within(sidebar).queryByRole("link", { name: "Dashboard" })).toBeNull();
     expect(within(sidebar).queryByRole("link", { name: /Rekening bank/ })).toBeNull();
     expect(within(sidebar).queryByRole("link", { name: /Pengaturan/ })).toBeNull();
     expect(screen.getByText("Manager")).toBeDefined();

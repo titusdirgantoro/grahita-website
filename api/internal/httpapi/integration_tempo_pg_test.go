@@ -22,11 +22,49 @@ import (
 	"github.com/grahita/portal/api/internal/fulfillment"
 	"github.com/grahita/portal/api/internal/payment"
 	"github.com/grahita/portal/api/internal/platform/clock"
+	"github.com/grahita/portal/api/internal/platform/database"
 	"github.com/grahita/portal/api/internal/receivable"
 	"github.com/grahita/portal/api/internal/report"
 	reportpg "github.com/grahita/portal/api/internal/report/postgres"
 	"github.com/xuri/excelize/v2"
 )
+
+func TestPGMigrateTempoBalanceToDeposit(t *testing.T) {
+	f := newPGFixture(t)
+	ctx := t.Context()
+	seedSaldoDeposit(t, f, f.branchA, 100000)
+	dsn := f.pool.Config().ConnString()
+	if err := database.DownTo(ctx, dsn, 30); err != nil {
+		t.Fatal(err)
+	}
+	var receiptID, creditID string
+	if err := f.pool.QueryRow(ctx, `WITH proof AS (
+ INSERT INTO payment_proofs(branch_id,purpose,storage_key,nama_file,mime_type,ukuran_byte,sha256,uploaded_by_kind)
+ VALUES($1,'tempo_repayment','legacy/tempo.pdf','tempo.pdf','application/pdf',20,digest('legacy-tempo','sha256'),'branch') RETURNING id
+ ) INSERT INTO tempo_receipts(branch_id,payment_proof_id,bank_account_id,declared_amount,verified_amount,status,verified_by,verified_at)
+ SELECT $1,id,$2,100000,100000,'verified',$3,now() FROM proof RETURNING id::text`, f.branchA, f.bankDefault, f.adminSA).Scan(&receiptID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.pool.QueryRow(ctx, `INSERT INTO tempo_credit_entries(branch_id,receipt_id,amount,remaining,approved_by)
+ VALUES($1,$2,100000,40000,$3) RETURNING id::text`, f.branchA, receiptID, f.adminSA).Scan(&creditID); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := database.Up(ctx, dsn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var balance, moved, remaining, version int64
+	if err := f.pool.QueryRow(ctx, `SELECT a.balance,a.journal_version,t.amount,c.remaining
+ FROM branch_deposit_accounts a JOIN tempo_credit_entries c ON c.branch_id=a.branch_id
+ JOIN branch_deposit_transactions t ON t.tempo_credit_entry_id=c.id AND t.branch_id=a.branch_id
+ WHERE c.id=$1`, creditID).Scan(&balance, &version, &moved, &remaining); err != nil {
+		t.Fatal(err)
+	}
+	if balance != 140000 || version != 2 || moved != 40000 || remaining != 0 {
+		t.Fatalf("migrasi saldo: saldo=%d versi=%d dipindah=%d sisa=%d", balance, version, moved, remaining)
+	}
+}
 
 // Bukti Transfer pesanan dan endpoint verifikasi biasa tidak boleh dipakai
 // untuk menyelesaikan pesanan Tempo. Pelunasannya mempunyai receipt/ledger
@@ -1041,7 +1079,7 @@ func TestPGKeputusanPelunasanTempoBersamaanHanyaSekali(t *testing.T) {
 	}
 }
 
-func TestPGTempoApprovalFIFOdanKreditTerpisah(t *testing.T) {
+func TestPGTempoApprovalFIFOdanKreditDeposit(t *testing.T) {
 	f := newPGFixture(t)
 	ctx := context.Background()
 	if _, err := f.pool.Exec(ctx, `UPDATE branches SET is_tempo=true,allow_transfer=false,tanggal_bayar=5,tahan_bila_telat=true WHERE id=$1`, f.branchA); err != nil {
@@ -1111,15 +1149,15 @@ func TestPGTempoApprovalFIFOdanKreditTerpisah(t *testing.T) {
 	if err := f.pool.QueryRow(ctx, `SELECT COALESCE(sum(remaining),0)::bigint FROM tempo_credit_entries WHERE branch_id=$1`, f.branchA).Scan(&credit); err != nil {
 		t.Fatal(err)
 	}
-	if credit != 50000 {
-		t.Fatalf("saldo Tempo seharusnya 50000, dapat %d", credit)
+	if credit != 0 {
+		t.Fatalf("kelebihan bayar masih masuk saldo Tempo: %d", credit)
 	}
 	var depositBalance int64
 	if err := f.pool.QueryRow(ctx, `SELECT COALESCE(sum(balance),0)::bigint FROM branch_deposit_accounts WHERE branch_id=$1`, f.branchA).Scan(&depositBalance); err != nil {
 		t.Fatal(err)
 	}
-	if depositBalance != 0 {
-		t.Fatalf("kredit Tempo tidak boleh masuk deposit C&C: %d", depositBalance)
+	if depositBalance != 50000 {
+		t.Fatalf("kelebihan bayar harus masuk Deposit: %d", depositBalance)
 	}
 	third := tempoSubmitted(t, f, "2026-10-25", 100000)
 	if _, err := svc.Approve(ctx, manager, third); err != nil {
@@ -1129,8 +1167,56 @@ func TestPGTempoApprovalFIFOdanKreditTerpisah(t *testing.T) {
 	if err := f.pool.QueryRow(ctx, `SELECT tempo_paid_amount FROM orders WHERE id=$1`, third).Scan(&paid3); err != nil {
 		t.Fatal(err)
 	}
-	if paid3 != 50000 {
-		t.Fatalf("kredit tidak teralokasi ke invoice baru: %d", paid3)
+	if paid3 != 0 {
+		t.Fatalf("persetujuan memakai Deposit tanpa pilihan cabang: %d", paid3)
+	}
+	mixed := receivable.UploadInput{Amount: 60000, DepositAmount: 40000, RequestKey: "mixed-1",
+		BankAccountID: f.bankDefault, Filename: "mixed.jpg", Body: []byte{0xff, 0xd8, 0xff, 3}}
+	reserved, err := svc.UploadProof(ctx, branch, f.objek, mixed)
+	if err != nil {
+		t.Fatalf("pengajuan campuran: %v", err)
+	}
+	replay, err := svc.UploadProof(ctx, branch, f.objek, mixed)
+	if err != nil || replay.ID != reserved.ID {
+		t.Fatalf("retry campuran: %+v %v", replay, err)
+	}
+	if got, err := svc.Overview(ctx, branch); err != nil || got.DepositAvailable != 10000 || got.PendingDeposit != 40000 || got.TotalReceivable != 100000 {
+		t.Fatalf("cadangan mengubah saldo atau tagihan secara keliru: %+v %v", got, err)
+	}
+	if _, err := svc.Decide(ctx, manager, reserved.ID, "reject", 0, "Bukti tidak terbaca"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := svc.Overview(ctx, branch); err != nil || got.DepositAvailable != 50000 || got.PendingDeposit != 0 || got.TotalReceivable != 100000 {
+		t.Fatalf("penolakan tidak melepas cadangan: %+v %v", got, err)
+	}
+	mixed.RequestKey = "mixed-2"
+	mixed.Body = []byte{0xff, 0xd8, 0xff, 4}
+	reserved, err = svc.UploadProof(ctx, branch, f.objek, mixed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmed, err := svc.Decide(ctx, manager, reserved.ID, "verify", 70000, "")
+	if err != nil || confirmed.DepositApplied != 30000 {
+		t.Fatalf("sisa cadangan harus dikembalikan: %+v %v", confirmed, err)
+	}
+	if got, err := svc.Overview(ctx, branch); err != nil || got.DepositAvailable != 20000 || got.TotalReceivable != 0 {
+		t.Fatalf("pelunasan campuran salah: %+v %v", got, err)
+	}
+	fourth := tempoSubmitted(t, f, "2026-10-26", 20000)
+	if _, err := svc.Approve(ctx, manager, fourth); err != nil {
+		t.Fatal(err)
+	}
+	pure := receivable.UploadInput{DepositAmount: 20000, RequestKey: "deposit-only"}
+	depositPayment, err := svc.UploadProof(ctx, branch, f.objek, pure)
+	if err != nil || depositPayment.Status != "verified" || depositPayment.DepositApplied != 20000 {
+		t.Fatalf("bayar Deposit: %+v %v", depositPayment, err)
+	}
+	replay, err = svc.UploadProof(ctx, branch, f.objek, pure)
+	if err != nil || replay.ID != depositPayment.ID {
+		t.Fatalf("retry Deposit: %+v %v", replay, err)
+	}
+	if got, err := svc.Overview(ctx, branch); err != nil || got.DepositAvailable != 0 || got.TotalReceivable != 0 {
+		t.Fatalf("Deposit dipakai lebih dari sekali: %+v %v", got, err)
 	}
 	xlsx, err := svc.ExportXLSX(ctx, superadmin)
 	if err != nil {
@@ -1244,7 +1330,7 @@ func TestPGRevisiTempoSetelahBayarSebagianMenghasilkanKredit(t *testing.T) {
 		t.Fatalf("revisi turun salah: %d %d %s", total, paid, state)
 	}
 	var credit int64
-	if err := f.pool.QueryRow(ctx, `SELECT COALESCE(sum(remaining),0)::bigint FROM tempo_credit_entries WHERE branch_id=$1`, f.branchA).Scan(&credit); err != nil {
+	if err := f.pool.QueryRow(ctx, `SELECT COALESCE(sum(amount),0)::bigint FROM branch_deposit_transactions WHERE branch_id=$1 AND kind='tempo_credit'`, f.branchA).Scan(&credit); err != nil {
 		t.Fatal(err)
 	}
 	if credit != 20000 {

@@ -133,7 +133,7 @@ func suratJalanXLSX(o Order) ([]byte, error) {
 		labelKanan string
 		nilaiKanan string
 	}{
-		{rowInfo1, "Nomor", o.Nomor, "Tanggal", FormatTanggal(o.Tanggal)},
+		{rowInfo1, "Nomor", o.deliveryNumber(), "Tanggal", FormatTanggal(o.Tanggal)},
 		{rowInfo2, "Cabang", o.Cabang.Nama, "Jumlah baris", fmt.Sprintf("%d", len(o.Lines))},
 		{rowInfo3, "Kepala cabang", o.Cabang.Kepala, "Total qty", fmt.Sprintf("%d", jumlahItem(o.Lines))},
 		{rowInfo4, "Email", o.Cabang.Email, "Telepon", o.Cabang.Telepon},

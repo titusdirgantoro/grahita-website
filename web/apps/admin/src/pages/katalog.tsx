@@ -45,7 +45,7 @@ interface KolomCabang {
 
 /**
  * Satu sel matriks yang berisi harga (sel kosong = tidak dijual). `harga`
- * adalah tarif final hitungan server dari HJM, P1 (rasio desimal), dan SPV;
+ * adalah tarif final hitungan server dari HJM, PI (rasio desimal), dan SPV;
  * sel harga lama tanpa rincian berkomponen null dengan sumber "legacy".
  */
 interface SelHarga {
@@ -130,7 +130,7 @@ function angkaTarif(raw: string): number | null {
  * Aturan yang tampak di UI tetapi ditegakkan server:
  *  - sel kosong = produk tidak dijual ke cabang itu (tidak muncul di portal
  *    cabang dan tidak bisa dipesan),
- *  - harga sel selalu dihitung server dari HJM + HJM×P1 + SPV; admin hanya
+ *  - harga sel selalu dihitung server dari HJM + HJM×PI + SPV; admin hanya
  *    mengisi komponennya,
  *  - produk Sertifikat selalu berharga 0 (harga default maupun harga cabang),
  *  - harga default bukan cadangan katalog: ia hanya nilai awal saat mengisi
@@ -431,10 +431,10 @@ export function TabProduk() {
   );
 }
 
-/** rincianSel meringkas komponen sel sebagai "HJM · P1 · SPV". */
+/** rincianSel meringkas komponen sel sebagai "HJM · PI · SPV". */
 function rincianSel(sel: SelHarga): string {
   if (sel.hjm === null || sel.p1 === null || sel.spv === null) return "Tanpa rincian";
-  return `${bilangan.format(sel.hjm)} · ${rasioKePersen(sel.p1)}% · ${bilangan.format(sel.express ?? 0)} · ${bilangan.format(sel.spv)}`;
+  return `${bilangan.format(sel.hjm)} · ${rasioKePersen(sel.p1)}% · ${bilangan.format(sel.spv)}`;
 }
 
 /** TabMatriks menampilkan grid Produk × Cabang; tiap sel dibuka di editor tarif. */
@@ -550,8 +550,8 @@ export function TabMatriks() {
         </div>
       ) : null}
       <p className="muted small" style={{ marginBottom: 12 }}>
-        Setiap sel berisi tarif per item = <strong>HJM + (HJM × P1) + Expres + SPV</strong>, dihitung server dan
-        dibulatkan ke rupiah terdekat. Baris kecil di bawah tarif: HJM · P1 · Expres · SPV. Klik sel untuk mengubah
+        Setiap sel berisi tarif per item = <strong>HJM + (HJM × PI) + SPV</strong>, dihitung server dan
+        dibulatkan ke rupiah terdekat. Baris kecil di bawah tarif: HJM · PI · SPV. Klik sel untuk mengubah
         komponennya.
       </p>
       {memuat ? (
@@ -591,13 +591,13 @@ export function TabMatriks() {
                           type="button"
                           className={sel ? styles.selTarif : `${styles.selTarif} ${styles.selKosong}`}
                           aria-label={`Tarif ${p.nama} untuk ${c.nama}`}
-                          title={sel ? `HJM · P1 · Expres · SPV: ${rincianSel(sel)}` : "Tidak dijual ke cabang ini"}
+                          title={sel ? `HJM · PI · SPV: ${rincianSel(sel)}` : "Tidak dijual ke cabang ini"}
                           disabled={sibuk === `${c.id}:${p.id}`}
                           onClick={() => setEdit({ produk: p, cabang: c, sel })}
                         >
                           {sel ? (
                             <>
-                              <span className={styles.selHarga}>{rupiah.format(sel.harga)}</span>
+                              <span className={styles.selHarga}>{rupiah.format(sel.harga - (sel.express ?? 0))}</span>
                               <span className={styles.selRincian}>{rincianSel(sel)}</span>
                             </>
                           ) : (
@@ -646,7 +646,7 @@ export function TabMatriks() {
       </div>
       <p className="muted small">
         Salin harga <strong>menggantikan</strong> matriks cabang tujuan dengan isi cabang sumber, termasuk HJM,
-        P1, Expres, dan SPV-nya.
+        PI dan SPV-nya.
       </p>
 
       {edit ? (
@@ -663,7 +663,7 @@ export function TabMatriks() {
 }
 
 /**
- * EditorTarif mengubah komponen satu sel: HJM dan SPV dalam Rupiah, P1 dalam
+ * EditorTarif mengubah komponen satu sel: HJM dan SPV dalam Rupiah, PI dalam
  * persen. Tarif final di pratinjau dihitung dengan rumus yang sama seperti
  * server; yang tersimpan tetap hasil hitungan server.
  */
@@ -684,20 +684,17 @@ function EditorTarif({
   const [hjm, setHjm] = useState(
     sertifikat ? "0" : sel ? String(sel.hjm ?? sel.harga) : produk.harga_default ? String(produk.harga_default) : "",
   );
-  const [p1, setP1] = useState(sel?.p1 ? rasioKePersen(sel.p1) : "0");
-  const [express, setExpress] = useState(sel?.express !== null && sel?.express !== undefined ? String(sel.express) : "0");
+  const [p1, setPI] = useState(sel?.p1 ? rasioKePersen(sel.p1) : "0");
   const [spv, setSpv] = useState(sel?.spv !== null && sel?.spv !== undefined ? String(sel.spv) : "0");
   const [galat, setGalat] = useState<string | null>(null);
-  const [disentuh, setDisentuh] = useState({ hjm: false, express: false, spv: false });
+  const [disentuh, setDisentuh] = useState({ hjm: false, spv: false });
 
   const nilaiHjm = angkaTarif(hjm);
   const nilaiSpv = spv.trim() === "" ? 0 : angkaTarif(spv);
-  const nilaiExpress = express.trim() === "" ? 0 : angkaTarif(express);
   const rasio = persenKeRasio(p1);
-  const final = nilaiHjm !== null && nilaiExpress !== null && nilaiSpv !== null && rasio !== null ? hitungTarif(nilaiHjm, rasio, nilaiSpv, nilaiExpress) : null;
+  const final = nilaiHjm !== null && nilaiSpv !== null && rasio !== null ? hitungTarif(nilaiHjm, rasio, nilaiSpv) : null;
   const galatHjm = disentuh.hjm && nilaiHjm === null ? "HJM harus bilangan bulat 0 atau lebih." : undefined;
   const galatSpv = disentuh.spv && nilaiSpv === null ? "SPV harus bilangan bulat 0 atau lebih." : undefined;
-  const galatExpress = disentuh.express && nilaiExpress === null ? "Expres harus bilangan bulat 0 atau lebih." : undefined;
 
   async function simpan() {
     if (nilaiHjm === null) {
@@ -710,16 +707,11 @@ function EditorTarif({
       setGalat("Periksa kembali komponen tarif yang belum valid.");
       return;
     }
-    if (nilaiExpress === null) {
-      setDisentuh((lama) => ({ ...lama, express: true }));
-      setGalat("Periksa kembali komponen tarif yang belum valid.");
-      return;
-    }
     if (rasio === null) {
-      setGalat("P1 harus persen 0–100, maksimal empat angka di belakang koma.");
+      setGalat("PI harus persen 0–100, maksimal empat angka di belakang koma.");
       return;
     }
-    setGalat(await onSimpan({ hjm: nilaiHjm, p1: rasio, express: nilaiExpress, spv: nilaiSpv }));
+    setGalat(await onSimpan({ hjm: nilaiHjm, p1: rasio, express: sel?.express ?? 0, spv: nilaiSpv }));
   }
 
   async function tidakDijual() {
@@ -760,7 +752,7 @@ function EditorTarif({
         ) : null}
         {tanpaRincian ? (
           <Notice tone="info">
-            Harga lama ini belum punya rincian. Isian awal memakai HJM = harga sekarang; sesuaikan P1 dan SPV
+            Harga lama ini belum punya rincian. Isian awal memakai HJM = harga sekarang; sesuaikan PI dan SPV
             lalu simpan.
           </Notice>
         ) : null}
@@ -775,19 +767,14 @@ function EditorTarif({
               onBlur={() => setDisentuh((lama) => ({ ...lama, hjm: true }))}
             />
           </Field>
-          <Field label="P1 (%)" htmlFor="tarif-p1" hint="Persentase dari HJM">
+          <Field label="PI (%)" htmlFor="tarif-p1" hint="Persentase dari HJM">
             <Input
               id="tarif-p1"
               inputMode="decimal"
               value={p1}
               disabled={sertifikat}
-              onChange={(e) => setP1(e.target.value)}
+              onChange={(e) => setPI(e.target.value)}
             />
-          </Field>
-          <Field label="Expres (Rp)" htmlFor="tarif-express" hint="Biaya expres per item" error={galatExpress}>
-            <Input id="tarif-express" inputMode="numeric" value={express} disabled={sertifikat}
-              onChange={(e) => setExpress(e.target.value)}
-              onBlur={() => setDisentuh((lama) => ({ ...lama, express: true }))} />
           </Field>
           <Field label="SPV (Rp)" htmlFor="tarif-spv" hint="Biaya supervisi per item" error={galatSpv}>
             <Input
@@ -805,7 +792,7 @@ function EditorTarif({
           <strong className="tabular" data-testid="pratinjau-tarif">
             {final === null ? "—" : rupiah.format(final)}
           </strong>
-          <span className="muted small">HJM + (HJM × P1) + Expres + SPV, dibulatkan ke rupiah terdekat</span>
+          <span className="muted small">HJM + (HJM × PI) + SPV, dibulatkan ke rupiah terdekat</span>
         </div>
       </Form>
     </Modal>

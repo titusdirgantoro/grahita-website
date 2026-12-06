@@ -3,7 +3,6 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Select } from "@grahita/ui";
 
 import { useApi } from "../useApi";
-import type { Cabang } from "./shell-pages";
 import styles from "./admin-pages.module.css";
 
 /**
@@ -15,7 +14,7 @@ import styles from "./admin-pages.module.css";
 export function FilterCabangTopbar({ ke }: { ke: "/" | "/pesanan" }) {
   const { cabang } = useSearch({ strict: false }) as { cabang?: string };
   const navigate = useNavigate();
-  const { data } = useApi<Cabang[]>("/admin/branches");
+  const { data } = useApi<{ id: string; nama: string }[]>("/admin/branch-options");
   return (
     <Select
       aria-label="Filter cabang"

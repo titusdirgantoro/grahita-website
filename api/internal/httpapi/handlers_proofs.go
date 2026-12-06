@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/grahita/portal/api/internal/auth"
+	"github.com/grahita/portal/api/internal/order"
 	"github.com/grahita/portal/api/internal/payment"
 	"github.com/grahita/portal/api/internal/platform/apierr"
 	"github.com/grahita/portal/api/internal/platform/httpx"
@@ -88,15 +89,15 @@ func (a *API) bacaBerkas(w http.ResponseWriter, r *http.Request) ([]payment.File
 // `file` (boleh NOL berkas — bukti boleh sudah diunggah lewat
 // /orders/{id}/proofs) dan versi saldo deposit C&C pada field
 // `expected_journal_version`.
-func (a *API) bacaSubmit(w http.ResponseWriter, r *http.Request) ([]payment.FileInput, *int64, string, func(), error) {
+func (a *API) bacaSubmit(w http.ResponseWriter, r *http.Request) ([]payment.FileInput, order.SubmitInput, func(), error) {
 	files, tutup, err := a.bacaMultipart(w, r, false)
 	if err != nil {
-		return nil, nil, "", tutup, err
+		return nil, order.SubmitInput{}, tutup, err
 	}
 	expected, err := parseExpectedJournal(r.MultipartForm.Value[fieldExpectedJournal])
 	if err != nil {
 		tutup()
-		return nil, nil, "", tutup, err
+		return nil, order.SubmitInput{}, tutup, err
 	}
 	// Payment mode belongs to this multipart body. FormValue silently takes the
 	// first value when a client sends the field twice (or supplies it in the
@@ -104,14 +105,23 @@ func (a *API) bacaSubmit(w http.ResponseWriter, r *http.Request) ([]payment.File
 	modes := r.MultipartForm.Value["payment_mode"]
 	if len(modes) > 1 || len(r.URL.Query()["payment_mode"]) > 0 {
 		tutup()
-		return nil, nil, "", tutup, apierr.Validation("Pilih tepat satu cara pembayaran.",
+		return nil, order.SubmitInput{}, tutup, apierr.Validation("Pilih tepat satu cara pembayaran.",
 			map[string]string{"payment_mode": "kirim satu nilai pada formulir pesanan"})
 	}
 	mode := ""
 	if len(modes) == 1 {
 		mode = strings.TrimSpace(modes[0])
 	}
-	return files, expected, mode, tutup, nil
+	amount := int64(0)
+	values := r.MultipartForm.Value["tempo_deposit_amount"]
+	if len(values) > 0 {
+		amount, err = strconv.ParseInt(strings.TrimSpace(values[0]), 10, 64)
+		if len(values) != 1 || err != nil || amount < 0 {
+			tutup()
+			return nil, order.SubmitInput{}, tutup, apierr.Validation("Nominal Deposit untuk Tempo tidak valid.", nil)
+		}
+	}
+	return files, order.SubmitInput{ExpectedJournalVersion: expected, PaymentMode: mode, TempoDepositAmount: amount}, tutup, nil
 }
 
 // bacaMultipart mengurai badan multipart permintaan bukti. wajibBerkas

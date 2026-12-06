@@ -28,12 +28,12 @@ const flows: Record<string, Flow> = {
     alternate: { condition: "Tidak", action: "Lengkapi produk aktif dan tarif cabang", next: "loop", loopTo: 1 },
   },
   pesanan: {
-    before: [{ label: "Buat draft per instansi", input: true }, { label: "Isi produk, qty & Ket", input: true }],
+    before: [{ label: "Buat draft pesanan", input: true }, { label: "Isi item, instansi & layanan", input: true }],
     decision: "Data & pembayaran valid?",
     continueWhen: "Ya",
-    after: [{ label: "Kirim; nomor & snapshot dibuat" }],
+    after: [{ label: "Kirim & buka detail pesanan" }],
     alternate: { condition: "Tidak", action: "Perbaiki draft atau unggah bukti wajib", next: "loop", loopTo: 1 },
-    variation: { condition: "Setelah kirim", action: "Pantau status dan dokumen pesanan" },
+    variation: { condition: "Di detail pesanan", action: "Buka kartu item untuk membaca rincian biaya" },
   },
   transfer: {
     before: [{ label: "Pilih Transfer & unggah bukti", input: true }, { label: "Admin tinjau / OCR opsional" }],
@@ -52,20 +52,20 @@ const flows: Record<string, Flow> = {
     variation: { condition: "Revisi", action: "Otorisasi dan reversal jurnal bila alokasi berubah" },
   },
   tempo: {
-    before: [{ label: "Pilih Tempo & kirim", input: true }],
-    decision: "Tunggakan menahan submit?",
-    continueWhen: "Tidak",
-    after: [{ label: "Admin setujui; dokumen terbit" }, { label: "Tagihan → bayar → FIFO → lunas" }],
-    alternate: { condition: "Ya", action: "Lunasi tunggakan atau tunggu verifikasi", next: "loop", loopTo: 0 },
-    variation: { condition: "Bayar sebagian", action: "Sisa piutang tetap terbuka sampai lunas" },
+    before: [{ label: "Pilih Tempo & Deposit awal jika perlu", input: true }],
+    decision: "Tempo bisa dikirim?",
+    continueWhen: "Ya",
+    after: [{ label: "Admin setujui, dokumen dibuat" }, { label: "Bayar sisa melalui Tagihan" }],
+    alternate: { condition: "Tidak", action: "Cek tunggakan atau plafon Tempo", next: "loop", loopTo: 0 },
+    variation: { condition: "Cara melunasi", action: "Pilih Deposit, Transfer, atau Deposit + Transfer. Pelunasan masuk ke invoice terlama" },
   },
   dokumen: {
-    before: [{ label: "Buka detail & dokumen" }],
+    before: [{ label: "Buka detail pesanan" }],
     decision: "Perlu koreksi?",
     continueWhen: "Ya",
-    after: [{ label: "Buat revisi beralasan", input: true }, { label: "Versi baru → unduh / email" }],
+    after: [{ label: "Periksa selisih & isi alasan", input: true }, { label: "Simpan lalu cek Dokumen" }],
     alternate: { condition: "Tidak", action: "Unduh versi yang tersedia", next: "end" },
-    variation: { condition: "Job belum selesai", action: "Periksa antrean render dan email" },
+    variation: { condition: "Setelah revisi", action: "Nomor invoice tetap dan PDF lama tersedia di tab Dokumen" },
   },
   pantau: {
     before: [{ label: "Buka dashboard & laporan" }],
@@ -176,7 +176,7 @@ export function OverviewFlowDiagram() {
   const branches = [
     { x: 115, title: "Transfer", first: "Unggah bukti transfer", second: "Verifikasi → lunas → dokumen", input: true },
     { x: 350, title: "Deposit", first: "Pakai saldo / bukti selisih", second: "Verifikasi → lunas → dokumen", input: true },
-    { x: 585, title: "Tempo", first: "Setujui tanpa bukti", second: "Dokumen → tagihan → lunas", input: false },
+    { x: 585, title: "Tempo", first: "Deposit awal bisa dipilih", second: "Persetujuan, dokumen & tagihan", input: false },
   ] as const;
   return <figure className={styles.sectionFlow} aria-label="Diagram alur utama pesanan">
     <figcaption>Diagram alur · dari master hingga laporan</figcaption>

@@ -646,15 +646,15 @@ func TestPGSubmitMenyimpanSnapshotKomponen(t *testing.T) {
 	}
 	baris := dataMap(t, submitted)["lines"].([]any)[0].(map[string]any)
 	for nama, mau := range map[string]float64{
-		"harga_dasar": 100000, "pi_per_pcs": 10000, "express_per_pcs": 1500,
-		"spv_per_pcs": 2500, "harga_satuan": 114000, "produksi": 200000,
-		"pi": 20000, "express": 3000, "bea_spv": 5000, "subtotal": 228000,
+		"harga_dasar": 100000, "pi_per_pcs": 10000, "express_per_pcs": 0, "service_fee": 100000,
+		"spv_per_pcs": 2500, "harga_satuan": 112500, "produksi": 200000,
+		"pi": 20000, "express": 100000, "bea_spv": 5000, "subtotal": 325000,
 	} {
 		if baris[nama] != mau {
 			t.Fatalf("snapshot %s: mau %.0f, dapat %v (baris=%v)", nama, mau, baris[nama], baris)
 		}
 	}
-	if baris["keterangan"] != "Kirim pagi" || dataMap(t, submitted)["total"] != float64(228000) {
+	if baris["keterangan"] != "Kirim pagi" || dataMap(t, submitted)["total"] != float64(325000) {
 		t.Fatalf("keterangan/total snapshot salah: order=%v baris=%v", dataMap(t, submitted), baris)
 	}
 
@@ -664,7 +664,7 @@ func TestPGSubmitMenyimpanSnapshotKomponen(t *testing.T) {
 		FROM order_lines WHERE order_id=$1`, id).Scan(&dasar, &pi, &expres, &spv, &harga, &ket); err != nil {
 		t.Fatalf("baca snapshot DB: %v", err)
 	}
-	if dasar != 100000 || pi != 10000 || expres != 1500 || spv != 2500 || harga != 114000 || ket != "Kirim pagi" {
+	if dasar != 100000 || pi != 10000 || expres != 0 || spv != 2500 || harga != 112500 || ket != "Kirim pagi" {
 		t.Fatalf("snapshot DB salah: dasar=%d pi=%d expres=%d spv=%d harga=%d ket=%q", dasar, pi, expres, spv, harga, ket)
 	}
 

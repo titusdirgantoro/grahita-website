@@ -1,3 +1,4 @@
+import { TempoConversion } from "./tempo-conversion";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -14,6 +15,7 @@ import {
   Input,
   Modal,
   Notice,
+  OrderItems,
   PageHead,
   Select,
   SkeletonList,
@@ -39,6 +41,7 @@ import {
   type SplitBukti,
 } from "./deposit";
 import styles from "./admin-pages.module.css";
+import revisi from "./invoice-revision.module.css";
 import detail from "./order-detail.module.css";
 import { dokumenPesananSiap, OrderProgress, OrderTabs, type OrderTab } from "./order-detail-layout";
 import riwayat from "./riwayat.module.css";
@@ -111,7 +114,9 @@ interface BarisPesanan {
   harga_dasar?: number;
   produksi?: number;
   pi?: number;
+  service_level?: string;
   express?: number;
+  service_fee?: number;
   bea_spv?: number;
   subtotal: number;
   serial_number?: string;
@@ -216,12 +221,14 @@ interface BarisRevisi {
   serial_number?: string;
   qty: string;
   harga: string;
+  service_fee?: number;
 }
 
 /** Produk pada matriks harga (GET /admin/prices) untuk baris baru revisi. */
 interface ProdukMatriks {
   id: string;
   nama: string;
+  jenis: string;
   is_active: boolean;
 }
 
@@ -229,6 +236,7 @@ interface SelMatriks {
   branch_id: string;
   product_id: string;
   harga: number;
+  express?: number | null;
 }
 
 interface MatriksHarga {
@@ -397,6 +405,20 @@ export function uraiBilanganBulat(nilai: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function estimasiTotalRevisi(baris: BarisRevisi[]): number | null {
+  if (baris.length === 0) return null;
+  let total = 0;
+  for (const item of baris) {
+    const qty = uraiBilanganBulat(item.qty);
+    const harga = uraiBilanganBulat(item.harga);
+    if (qty === null || qty < 1 || !Number.isSafeInteger(qty) ||
+        harga === null || !Number.isSafeInteger(harga)) return null;
+    total += qty * harga + (item.service_fee ?? 0);
+    if (!Number.isSafeInteger(total)) return null;
+  }
+  return total;
+}
+
 /**
  * parseNominal membaca nominal yang diketik admin (boleh memakai titik/spasi
  * pemisah ribuan). Kosong berarti tidak ada nominal terbaca (dikirim sebagai
@@ -421,7 +443,7 @@ const LABEL_EMAIL: Record<string, string> = {
   surat_jalan_admin: "Surat jalan ke admin",
   reset_password: "Tautan reset kata sandi",
   undangan_admin: "Undangan admin",
-  reminder_cnc: "Pengingat C&C",
+  reminder_cnc: "Pengingat Deposit",
 };
 const TONE_EMAIL: Record<string, BadgeTone> = {
   queued: "warning",
@@ -543,7 +565,7 @@ export function PesananAdminPage() {
 
   const query = queryPesanan(search);
   const { data, memuat, galat } = useApi<PesananHalaman>(`/admin/orders?${query}`);
-  const { data: cabang } = useApi<{ id: string; nama: string }[]>("/admin/branches");
+  const { data: cabang } = useApi<{ id: string; nama: string }[]>("/admin/branch-options");
 
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -656,7 +678,7 @@ export function PesananAdminPage() {
             </Field>
             <div className={riwayat.tanda} role="group" aria-label="Penanda pesanan">
               <Chip pressed={Boolean(search.cnc)} onToggle={(v) => ubah({ cnc: v || undefined })}>
-                C&amp;C
+                Deposit
               </Chip>
               <Chip pressed={Boolean(search.email_gagal)} onToggle={(v) => ubah({ email_gagal: v || undefined })}>
                 Email gagal
@@ -743,7 +765,7 @@ export function PesananAdminPage() {
                     <span className={riwayat.status}>
                       <Badge tone={statusPesanan(p).tone}>{statusPesanan(p).label}</Badge>
                       {p.email_gagal ? <Badge tone="danger">Email gagal</Badge> : null}
-                      {p.is_cnc ? <Badge tone="cnc">C&amp;C</Badge> : null}
+                      {p.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
                       {p.is_tempo ? <Badge tone="info">Tempo</Badge> : null}
                       {p.is_sertifikat ? <Badge tone="neutral">Sertifikat</Badge> : null}
                       {p.versi > 0 ? <Badge tone="rev">{`R${p.versi}`}</Badge> : null}
@@ -848,10 +870,18 @@ export function PesananDetailAdminPage() {
   }, [id, menungguDokumen, muatUlang, muatEmail]);
   // Rincian deposit/settlement (C3/C4): sumber kebenaran alokasi aktif lintas
   // versi dan journal_version untuk koreksi.
-  const { data: bayar, muatUlang: muatBayar } = useApi<PembayaranPesanan>(
+  const { peran } = useSesi();
+  const manajer = peran === "manager";
+  const { data: pembayaran, muatUlang: muatBayar } = useApi<PembayaranPesanan | {
+    deposit_approved: boolean;
+    needs_settlement: boolean;
+  }>(
     `/admin/orders/${id}/payment`,
     Boolean(data) && data?.status !== "draft" && !data?.is_tempo,
   );
+  const bayar = pembayaran && "committed_deposit" in pembayaran ? pembayaran : null;
+  const pembayaranManajer = pembayaran && "deposit_approved" in pembayaran ? pembayaran : null;
+  const settlementManajer = manajer && Boolean(pembayaranManajer?.needs_settlement);
   const [tab, setTab] = useState<OrderTab>("rincian");
   useEffect(() => { setTab("rincian"); }, [id]);
   const [split, setSplit] = useState<Record<string, SplitBukti>>({});
@@ -874,8 +904,8 @@ export function PesananDetailAdminPage() {
   const [sibukEmail, setSibukEmail] = useState<string | null>(null);
   const [sibukDokumen, setSibukDokumen] = useState(false);
   const [sibukTempo, setSibukTempo] = useState(false);
+  const [convertTempo, setConvertTempo] = useState(false);
   const { tampilkan } = useToast();
-  const { peran } = useSesi();
   const bolehVerif = bolehVerifikasi(peran);
   const bolehRev = bolehRevisi(peran);
 
@@ -912,10 +942,15 @@ export function PesananDetailAdminPage() {
   const [sibukRevisi, setSibukRevisi] = useState(false);
   const [galatRevisi, setGalatRevisi] = useState<string | null>(null);
   const [galatField, setGalatField] = useState<Record<string, string>>({});
+  const pesanGalatRevisi = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (revisiBuka && galatRevisi) pesanGalatRevisi.current?.focus();
+  }, [revisiBuka, galatRevisi]);
 
   // Daftar produk + harga khusus cabang hanya diambil saat modal revisi dibuka
   // (matriks harga: sel tanpa harga = produk tidak dijual ke cabang itu).
-  const { data: matriks } = useApi<MatriksHarga>(
+  const { data: matriks, memuat: memuatMatriks, galat: galatMatriks, muatUlang: muatMatriks } = useApi<MatriksHarga>(
     `/admin/prices?branch_id=${data?.branch_id ?? ""}&aktif=true`,
     revisiBuka && Boolean(data?.branch_id),
   );
@@ -1102,6 +1137,41 @@ export function PesananDetailAdminPage() {
       return;
     }
     const terbaca = parseNominal(nominalVerif);
+    if (keputusanVerif === "cocok" && settlementManajer) {
+      const proofSplits = proofDestinations.map((tujuan) => {
+        const nominal = parseNominal(split[tujuan.payment_proof_id]?.approved ?? "");
+        return { ...tujuan, approved_nominal: nominal, applied_to_order: nominal };
+      });
+      if (proofSplits.some((bukti) => bukti.approved_nominal === null || bukti.approved_nominal <= 0)) {
+        setGalatVerif("Isi nominal transfer yang terbaca pada setiap bukti.");
+        return;
+      }
+      kunciVerif.current ??= buatIdempotencyKey();
+      setSibukVerif(true);
+      setGalatVerif(null);
+      try {
+        await api.post(`/admin/orders/${id}/verify`, {
+          hasil: "cocok",
+          expected_order_version: data?.versi,
+          proof_splits: proofSplits,
+          catatan: catatanVerif.trim(),
+        }, { idempotencyKey: kunciVerif.current });
+        kunciVerif.current = null;
+        setVerifBuka(false);
+        muatUlang();
+        muatBayar();
+        tampilkan("Pembayaran diverifikasi. Invoice dan surat jalan sedang dibuat.");
+      } catch (err) {
+        setGalatVerif(pesanVerifikasi(err));
+        if (err instanceof ApiClientError && err.status === 409) {
+          muatUlang();
+          muatBayar();
+        }
+      } finally {
+        setSibukVerif(false);
+      }
+      return;
+    }
     if (keputusanVerif === "cocok" && pakaiRincian) {
       if (!bayar) {
         setGalatVerif("Rincian pembayaran belum termuat. Coba lagi.");
@@ -1169,17 +1239,17 @@ export function PesananDetailAdminPage() {
     } finally {
       setSibukVerif(false);
     }
-  }, [id, data?.versi, keputusanVerif, alasanVerif, nominalVerif, catatanVerif, bukti, tujuanBukti, rekeningOrder, rekeningDefaultVerif, pakaiRincian, bayar, split, muatUlang, muatBayar, muatRekeningOrder, tampilkan]);
+  }, [id, data?.versi, keputusanVerif, alasanVerif, nominalVerif, catatanVerif, bukti, tujuanBukti, rekeningOrder, rekeningDefaultVerif, pakaiRincian, settlementManajer, bayar, split, muatUlang, muatBayar, muatRekeningOrder, tampilkan]);
 
   /** Produk yang benar-benar dijual ke cabang pesanan ini (matriks harga cabang). */
   const produkRevisi = useMemo(() => {
     if (!matriks || !data) return [];
     const hargaPer = new Map<string, number>();
     for (const s of matriks.sel) {
-      if (s.branch_id === data.branch_id) hargaPer.set(s.product_id, s.harga);
+      if (s.branch_id === data.branch_id) hargaPer.set(s.product_id, s.harga - (s.express ?? 0));
     }
     return matriks.produk
-      .filter((p) => p.is_active && hargaPer.has(p.id))
+      .filter((p) => p.is_active && hargaPer.has(p.id) && (p.jenis === "sertifikat") === data.is_sertifikat)
       .map((p) => ({ id: p.id, nama: p.nama, harga: hargaPer.get(p.id) ?? 0 }));
   }, [matriks, data]);
 
@@ -1197,6 +1267,7 @@ export function PesananDetailAdminPage() {
     setBarisRevisi(
       (data?.lines ?? [])
         .filter((l) => l.jenis !== "packaging")
+        .sort((a, b) => a.line_no - b.line_no)
         .map((l, i) => ({
           kunci: `lama-${l.line_no}-${i}`,
           line_no: l.line_no,
@@ -1206,6 +1277,7 @@ export function PesananDetailAdminPage() {
           serial_number: l.serial_number,
           qty: String(l.qty),
           harga: String(l.harga_satuan),
+          service_fee: l.service_fee,
         })),
     );
     setRencana({});
@@ -1272,11 +1344,11 @@ export function PesananDetailAdminPage() {
       const qty = uraiBilanganBulat(b.qty);
       const harga = uraiBilanganBulat(b.harga);
       if (qty === null || qty < 1) {
-        setGalatRevisi(`Qty baris "${b.nama}" harus bilangan bulat minimal 1.`);
+        setGalatRevisi(`Jumlah untuk "${b.nama}" harus bilangan bulat minimal 1.`);
         return;
       }
       if (harga === null) {
-        setGalatRevisi(`Harga satuan baris "${b.nama}" harus bilangan bulat non-negatif.`);
+        setGalatRevisi(`Harga satuan untuk "${b.nama}" harus bilangan bulat, minimal Rp0.`);
         return;
       }
       if (b.line_no === 0 && !b.nama_instansi.trim()) {
@@ -1374,11 +1446,15 @@ export function PesananDetailAdminPage() {
   const rekeningDefault = rekeningOrder?.accounts?.length === 1 ? rekeningOrder.accounts[0]?.id ?? "" : "";
   const semuaTujuanTerpilih =
     (bukti?.length ?? 0) > 0 && (bukti ?? []).every((b) => Boolean(tujuanBukti[b.id] ?? rekeningDefault));
+  const estimasi = revisiBuka && !data.is_sertifikat ? estimasiTotalRevisi(barisRevisi) : null;
+  const selisih = estimasi !== null && Number.isSafeInteger(data.total) &&
+    Number.isSafeInteger(estimasi - data.total) ? estimasi - data.total : null;
+  const alokasiDeposit = bayar?.allocations ?? [];
 
   return (
     <>
       <div className={detail.page}>
-      <header className={detail.header}>
+      <header className={detail.header} data-motion="heading">
         <div className={detail.heading}>
           <nav aria-label="Breadcrumb" className={detail.breadcrumb}>
             <Link to="/pesanan" data-uji="tautan-kembali">Riwayat pemesanan</Link>
@@ -1386,16 +1462,23 @@ export function PesananDetailAdminPage() {
           </nav>
           <div className={detail.titleRow}>
             <h1>{data.nomor || "Draft " + data.id.slice(0, 8)}</h1>
-            <Badge tone={TONE_STATUS[data.status] ?? "neutral"}>{LABEL_STATUS[data.status] ?? data.status}</Badge>
+            <Badge tone={TONE_STATUS[data.status] ?? "neutral"}>
+              {data.status === "submitted" ? "Dikirim" : LABEL_STATUS[data.status] ?? data.status}
+            </Badge>
             {data.versi > 0 ? <Badge tone="rev">{"Revisi R" + data.versi}</Badge> : null}
-            {data.is_cnc ? <Badge tone="cnc">C&amp;C</Badge> : null}
+            {data.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
             {data.is_tempo ? <Badge tone="info">Tempo</Badge> : null}
             {data.is_sertifikat ? <Badge tone="neutral">Sertifikat</Badge> : null}
             {data.email_gagal ? <Badge tone="danger">Email gagal</Badge> : null}
           </div>
-          <p className="muted small">{data.branch_nama} · {data.branch_kepala}</p>
+          <p className="muted small">{data.branch_nama}</p>
         </div>
         <div className={detail.actions}>
+          {data.status === "submitted" && !data.is_tempo && peran === "superadmin" && bayar && !bayar.revision_payment_state ? (
+            <Button variant="secondary" disabled={bukti === null || rekeningOrder === null} onClick={() => setConvertTempo(true)}>
+              Jadikan sisa pembayaran sebagai Tempo
+            </Button>
+          ) : null}
           {data.status === "submitted" && !data.is_tempo && bolehVerif ? <>
             <Button variant="secondary" className={detail.reviewAction} disabled={sibukVerif}
               onClick={() => { bukaVerifikasi(); setKeputusanVerif("perlu_review"); }}>Tinjau bukti</Button>
@@ -1423,96 +1506,45 @@ export function PesananDetailAdminPage() {
         </div>
       </header>
       <div className={detail.content}>
+        <section className={detail.summary} aria-label="Ringkasan pesanan">
+          <dl className={detail.metrics}>
+            <div><dt>Total pesanan</dt><dd className={detail.total}>{rupiah.format(data.total)}</dd></div>
+            <div><dt>{data.status === "draft" ? "Dibuat" : "Tanggal pesanan"}</dt><dd>{tanggalSingkat(data.tanggal ?? data.created_at)}</dd></div>
+            <div><dt>Jumlah unit</dt><dd>{data.jumlah_item} pcs</dd></div>
+            {data.status !== "draft" ? (
+              <div><dt>Status verifikasi</dt><dd>
+                <Badge tone={TONE_VERIF[data.verif_status] ?? "neutral"}>
+                  {LABEL_VERIF[data.verif_status] ?? data.verif_status}
+                </Badge>
+                {data.alasan_review ? <p className={detail.reviewReason}>{LABEL_ALASAN[data.alasan_review] ?? data.alasan_review}</p> : null}
+              </dd></div>
+            ) : null}
+          </dl>
+          {data.is_tempo && data.tempo_due_date ? (
+            <p className={detail.due}>
+              {rupiah.format(data.tempo_paid_amount ?? 0)} terbayar · Jatuh tempo {tanggalSingkat(data.tempo_due_date)}
+            </p>
+          ) : null}
+          <a className={detail.paymentJump} href="#pembayaran-admin">Ke pembayaran dan bukti</a>
+        </section>
         <OrderProgress order={data} />
         <div className={detail.columns}>
           <div className={detail.primary}>
-            <div className={detail.tabCard}>
+            <div className={detail.tabCard} data-motion="surface">
               <OrderTabs value={tab} onChange={setTab} />
               <div role="tabpanel" id="order-panel-rincian" aria-labelledby="order-tab-rincian" hidden={tab !== "rincian"} tabIndex={0}>
-          <section className={detail.section}>
-            <CardHead title="Ringkasan pesanan" />
-            <div className={styles.metaGrid}>
-              <div>
-                <div className="muted small">Tanggal pesanan</div>
-                <div>{tanggalSingkat(data.tanggal ?? data.created_at)}</div>
-              </div>
-              <div>
-                <div className="muted small">Cabang</div>
-                <div>{data.branch_nama}</div>
-              </div>
-              <div><div className="muted small">Kepala cabang</div><div>{data.branch_kepala}</div></div>
-              <div><div className="muted small">Email cabang</div><div>{data.branch_email}</div>
-              </div>
-              <div>
-                <div className="muted small">Status verifikasi</div>
-                <div>
-                  <Badge tone={TONE_VERIF[data.verif_status] ?? "neutral"}>
-                    {LABEL_VERIF[data.verif_status] ?? data.verif_status}
-                  </Badge>
-                </div>
-                {data.alasan_review ? (
-                  <div className="small" style={{ color: "var(--danger-fg)" }}>
-                    {LABEL_ALASAN[data.alasan_review] ?? data.alasan_review}
-                  </div>
-                ) : null}
-              </div>
-              <div>
-                <div className="muted small">Total</div>
-                <div className="tabular">{rupiah.format(data.total)}</div>
-              </div>
-              {data.is_tempo && data.tempo_due_date ? <div><div className="muted small">Pelunasan Tempo</div><div>{rupiah.format(data.tempo_paid_amount??0)} terbayar · Jatuh tempo {data.tempo_due_date}</div></div> : null}
-              <div>
-                <div className="muted small">Jumlah item</div>
-                <div className="tabular">{data.jumlah_item}</div>
-              </div>
-            </div>
-            <div className={detail.branchNote}>
-              <div className="muted small">Catatan cabang</div>
-              <p>{data.catatan || "—"}</p>
-            </div>
-          </section>
-
-          <section className={detail.items}>
-            <CardHead title="Item pesanan" tools={<span className="muted small">{`${data.lines.length} baris`}</span>} />
-            <Table stack="narrow" caption="Order line pesanan">
-              <thead>
-                <tr>
-                  <th scope="col">No</th>
-                  <th scope="col">Serial Number</th>
-                  <th scope="col">Nama Instansi</th>
-                  <th scope="col">Cabang</th>
-                  <th scope="col" className="num">Jml Pcs</th>
-                  <th scope="col">Produk</th>
-                  <th scope="col" className="num">Harga/Pcs</th>
-                  <th scope="col" className="num">Produksi</th>
-                  <th scope="col" className="num">PI</th>
-                  <th scope="col" className="num">Expres</th>
-                  <th scope="col" className="num">Bea SPV</th>
-                  <th scope="col" className="num">Total Tagihan</th>
-                  <th scope="col">Ket</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.lines.map((l) => (
-                  <tr key={l.line_no}>
-                    <td>{l.line_no}</td>
-                    <td className="tabular muted">{l.serial_number || "—"}</td>
-                    <td>{l.nama_instansi || "—"}</td>
-                    <td>{data.branch_nama}</td>
-                    <td className="num tabular">{l.qty}</td>
-                    <td>{l.nama}</td>
-                    <td className="num tabular">{rupiah.format(l.harga_dasar ?? l.harga_satuan)}</td>
-                    <td className="num tabular">{rupiah.format(l.produksi ?? l.subtotal)}</td>
-                    <td className="num tabular">{l.pi ? rupiah.format(l.pi) : "—"}</td>
-                    <td className="num tabular">{l.express ? rupiah.format(l.express) : "—"}</td>
-                    <td className="num tabular">{l.bea_spv ? rupiah.format(l.bea_spv) : "—"}</td>
-                    <td className="num tabular">{rupiah.format(l.subtotal)}</td>
-                    <td>{l.keterangan || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </section>
+                <div className={detail.items}><OrderItems lines={data.lines} showSerial /></div>
+                <section className={detail.section}>
+                  <CardHead title="Informasi cabang" />
+                  <dl className={detail.contact}>
+                    <div><dt>Kepala cabang</dt><dd>{data.branch_kepala || "Belum tercatat"}</dd></div>
+                    <div><dt>Email cabang</dt><dd>{data.branch_email || "Belum tercatat"}</dd></div>
+                  </dl>
+                  {data.catatan ? <div className={detail.branchNote}>
+                    <div className="muted small">Catatan cabang</div>
+                    <p>{data.catatan}</p>
+                  </div> : null}
+                </section>
 
 
               </div>
@@ -1550,9 +1582,11 @@ export function PesananDetailAdminPage() {
             )) : (
               <ul className={styles.daftarPolos}>
                 {data.dokumen.map((d) => (
-                  <li key={d.id} className={styles.barisDokumen}>
-                    <span>{LABEL_DOKUMEN[d.jenis] ?? d.jenis}</span>
-                    <span className="muted small">{`v${d.versi} · ${formatWaktu(d.created_at)}`}</span>
+                  <li key={d.id} className={detail.document}>
+                    <div>
+                      <strong>{LABEL_DOKUMEN[d.jenis] ?? d.jenis}</strong>
+                      <p className="muted small">{`Versi R${d.versi} · ${formatWaktu(d.created_at)}`}</p>
+                    </div>
                     <Button variant="secondary" icon="download-simple" onClick={() => unduhDokumen(d)}>
                       Unduh
                     </Button>
@@ -1566,7 +1600,7 @@ export function PesananDetailAdminPage() {
               </div>
               <div role="tabpanel" id="order-panel-riwayat" aria-labelledby="order-tab-riwayat" hidden={tab !== "riwayat"} tabIndex={0}>
           <section className={detail.section}>
-            <CardHead title="Timeline" tools={<span className="muted small">{`${timeline.length} peristiwa`}</span>} />
+            <CardHead title="Riwayat pesanan" tools={<span className="muted small">{`${timeline.length} peristiwa`}</span>} />
             {timeline.length === 0 ? (
               <p className="muted small">Belum ada peristiwa.</p>
             ) : (
@@ -1660,8 +1694,18 @@ export function PesananDetailAdminPage() {
               </div>
             </div>
           </div>
-          <div className={detail.secondary}>
-          {bayar ? (
+          <aside className={detail.secondary} id="pembayaran-admin" aria-label="Pembayaran dan bukti" tabIndex={-1}>
+          {manajer && pembayaranManajer?.deposit_approved ? (
+            <Card>
+              <div className={detail.depositApproved}>
+                <span>Deposit disetujui</span>
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <path d="m5 12 4 4L19 6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+            </Card>
+          ) : null}
+          {!manajer && bayar ? (
             <PanelPembayaranAdmin
               orderId={id}
               pembayaran={bayar}
@@ -1674,23 +1718,6 @@ export function PesananDetailAdminPage() {
           ) : null}
           <Card>
             <CardHead title="Bukti transfer" tools={<Badge tone="neutral">{`${(bukti ?? []).length} berkas`}</Badge>} />
-            {data.status !== "draft" ? (
-              <form onSubmit={(e) => void unggahBukti(e)} style={{ marginBottom: 16 }}>
-                {galatBukti ? <Notice tone="danger">{galatBukti}</Notice> : null}
-                <Field label="Tambah bukti atas nama cabang" htmlFor="bukti-admin">
-                  <Input
-                    id="bukti-admin"
-                    type="file"
-                    accept="image/jpeg,image/png,application/pdf"
-                    multiple
-                    onChange={(e) => setBerkasBukti(Array.from(e.target.files ?? []))}
-                  />
-                </Field>
-                <Button type="submit" variant="secondary" disabled={sibukBukti || berkasBukti.length === 0}>
-                  {sibukBukti ? "Mengunggah…" : "Unggah bukti tambahan"}
-                </Button>
-              </form>
-            ) : null}
             {(bukti ?? []).length === 0 ? (
               <p className="muted small">Belum ada bukti transfer.</p>
             ) : (
@@ -1718,6 +1745,23 @@ export function PesananDetailAdminPage() {
                 ))}
               </ul>
             )}
+            {data.status !== "draft" ? (
+              <form onSubmit={(e) => void unggahBukti(e)} className={detail.proofForm}>
+                {galatBukti ? <Notice tone="danger">{galatBukti}</Notice> : null}
+                <Field label="Tambah bukti atas nama cabang" htmlFor="bukti-admin">
+                  <Input
+                    id="bukti-admin"
+                    type="file"
+                    accept="image/jpeg,image/png,application/pdf"
+                    multiple
+                    onChange={(e) => setBerkasBukti(Array.from(e.target.files ?? []))}
+                  />
+                </Field>
+                <Button type="submit" variant="secondary" disabled={sibukBukti || berkasBukti.length === 0}>
+                  {sibukBukti ? "Mengunggah…" : "Unggah bukti tambahan"}
+                </Button>
+              </form>
+            ) : null}
           </Card>
 
           {data.status === "submitted" && !data.is_tempo ? (
@@ -1775,7 +1819,7 @@ export function PesananDetailAdminPage() {
 
           {data.status === "submitted" && data.is_tempo && bolehVerif ? <Card>
             <CardHead title="Persetujuan Tempo" />
-            <p>Pesanan akan disetujui tanpa pembayaran di muka. Invoice dan surat jalan diterbitkan setelah persetujuan.</p>
+            <p>Setelah disetujui, dokumen diterbitkan dan sisa pembayaran tercatat di Tagihan Tempo.</p>
             <Button variant="primary" block disabled={sibukTempo} onClick={()=>void setujuiTempo()}>{sibukTempo?"Memproses…":"Setujui (tempo)"}</Button>
           </Card> : null}
           {data.status === "submitted" && !data.is_tempo && bolehVerif ? (
@@ -1814,18 +1858,7 @@ export function PesananDetailAdminPage() {
             </Card>
           ) : null}
 
-          {(data.status === "done" || data.status === "approved_unpaid") && bolehRev ? (
-            <Card>
-              <CardHead title="Revisi invoice" />
-              <p className="muted small" style={{ marginBottom: 8 }}>
-                Nomor invoice tetap; versi naik (R1, R2, …) dan PDF versi lama tetap tersimpan. Alasan wajib diisi dan
-                total dihitung ulang server.
-              </p>
-
-            </Card>
-          ) : null}
-
-          </div>
+          </aside>
         </div>
       </div>
       </div>
@@ -1856,6 +1889,9 @@ export function PesananDetailAdminPage() {
         ) : null}
       </Modal>
 
+      {convertTempo && bayar ? <TempoConversion orderID={id} total={data.total} deposit={bayar.committed_deposit}
+        proofs={bukti ?? []} accounts={rekeningOrder?.accounts ?? []} onClose={() => setConvertTempo(false)}
+        onSaved={() => { setConvertTempo(false); muatUlang(); muatEmail(); tampilkan("Sisa pembayaran tercatat di Tagihan Tempo."); }} /> : null}
       <Modal
         open={verifBuka}
         title="Verifikasi pembayaran"
@@ -1873,7 +1909,7 @@ export function PesananDetailAdminPage() {
               disabled={
                 sibukVerif ||
                 (keputusanVerif === "cocok" &&
-                  (pakaiRincian
+                  ((pakaiRincian || settlementManajer)
                     ? (bukti?.length ?? 0) > 0 && !semuaTujuanTerpilih
                     : !semuaTujuanTerpilih || (rekeningOrder?.accounts?.length ?? 0) === 0))
               }
@@ -1898,7 +1934,7 @@ export function PesananDetailAdminPage() {
             {rupiah.format(data.total)}
           </strong>
         </div>
-        {(bukti?.length ?? 0) === 0 && wajibRincian ? (
+        {(bukti?.length ?? 0) === 0 && (wajibRincian || settlementManajer) ? (
           <Notice tone="info">Pesanan dibayar dari saldo deposit cabang; tidak ada bukti transfer untuk dipetakan.</Notice>
         ) : (bukti?.length ?? 0) === 0 ? (
           <Notice tone="danger">Pesanan belum mempunyai bukti pembayaran untuk dipetakan.</Notice>
@@ -1945,7 +1981,21 @@ export function PesananDetailAdminPage() {
             </tbody>
           </Table>
         )}
-        {keputusanVerif === "cocok" && bayar ? (
+        {keputusanVerif === "cocok" && settlementManajer ? (
+          <section aria-label="Nominal bukti transfer">
+            {(bukti ?? []).map((b, indeks) => (
+              <Field key={b.id} label={`Nominal transfer · ${b.nama_file}`} htmlFor={`nominal-transfer-${indeks}`}>
+                <Input
+                  id={`nominal-transfer-${indeks}`}
+                  inputMode="numeric"
+                  value={split[b.id]?.approved ?? ""}
+                  onChange={(e) => setSplit((lama) => ({ ...lama, [b.id]: { approved: e.target.value, applied: "" } }))}
+                />
+              </Field>
+            ))}
+          </section>
+        ) : null}
+        {keputusanVerif === "cocok" && !manajer && bayar ? (
           pakaiRincian ? (
             <RincianSettlement
               pembayaran={bayar}
@@ -1976,6 +2026,7 @@ export function PesananDetailAdminPage() {
             <option value="perlu_review">Tandai perlu review</option>
           </Select>
         </Field>
+        {!(keputusanVerif === "cocok" && settlementManajer) ? <>
         <Field
           label="Nominal di bukti transfer"
           htmlFor="verif-nominal"
@@ -1999,6 +2050,7 @@ export function PesananDetailAdminPage() {
             {nominalTerbaca === null ? "—" : rupiah.format(selisihVerif)}
           </span>
         </div>
+        </> : null}
         {keputusanVerif === "perlu_review" ? (
           <Field label="Alasan review" htmlFor="verif-alasan">
             <Select id="verif-alasan" value={alasanVerif} onChange={(e) => setAlasanVerif(e.target.value)}>
@@ -2049,131 +2101,134 @@ export function PesananDetailAdminPage() {
           </>
         }
       >
-        <p className="muted small">
-          {data.nomor ? `Pesanan ${data.nomor} · ` : ""}
-          {`versi berjalan R${data.versi}; versi baru R${data.versi + 1}.`}
-        </p>
-        {galatRevisi ? <Notice tone="danger">{galatRevisi}</Notice> : null}
-        <IsianRencanaReversal
-          alokasi={bayar?.allocations ?? []}
-          rencana={rencana}
-          onRencana={(alokasiId, patch) =>
-            setRencana((lama) => ({ ...lama, [alokasiId]: { ...(lama[alokasiId] ?? { nominal: "", alasan: "" }), ...patch } }))
-          }
-        />
-        <Field
-          label="Alasan revisi"
-          htmlFor="revisi-alasan"
-          hint="Wajib. Tercatat di timeline dan audit log (AP-REV-05)."
-          error={galatField.alasan}
-        >
-          <Textarea
-            id="revisi-alasan"
-            maxLength={500}
-            placeholder="Contoh: harga satuan salah, cabang minta koreksi"
-            value={alasanRevisi}
-            onChange={(e) => setAlasanRevisi(e.target.value)}
-          />
-        </Field>
-        <Field label="Catatan revisi (opsional)" htmlFor="revisi-catatan" hint="Catatan bebas; tidak wajib.">
-          <Textarea
-            id="revisi-catatan"
-            maxLength={2000}
-            value={catatanRevisi}
-            onChange={(e) => setCatatanRevisi(e.target.value)}
-          />
-        </Field>
+        {galatRevisi ? <div ref={pesanGalatRevisi} tabIndex={-1} className={revisi.error}><Notice tone="danger">{galatRevisi}</Notice></div> : null}
+        <section className={revisi.summary} aria-label="Ringkasan revisi">
+          <div className={revisi.summaryHead}>
+            <div>
+              <strong>{data.nomor ? `Pesanan ${data.nomor}` : "Pesanan"}</strong>
+              <p>{data.branch_nama}</p>
+            </div>
+            <span className={revisi.version}>{`Versi R${data.versi} ke R${data.versi + 1}`}</span>
+          </div>
+          <dl className={revisi.totals}>
+            <div><dt>Total saat ini</dt><dd>{rupiah.format(data.total)}</dd></div>
+            {data.is_sertifikat ? null : <>
+              <div><dt>Estimasi total baru</dt><dd>{estimasi === null ? "Belum tersedia" : rupiah.format(estimasi)}</dd></div>
+              <div><dt>Selisih estimasi</dt><dd>{selisih === null ? "Belum tersedia" : `${selisih > 0 ? "+" : ""}${rupiah.format(selisih)}`}</dd></div>
+            </>}
+          </dl>
+          <p>{data.is_sertifikat
+            ? "Harga Sertifikat Rp0. Biaya packaging ditambahkan otomatis saat revisi disimpan."
+            : "Estimasi mengikuti jumlah, harga, dan biaya layanan yang tampil. Total final dihitung saat revisi disimpan."}</p>
+        </section>
 
-        <div className={styles.row} style={{ justifyContent: "space-between", margin: "8px 0" }}>
-          <span className="muted small">Baris final (bukan diff)</span>
-          <span className="muted small">{`${barisRevisi.length} baris`}</span>
-        </div>
-        {barisRevisi.length === 0 ? (
-          <p className="muted small">Belum ada baris. Tambahkan minimal satu produk dari matriks harga cabang.</p>
-        ) : (
-          <Table stack="narrow" caption="Baris final revisi invoice">
-            <thead>
-              <tr>
-                <th scope="col">Produk</th>
-                <th scope="col">Nama Instansi</th>
-                <th scope="col">Ket</th>
-                <th scope="col" className="num">
-                  Qty
-                </th>
-                <th scope="col" className="num">
-                  Harga satuan
-                </th>
-                <th scope="col">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {barisRevisi.map((b) => (
-                <tr key={b.kunci}>
-                  <td>
-                    {b.nama}
-                    {b.line_no === 0 ? <Badge tone="rev">Baru</Badge> : null}
-                    {b.serial_number ? <div className="muted small">{b.serial_number}</div> : null}
-                  </td>
-                  <td>
-                    <Input
-                      aria-label={`Nama Instansi ${b.nama} baris ${b.kunci}`}
-                      maxLength={160}
-                      value={b.nama_instansi}
-                      placeholder={b.line_no > 0 ? "Data lama tanpa instansi" : "Nama Instansi"}
-                      onChange={(e) => ubahBaris(b.kunci, { nama_instansi: e.target.value })}
-                    />
-                  </td>
-                  <td><Input aria-label={`Keterangan ${b.nama}`} maxLength={250} value={b.keterangan}
-                    placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: e.target.value })} /></td>
-                  <td className="num">
-                    <Input
-                      aria-label={`Qty ${b.nama}`}
-                      inputMode="numeric"
-                      value={b.qty}
-                      onChange={(e) => ubahBaris(b.kunci, { qty: e.target.value })}
-                    />
-                  </td>
-                  <td className="num">
-                    <Input
-                      aria-label={`Harga satuan ${b.nama}`}
-                      inputMode="numeric"
-                      value={b.harga}
-                      onChange={(e) => ubahBaris(b.kunci, { harga: e.target.value })}
-                    />
-                  </td>
-                  <td>
-                    <Button variant="ghost" aria-label={`Hapus ${b.nama}`} onClick={() => hapusBaris(b.kunci)}>
-                      Hapus
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {galatField.lines || galatField.pesanan ? (
-          <Notice tone="danger">{galatField.lines ?? galatField.pesanan}</Notice>
+        <section className={revisi.section} aria-labelledby="revisi-item">
+          <header className={revisi.sectionHead}>
+            <h3 id="revisi-item">Item invoice baru</h3>
+            <p>Edit, tambah, atau hapus item. Hanya item dalam daftar ini yang masuk ke invoice baru.</p>
+          </header>
+          {barisRevisi.length === 0 ? (
+            <p className={revisi.empty}>Daftar item kosong. Tambahkan minimal satu produk untuk menyimpan revisi.</p>
+          ) : (
+            <ul className={revisi.items} role="list">
+              {barisRevisi.map((b, index) => {
+                const fieldID = `revisi-item-${b.kunci}`;
+                return (
+                  <li key={b.kunci} className={revisi.item}>
+                    <header className={revisi.itemHead}>
+                      <div>
+                        <div className={revisi.itemTitle}>
+                          <strong>{b.nama}</strong>
+                          {b.line_no === 0 ? <Badge tone="rev">Baru</Badge> : null}
+                        </div>
+                        {b.serial_number ? <p>{`Serial ${b.serial_number}`}</p> : null}
+                      </div>
+                      <Button variant="ghost" className={revisi.remove} aria-label={`Hapus ${b.nama}`}
+                        onClick={() => hapusBaris(b.kunci)} disabled={sibukRevisi}>
+                        Hapus
+                      </Button>
+                    </header>
+                    <div className={revisi.fields}>
+                      <Field label="Nama Instansi" htmlFor={`${fieldID}-instansi`} className={revisi.instansi}>
+                        <Input id={`${fieldID}-instansi`} aria-label={`Nama Instansi ${b.nama} baris ${index + 1}`}
+                          maxLength={160} value={b.nama_instansi} disabled={sibukRevisi}
+                          onChange={(e) => ubahBaris(b.kunci, { nama_instansi: e.target.value })} />
+                      </Field>
+                      <Field label="Jumlah (pcs)" htmlFor={`${fieldID}-qty`}>
+                        <Input id={`${fieldID}-qty`} aria-label={`Jumlah (pcs) ${b.nama}`}
+                          inputMode="numeric" value={b.qty} disabled={sibukRevisi}
+                          onChange={(e) => ubahBaris(b.kunci, { qty: e.target.value })} />
+                      </Field>
+                      <Field label="Harga satuan (Rp)" htmlFor={`${fieldID}-harga`}>
+                        <Input id={`${fieldID}-harga`} aria-label={`Harga satuan (Rp) ${b.nama}`}
+                          inputMode="numeric" value={b.harga} disabled={sibukRevisi} readOnly={data.is_sertifikat}
+                          onChange={(e) => ubahBaris(b.kunci, { harga: e.target.value })} />
+                      </Field>
+                      <Field label="Keterangan (opsional)" htmlFor={`${fieldID}-ket`} className={revisi.itemNote}>
+                        <Input id={`${fieldID}-ket`} aria-label={`Keterangan (opsional) ${b.nama}`}
+                          maxLength={250} value={b.keterangan} disabled={sibukRevisi}
+                          onChange={(e) => ubahBaris(b.kunci, { keterangan: e.target.value })} />
+                      </Field>
+                    </div>
+                    {b.service_fee ? <p>{`Biaya layanan per baris ${rupiah.format(b.service_fee)}`}</p> : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {galatField.lines || galatField.pesanan ? (
+            <Notice tone="danger">{galatField.lines ?? galatField.pesanan}</Notice>
+          ) : null}
+          <div className={revisi.add}>
+            <Field label="Tambah produk" htmlFor="revisi-produk">
+              <Select id="revisi-produk" value={produkPilih} onChange={(e) => setProdukPilih(e.target.value)}
+                disabled={sibukRevisi || memuatMatriks || Boolean(galatMatriks) || produkRevisi.length === 0}>
+                <option value="">Pilih produk cabang</option>
+                {produkRevisi.map((p) => <option key={p.id} value={p.id}>{`${p.nama} · ${rupiah.format(p.harga)}`}</option>)}
+              </Select>
+            </Field>
+            <Button variant="secondary" icon="plus" onClick={tambahBaris}
+              disabled={sibukRevisi || memuatMatriks || Boolean(galatMatriks) || produkPilih === ""}>
+              Tambah baris
+            </Button>
+          </div>
+          {memuatMatriks ? <p role="status">Memuat produk cabang…</p> : galatMatriks ? (
+            <div className={revisi.productError}>
+              <p role="status">Produk cabang gagal dimuat. {galatMatriks}</p>
+              <Button variant="secondary" onClick={muatMatriks} disabled={sibukRevisi}>Muat ulang produk</Button>
+            </div>
+          ) : produkRevisi.length === 0 ? <p>Tidak ada produk dengan harga aktif untuk cabang ini.</p> : (
+            <p>Item yang ditambahkan mendapat nomor serial baru. Item yang dipertahankan tetap memakai nomor serialnya.</p>
+          )}
+        </section>
+
+        {!manajer && alokasiDeposit.some((alokasi) => alokasi.active_amount > 0) ? (
+          <section className={revisi.section} aria-labelledby="revisi-deposit">
+            <h3 id="revisi-deposit">Pengembalian Deposit</h3>
+            <IsianRencanaReversal
+              alokasi={alokasiDeposit}
+              rencana={rencana}
+              disabled={sibukRevisi}
+              onRencana={(alokasiId, patch) =>
+                setRencana((lama) => ({ ...lama, [alokasiId]: { ...(lama[alokasiId] ?? { nominal: "", alasan: "" }), ...patch } }))
+              }
+            />
+          </section>
         ) : null}
 
-        <Field
-          label="Tambah produk"
-          htmlFor="revisi-produk"
-          hint="Baris baru memakai serial baru bertanggal pesanan asli; baris lama mempertahankan serial/produknya."
-        >
-          <Select id="revisi-produk" value={produkPilih} onChange={(e) => setProdukPilih(e.target.value)}>
-            <option value="">Pilih produk…</option>
-            {produkRevisi.map((p) => (
-              <option key={p.id} value={p.id}>{`${p.nama} · ${rupiah.format(p.harga)}`}</option>
-            ))}
-          </Select>
-        </Field>
-        <Button variant="secondary" icon="plus" onClick={tambahBaris} disabled={produkPilih === ""}>
-          Tambah baris
-        </Button>
-        <p className="muted small" style={{ marginTop: 8 }}>
-          Total versi baru dihitung server dari baris di atas. Baris biaya packaging (pesanan Sertifikat) ditambahkan
-          otomatis dan tidak perlu dimasukkan di sini.
-        </p>
+        <section className={revisi.section} aria-labelledby="revisi-perubahan">
+          <h3 id="revisi-perubahan">Alasan dan catatan</h3>
+          <Field label="Alasan revisi" htmlFor="revisi-alasan"
+            hint="Wajib diisi. Alasan tersimpan di riwayat pesanan dan log audit." error={galatField.alasan}>
+            <Textarea id="revisi-alasan" maxLength={500} rows={2} placeholder="Contoh: harga satuan perlu dikoreksi"
+              value={alasanRevisi} disabled={sibukRevisi} onChange={(e) => setAlasanRevisi(e.target.value)} />
+          </Field>
+          <Field label="Catatan revisi (opsional)" htmlFor="revisi-catatan">
+            <Textarea id="revisi-catatan" maxLength={2000} rows={2} value={catatanRevisi} disabled={sibukRevisi}
+              onChange={(e) => setCatatanRevisi(e.target.value)} />
+          </Field>
+          <p>Setelah disimpan, invoice baru dibuat dengan nomor yang sama. PDF versi sebelumnya tetap tersedia di tab Dokumen.</p>
+        </section>
       </Modal>
     </>
   );

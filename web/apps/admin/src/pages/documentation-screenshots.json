@@ -1,0 +1,1358 @@
+{
+  "admin-masuk": {
+    "judul": "Portal Admin · Masuk dan pulihkan akun",
+    "file": "admin-masuk.png",
+    "lebar": 364,
+    "tinggi": 261,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Email admin",
+        "penjelasan": "Masukkan email akun Manager atau Superadmin yang sudah diaktifkan.",
+        "x": 0,
+        "y": 9.34,
+        "w": 100,
+        "h": 19.16
+      },
+      {
+        "nomor": 2,
+        "label": "Kata sandi",
+        "penjelasan": "Masukkan kata sandi akun admin. Gunakan ikon mata untuk memeriksa ketikan di perangkat pribadi.",
+        "x": 0,
+        "y": 43.82,
+        "w": 100,
+        "h": 19.16
+      },
+      {
+        "nomor": 3,
+        "label": "Lupa password",
+        "penjelasan": "Minta tautan atur ulang jika kata sandi tidak dapat digunakan.",
+        "x": 72.78,
+        "y": 67.58,
+        "w": 27.22,
+        "h": 6.51
+      },
+      {
+        "nomor": 4,
+        "label": "Masuk",
+        "penjelasan": "Buka portal. Menu yang muncul mengikuti peran akun.",
+        "x": 0,
+        "y": 80.22,
+        "w": 100,
+        "h": 19.78
+      }
+    ]
+  },
+  "token": {
+    "file": "token-20261206.jpg",
+    "judul": "Portal Cabang · Daftar dengan token",
+    "lebar": 364,
+    "tinggi": 218,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Token registrasi",
+        "penjelasan": "Masukkan token dari admin Pusat. Token registrasi hanya bisa dipakai sekali.",
+        "x": 0,
+        "y": 29.82,
+        "w": 100,
+        "h": 31.19
+      },
+      {
+        "nomor": 2,
+        "label": "Lanjutkan",
+        "penjelasan": "Tekan Lanjutkan untuk memeriksa token. Jika sudah digunakan atau kedaluwarsa, minta token baru.",
+        "x": 0,
+        "y": 64.68,
+        "w": 100,
+        "h": 21.1
+      }
+    ]
+  },
+  "admin-cabang": {
+    "judul": "Portal Admin · Izin bayar dan plafon Tempo cabang",
+    "file": "admin-cabang.png",
+    "lebar": 874,
+    "tinggi": 559,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cara pembayaran yang diizinkan",
+        "penjelasan": "Aktifkan Transfer, Deposit, dan/atau Tempo sesuai kesepakatan cabang. Cabang memilih satu cara saat mengirim pesanan.",
+        "x": 2.06,
+        "y": 3.13,
+        "w": 95.88,
+        "h": 44.19
+      },
+      {
+        "nomor": 2,
+        "label": "Tanggal bayar tiap bulan",
+        "penjelasan": "Pilih tanggal 1 sampai 28 untuk jatuh tempo. Perubahan berlaku untuk pesanan berikutnya.",
+        "x": 2.06,
+        "y": 49.82,
+        "w": 95.88,
+        "h": 15.03
+      },
+      {
+        "nomor": 3,
+        "label": "Plafon Tempo bulanan",
+        "penjelasan": "Tentukan batas sisa piutang dan pesanan Tempo yang masih menunggu persetujuan pada bulan yang sama. Kosong atau Rp0 berarti tanpa batas.",
+        "x": 2.06,
+        "y": 67.35,
+        "w": 95.88,
+        "h": 15.03
+      },
+      {
+        "nomor": 4,
+        "label": "Tahan pilihan Tempo",
+        "penjelasan": "Aktifkan bila cabang perlu menyelesaikan tunggakan atau masuk masa tenggang sebelum bisa mengirim pesanan Tempo berikutnya.",
+        "x": 2.06,
+        "y": 86.67,
+        "w": 89.93,
+        "h": 10.02
+      }
+    ]
+  },
+  "katalog": {
+    "file": "katalog-20261206.jpg",
+    "judul": "Portal Cabang · Cari produk dan periksa harga cabang",
+    "lebar": 1028,
+    "tinggi": 470,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cari produk",
+        "penjelasan": "Ketik nama produk di kolom pencarian untuk menemukan produk yang tersedia bagi cabang Anda.",
+        "x": 4.47,
+        "y": 31.49,
+        "w": 91.05,
+        "h": 9.79
+      },
+      {
+        "nomor": 2,
+        "label": "Produk dan harga",
+        "penjelasan": "Cocokkan nama produk dan harga untuk cabang sebelum menambahkannya ke pesanan.",
+        "x": 4.47,
+        "y": 57.87,
+        "w": 10.27,
+        "h": 5.53
+      },
+      {
+        "nomor": 3,
+        "label": "Sertifikat",
+        "penjelasan": "Label ini menandai produk sertifikat. Pesan produk ini secara terpisah dari produk reguler.",
+        "x": 68.55,
+        "y": 58.3,
+        "w": 7.05,
+        "h": 5.53
+      }
+    ]
+  },
+  "pemesanan": {
+    "file": "pemesanan-20261206.jpg",
+    "judul": "Portal Cabang · Isi satu kartu untuk setiap item pesanan",
+    "lebar": 1028,
+    "tinggi": 1010,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Nama instansi",
+        "penjelasan": "Isi nama instansi yang memesan item ini. Setiap baris boleh memakai nama instansi yang berbeda.",
+        "x": 6.13,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 7.13
+      },
+      {
+        "nomor": 2,
+        "label": "Produk",
+        "penjelasan": "Pilih produk untuk baris ini. Rincian harga mengikuti produk dan harga yang berlaku untuk cabang.",
+        "x": 28.21,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 7.13
+      },
+      {
+        "nomor": 3,
+        "label": "Layanan",
+        "penjelasan": "Pilih Regular, Express, atau Super Express. Biaya layanan tambahan berlaku sekali per baris.",
+        "x": 50.29,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 9.31
+      },
+      {
+        "nomor": 4,
+        "label": "Jumlah pcs",
+        "penjelasan": "Tentukan jumlah unit yang dipesan. Total baris akan menyesuaikan jumlah yang Anda isi.",
+        "x": 72.37,
+        "y": 30.99,
+        "w": 21.5,
+        "h": 7.33
+      },
+      {
+        "nomor": 5,
+        "label": "Rincian harga",
+        "penjelasan": "Periksa harga per unit, komponen biaya, dan total tagihan baris sebelum menyimpan.",
+        "x": 6.13,
+        "y": 48.61,
+        "w": 87.74,
+        "h": 7.13
+      },
+      {
+        "nomor": 6,
+        "label": "Tambah baris",
+        "penjelasan": "Tambah baris untuk item atau instansi berikutnya dalam pesanan yang sama.",
+        "x": 4.47,
+        "y": 58.02,
+        "w": 14.87,
+        "h": 4.95
+      },
+      {
+        "nomor": 7,
+        "label": "Simpan draft",
+        "penjelasan": "Simpan isian sebagai draft agar bisa diperiksa atau diubah sebelum dikirim ke Pusat.",
+        "x": 80.78,
+        "y": 86.93,
+        "w": 14.74,
+        "h": 4.95
+      }
+    ]
+  },
+  "admin-pesanan": {
+    "judul": "Portal Admin · Ringkasan, progres, dan detail pesanan",
+    "file": "admin-pesanan.png",
+    "lebar": 1100,
+    "tinggi": 419,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Nomor pesanan",
+        "penjelasan": "Cocokkan nomor pesanan dan nama cabang sebelum mengambil tindakan.",
+        "x": 1.64,
+        "y": 4.3,
+        "w": 16.35,
+        "h": 7.64
+      },
+      {
+        "nomor": 2,
+        "label": "Total pesanan",
+        "penjelasan": "Periksa nominal pesanan dan kondisi verifikasi yang tampil pada ringkasan.",
+        "x": 3.55,
+        "y": 30.55,
+        "w": 22.41,
+        "h": 12.93
+      },
+      {
+        "nomor": 3,
+        "label": "Ke pembayaran dan bukti",
+        "penjelasan": "Lompat ke bagian yang menampilkan metode, nominal, dan berkas bukti.",
+        "x": 3.55,
+        "y": 45.87,
+        "w": 16.78,
+        "h": 10.5
+      },
+      {
+        "nomor": 4,
+        "label": "Progres pesanan",
+        "penjelasan": "Periksa langkah yang sudah diselesaikan dan langkah yang masih memerlukan tindakan.",
+        "x": 1.64,
+        "y": 65.2,
+        "w": 96.73,
+        "h": 14.8
+      },
+      {
+        "nomor": 5,
+        "label": "Tab detail",
+        "penjelasan": "Pilih Rincian untuk item, Dokumen untuk berkas, Riwayat untuk jejak perubahan, atau Email untuk status pengiriman.",
+        "x": 1.73,
+        "y": 84.05,
+        "w": 59.58,
+        "h": 11.69
+      }
+    ]
+  },
+  "kirim-transfer": {
+    "file": "kirim-transfer-20261206.jpg",
+    "judul": "Portal Cabang · Kirim pesanan dengan bukti Transfer",
+    "lebar": 560,
+    "tinggi": 704,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pilih Transfer",
+        "penjelasan": "Pilih Transfer jika pesanan akan dibayar dengan transfer bank dan bukti pembayarannya siap diunggah.",
+        "x": 5.54,
+        "y": 31.89,
+        "w": 88.93,
+        "h": 9.61
+      },
+      {
+        "nomor": 2,
+        "label": "Harga dan item dikunci setelah dikirim",
+        "penjelasan": "Periksa item dan harga sebelum mengirim. Keduanya dikunci setelah pesanan dikirim.",
+        "x": 10.71,
+        "y": 11.39,
+        "w": 83.57,
+        "h": 8.54
+      },
+      {
+        "nomor": 3,
+        "label": "Lampirkan bukti",
+        "penjelasan": "Pilih bukti transfer JPG, PNG, atau PDF. Lampirkan bukti untuk setiap transfer bila pembayarannya lebih dari sekali.",
+        "x": 3.21,
+        "y": 75.09,
+        "w": 93.57,
+        "h": 12.81
+      },
+      {
+        "nomor": 4,
+        "label": "Kirim pesanan",
+        "penjelasan": "Tekan Kirim pesanan untuk mengajukan pesanan dan bukti kepada admin Pusat.",
+        "x": 68.5,
+        "y": 91.17,
+        "w": 28.28,
+        "h": 6.55
+      }
+    ]
+  },
+  "admin-verifikasi": {
+    "judul": "Portal Admin · Cocokkan bukti dan verifikasi transfer",
+    "file": "admin-verifikasi.png",
+    "lebar": 560,
+    "tinggi": 851,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Rekening efektif per bukti",
+        "penjelasan": "Cocokkan rekening yang tercantum pada bukti dengan daftar rekening efektif cabang.",
+        "x": 35.54,
+        "y": 27.79,
+        "w": 28.93,
+        "h": 4.7
+      },
+      {
+        "nomor": 2,
+        "label": "Keputusan",
+        "penjelasan": "Setujui pembayaran yang sesuai. Pilih Tandai perlu review dan beri alasan bila bukti perlu diperbaiki.",
+        "x": 3.75,
+        "y": 42.6,
+        "w": 92.5,
+        "h": 11.75
+      },
+      {
+        "nomor": 3,
+        "label": "Nominal di bukti transfer",
+        "penjelasan": "Isi nominal yang terbaca pada bukti setelah diperiksa. Gunakan rincian per bukti jika perlu memisahkan bagian yang dialokasikan dan kelebihan.",
+        "x": 3.75,
+        "y": 56.23,
+        "w": 92.5,
+        "h": 11.75
+      },
+      {
+        "nomor": 4,
+        "label": "Setujui & selesaikan",
+        "penjelasan": "Konfirmasi setelah dana dan tujuan cocok serta total pesanan terpenuhi.",
+        "x": 67.14,
+        "y": 93.01,
+        "w": 29.11,
+        "h": 4.7
+      }
+    ]
+  },
+  "deposit": {
+    "file": "deposit-20261206.jpg",
+    "judul": "Portal Cabang · Saldo, formulir top-up, dan mutasi Deposit",
+    "lebar": 1028,
+    "tinggi": 1034,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Saldo tersedia",
+        "penjelasan": "Cek saldo yang sudah bisa digunakan. Top-up yang menunggu verifikasi belum menambah angka ini.",
+        "x": 2.43,
+        "y": 10.15,
+        "w": 46.98,
+        "h": 19.82
+      },
+      {
+        "nomor": 2,
+        "label": "Formulir top-up",
+        "penjelasan": "Jika tersedia untuk cabang, pilih rekening, isi nominal sesuai transfer, lalu lampirkan bukti dan kirim top-up.",
+        "x": 50.58,
+        "y": 10.15,
+        "w": 46.98,
+        "h": 34.62
+      },
+      {
+        "nomor": 3,
+        "label": "Riwayat top-up",
+        "penjelasan": "Periksa apakah top-up masih diperiksa, sudah masuk saldo, atau ditolak. Baca alasan jika pengajuan ditolak.",
+        "x": 2.43,
+        "y": 45.94,
+        "w": 95.14,
+        "h": 26.98
+      },
+      {
+        "nomor": 4,
+        "label": "Mutasi saldo",
+        "penjelasan": "Cocokkan saldo masuk dan keluar, termasuk pemakaian Deposit dan kredit dari kelebihan pembayaran.",
+        "x": 2.43,
+        "y": 74.08,
+        "w": 95.14,
+        "h": 21.57
+      }
+    ]
+  },
+  "admin-topup": {
+    "judul": "Portal Admin · Verifikasi top-up Deposit",
+    "file": "admin-topup.png",
+    "lebar": 560,
+    "tinggi": 365,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Nominal kredit final",
+        "penjelasan": "Setelah bukti diperiksa, isi jumlah Rupiah yang benar-benar akan masuk saldo cabang.",
+        "x": 3.75,
+        "y": 28.63,
+        "w": 92.5,
+        "h": 16.99
+      },
+      {
+        "nomor": 2,
+        "label": "Alasan",
+        "penjelasan": "Jelaskan selisih bila jumlah yang disetujui berbeda dari pengajuan.",
+        "x": 3.75,
+        "y": 50,
+        "w": 92.5,
+        "h": 25.75
+      },
+      {
+        "nomor": 3,
+        "label": "Simpan keputusan",
+        "penjelasan": "Superadmin menekan tombol ini untuk mengkredit saldo sesuai nominal final.",
+        "x": 68.61,
+        "y": 83.7,
+        "w": 27.64,
+        "h": 10.96
+      }
+    ]
+  },
+  "kirim-tempo": {
+    "file": "kirim-tempo-20261206.jpg",
+    "judul": "Portal Cabang · Kirim Tempo dengan pilihan Deposit awal",
+    "lebar": 560,
+    "tinggi": 732,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pilih Tempo",
+        "penjelasan": "Pilih Tempo jika pesanan akan ditagihkan setelah disetujui admin Pusat.",
+        "x": 5.54,
+        "y": 49.69,
+        "w": 88.93,
+        "h": 9.24
+      },
+      {
+        "nomor": 2,
+        "label": "Deposit awal opsional",
+        "penjelasan": "Isi bagian yang ingin dibayar lebih dulu dengan Deposit. Kosongkan jika seluruh nominal akan masuk Tempo.",
+        "x": 5.89,
+        "y": 63.86,
+        "w": 88.21,
+        "h": 12.32
+      },
+      {
+        "nomor": 3,
+        "label": "Sisa yang masuk Tempo",
+        "penjelasan": "Periksa nominal yang akan masuk Tagihan setelah potongan Deposit awal, jika diisi.",
+        "x": 5.89,
+        "y": 76.18,
+        "w": 88.21,
+        "h": 3.56
+      },
+      {
+        "nomor": 4,
+        "label": "Sisa plafon bulan ini",
+        "penjelasan": "Bandingkan sisa yang masuk Tempo dengan plafon bulan ini. Sesuaikan nominal atau pilih cara bayar lain jika melebihi plafon.",
+        "x": 5.89,
+        "y": 79.74,
+        "w": 88.21,
+        "h": 3.56
+      }
+    ]
+  },
+  "bayar-gabungan": {
+    "file": "bayar-gabungan-20261206.jpg",
+    "judul": "Portal Cabang · Lunasi tagihan dengan Deposit dan Transfer",
+    "lebar": 477,
+    "tinggi": 570,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cara bayar",
+        "penjelasan": "Pilih Deposit + Transfer jika sebagian pembayaran diambil dari saldo dan sisanya dibayar lewat bank.",
+        "x": 3.77,
+        "y": 16.84,
+        "w": 92.45,
+        "h": 12.63
+      },
+      {
+        "nomor": 2,
+        "label": "Nominal dari Deposit dan saldo tersedia",
+        "penjelasan": "Isi bagian yang dibayar dari saldo sesuai batas yang tampil. Nominal ini dicadangkan selama bukti transfer diperiksa.",
+        "x": 3.77,
+        "y": 30.53,
+        "w": 92.45,
+        "h": 16.49
+      },
+      {
+        "nomor": 3,
+        "label": "Nominal dan rekening tujuan",
+        "penjelasan": "Isi hanya nominal yang ditransfer lewat bank, lalu pilih rekening yang menerima dana transfer tersebut.",
+        "x": 3.77,
+        "y": 57.54,
+        "w": 92.45,
+        "h": 12.63
+      },
+      {
+        "nomor": 4,
+        "label": "Bukti transfer",
+        "penjelasan": "Lampirkan bukti transfer untuk nominal pada penanda 3. Gunakan JPG, PNG, atau PDF maksimal 10 MB.",
+        "x": 3.77,
+        "y": 71.23,
+        "w": 92.45,
+        "h": 15.79
+      },
+      {
+        "nomor": 5,
+        "label": "Kirim pembayaran",
+        "penjelasan": "Tekan Ajukan pelunasan. Cek Riwayat pelunasan untuk status pemeriksaan. Deposit yang tidak terpakai kembali ke saldo tersedia.",
+        "x": 3.77,
+        "y": 88.07,
+        "w": 32.99,
+        "h": 8.77
+      }
+    ]
+  },
+  "admin-pelunasan": {
+    "judul": "Portal Admin · Periksa dan alokasikan pelunasan Tempo",
+    "file": "admin-pelunasan.png",
+    "lebar": 1058,
+    "tinggi": 197,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Deposit dicadangkan",
+        "penjelasan": "Periksa bagian saldo yang menunggu hasil verifikasi. Cadangan yang tidak dipakai kembali ke saldo tersedia.",
+        "x": 26.23,
+        "y": 16.95,
+        "w": 22.83,
+        "h": 21.32
+      },
+      {
+        "nomor": 2,
+        "label": "Lihat bukti",
+        "penjelasan": "Cocokkan rekening penerima dan nominal transfer dengan dana yang diterima.",
+        "x": 1.7,
+        "y": 68.73,
+        "w": 9.44,
+        "h": 22.34
+      },
+      {
+        "nomor": 3,
+        "label": "Nominal terverifikasi",
+        "penjelasan": "Masukkan jumlah transfer yang benar-benar diterima. Saldo Deposit sudah tampil pada rincian pengajuan.",
+        "x": 52.93,
+        "y": 8.98,
+        "w": 45.37,
+        "h": 33.5
+      },
+      {
+        "nomor": 4,
+        "label": "Verifikasi dan alokasikan",
+        "penjelasan": "Terapkan dana ke invoice terlama. Verifikasi yang menimbulkan kelebihan transfer memerlukan Superadmin.",
+        "x": 52.93,
+        "y": 47.56,
+        "w": 18.26,
+        "h": 22.34
+      },
+      {
+        "nomor": 5,
+        "label": "Tolak bukti",
+        "penjelasan": "Isi alasan penolakan. Jika ada cadangan Deposit, saldo dikembalikan ke cabang.",
+        "x": 71.95,
+        "y": 47.56,
+        "w": 9.66,
+        "h": 22.34
+      }
+    ]
+  },
+  "admin-dokumen": {
+    "judul": "Portal Admin · Dokumen dan versi invoice",
+    "file": "admin-dokumen.png",
+    "lebar": 1100,
+    "tinggi": 688,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Revisi invoice",
+        "penjelasan": "Buka editor koreksi bila status pesanan dan peran Anda mengizinkan.",
+        "x": 85.27,
+        "y": 2.62,
+        "w": 13.1,
+        "h": 6.4
+      },
+      {
+        "nomor": 2,
+        "label": "Tab Dokumen",
+        "penjelasan": "Lihat invoice dan Surat Jalan, termasuk nomor, versi, dan status kesiapan.",
+        "x": 16.8,
+        "y": 53.95,
+        "w": 14.71,
+        "h": 6.98
+      },
+      {
+        "nomor": 3,
+        "label": "Unduh dokumen",
+        "penjelasan": "Ambil berkas yang sudah siap. Pilih baris versi yang diperlukan jika sudah ada revisi.",
+        "x": 50.58,
+        "y": 71.83,
+        "w": 8.91,
+        "h": 6.4
+      }
+    ]
+  },
+  "admin-revisi": {
+    "judul": "Portal Admin · Periksa estimasi dan ubah item invoice",
+    "file": "admin-revisi.png",
+    "lebar": 874,
+    "tinggi": 557,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Versi dan estimasi",
+        "penjelasan": "Bandingkan total saat ini, estimasi total baru, dan selisih. Sistem menghitung total final saat disimpan.",
+        "x": 2.06,
+        "y": 3.28,
+        "w": 95.88,
+        "h": 34.56
+      },
+      {
+        "nomor": 2,
+        "label": "Jumlah per item",
+        "penjelasan": "Koreksi jumlah pesanan yang disepakati. Periksa perubahan estimasi setelah mengedit.",
+        "x": 32.39,
+        "y": 66.83,
+        "w": 12.78,
+        "h": 7.9
+      },
+      {
+        "nomor": 3,
+        "label": "Harga satuan",
+        "penjelasan": "Isi harga per unit sesuai koreksi. Pastikan produk dan instansi yang diubah sudah benar.",
+        "x": 46.31,
+        "y": 66.83,
+        "w": 21.3,
+        "h": 7.9
+      },
+      {
+        "nomor": 4,
+        "label": "Tambah baris",
+        "penjelasan": "Pilih produk di bagian Tambah produk, lalu masukkan ke daftar item invoice baru.",
+        "x": 81.6,
+        "y": 88.82,
+        "w": 16.34,
+        "h": 7.9
+      }
+    ]
+  },
+  "admin-simpan-revisi": {
+    "judul": "Portal Admin · Isi alasan dan simpan revisi",
+    "file": "admin-simpan-revisi.png",
+    "lebar": 874,
+    "tinggi": 359,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Alasan revisi",
+        "penjelasan": "Jelaskan koreksi yang dilakukan. Alasan tersimpan pada riwayat pesanan dan log audit.",
+        "x": 2.06,
+        "y": 5.08,
+        "w": 95.88,
+        "h": 32.31
+      },
+      {
+        "nomor": 2,
+        "label": "Catatan revisi",
+        "penjelasan": "Isi konteks tambahan bila diperlukan.",
+        "x": 2.06,
+        "y": 40.74,
+        "w": 95.88,
+        "h": 26.18
+      },
+      {
+        "nomor": 3,
+        "label": "Simpan revisi",
+        "penjelasan": "Terbitkan versi baru dengan nomor invoice yang sama. Versi sebelumnya tetap tersedia di tab Dokumen.",
+        "x": 84.36,
+        "y": 83.77,
+        "w": 13.58,
+        "h": 11.14
+      }
+    ]
+  },
+  "admin-reporting": {
+    "judul": "Portal Admin · Filter item pesanan dan ekspor Excel",
+    "file": "admin-reporting.png",
+    "lebar": 1058,
+    "tinggi": 196,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Periode laporan",
+        "penjelasan": "Isi tanggal awal dan akhir untuk membatasi item yang ditampilkan.",
+        "x": 1.7,
+        "y": 9.18,
+        "w": 18.41,
+        "h": 31.63
+      },
+      {
+        "nomor": 2,
+        "label": "Cabang",
+        "penjelasan": "Pilih satu cabang atau Semua cabang. Gunakan Status jika ingin membatasi kondisi pesanan.",
+        "x": 40.79,
+        "y": 9.18,
+        "w": 18.41,
+        "h": 31.63
+      },
+      {
+        "nomor": 3,
+        "label": "Terapkan filter",
+        "penjelasan": "Perbarui hasil dan periksa jumlah baris serta total sebelum ekspor.",
+        "x": 79.89,
+        "y": 20.41,
+        "w": 18.41,
+        "h": 20.41
+      },
+      {
+        "nomor": 4,
+        "label": "Ekspor Excel",
+        "penjelasan": "Buat berkas sesuai filter yang diterapkan. Setelah selesai, tombol Unduh Excel tampil.",
+        "x": 85.1,
+        "y": 70.41,
+        "w": 13.2,
+        "h": 20.41
+      }
+    ]
+  },
+  "admin-review-transfer": {
+    "judul": "Portal Admin · Tandai bukti pesanan perlu review",
+    "file": "admin-review-transfer.png",
+    "lebar": 554,
+    "tinggi": 866,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Keputusan",
+        "penjelasan": "Pilih Tandai perlu review bila bukti pesanan perlu diperiksa ulang.",
+        "x": 3.25,
+        "y": 34.7,
+        "w": 93.5,
+        "h": 11.55
+      },
+      {
+        "nomor": 2,
+        "label": "Alasan review",
+        "penjelasan": "Pilih alasan yang sesuai dengan hasil pemeriksaan dana dan bukti.",
+        "x": 3.25,
+        "y": 67.49,
+        "w": 93.5,
+        "h": 7.16
+      },
+      {
+        "nomor": 3,
+        "label": "Catatan verifikasi",
+        "penjelasan": "Tambahkan konteks bila perlu. Catatan bisa dilihat pada log verifikasi dan riwayat pesanan.",
+        "x": 3.25,
+        "y": 76.5,
+        "w": 93.5,
+        "h": 13.39
+      },
+      {
+        "nomor": 4,
+        "label": "Tandai perlu review",
+        "penjelasan": "Simpan alasan. Pesanan tetap menunggu verifikasi dan saldo Deposit tetap sama.",
+        "x": 68.13,
+        "y": 93.24,
+        "w": 28.62,
+        "h": 4.62
+      }
+    ]
+  },
+  "admin-batalkan-deposit": {
+    "judul": "Portal Admin · Kembalikan alokasi Deposit ke saldo cabang",
+    "file": "admin-batalkan-deposit.png",
+    "lebar": 560,
+    "tinggi": 331,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Nominal dibatalkan",
+        "penjelasan": "Isi jumlah yang dikembalikan. Batasnya adalah nominal yang masih aktif pada alokasi tersebut.",
+        "x": 3.75,
+        "y": 21.3,
+        "w": 92.5,
+        "h": 18.73
+      },
+      {
+        "nomor": 2,
+        "label": "Alasan",
+        "penjelasan": "Catat penyebab koreksi alokasi yang sudah dikonfirmasi.",
+        "x": 3.75,
+        "y": 44.86,
+        "w": 92.5,
+        "h": 28.4
+      },
+      {
+        "nomor": 3,
+        "label": "Batalkan pemakaian",
+        "penjelasan": "Pada contoh Rp50.000 kembali ke saldo cabang dan sisa tagihan pesanan bertambah Rp50.000.",
+        "x": 66.58,
+        "y": 82.02,
+        "w": 29.67,
+        "h": 12.08
+      }
+    ]
+  },
+  "admin-alihkan-tempo": {
+    "judul": "Portal Admin · Alihkan sisa pembayaran ke Tempo",
+    "file": "admin-alihkan-tempo.png",
+    "lebar": 880,
+    "tinggi": 534,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Nominal terverifikasi",
+        "penjelasan": "Isi hanya transfer yang sudah dicocokkan dengan dana masuk.",
+        "x": 4.03,
+        "y": 29.04,
+        "w": 45.28,
+        "h": 11.61
+      },
+      {
+        "nomor": 2,
+        "label": "Rekening tujuan",
+        "penjelasan": "Pastikan rekening sama dengan rekening penerima pada bukti.",
+        "x": 50.68,
+        "y": 29.04,
+        "w": 45.28,
+        "h": 11.61
+      },
+      {
+        "nomor": 3,
+        "label": "Sisa yang masuk Tempo",
+        "penjelasan": "Contoh Rp550.000 dikurangi Deposit Rp200.000 dan transfer Rp150.000. Piutang baru Rp200.000.",
+        "x": 2.39,
+        "y": 52.4,
+        "w": 95.23,
+        "h": 3.75
+      },
+      {
+        "nomor": 4,
+        "label": "Alasan pengalihan",
+        "penjelasan": "Tuliskan kesepakatan atau alasan yang mendasari pengalihan.",
+        "x": 2.39,
+        "y": 59.14,
+        "w": 95.23,
+        "h": 17.6
+      },
+      {
+        "nomor": 5,
+        "label": "Konfirmasi pemeriksaan",
+        "penjelasan": "Centang setelah dana masuk dan nilai sisa Tempo telah diperiksa.",
+        "x": 2.39,
+        "y": 79.74,
+        "w": 95.23,
+        "h": 3.75
+      },
+      {
+        "nomor": 6,
+        "label": "Setujui Tempo",
+        "penjelasan": "Superadmin menyetujui pesanan dan mencatat sisa yang dialihkan sebagai piutang Tempo.",
+        "x": 83.36,
+        "y": 88.92,
+        "w": 14.26,
+        "h": 7.49
+      }
+    ]
+  },
+  "admin-tolak-pelunasan": {
+    "judul": "Portal Admin · Tolak bukti pelunasan Tempo",
+    "file": "admin-tolak-pelunasan.png",
+    "lebar": 560,
+    "tinggi": 305,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cabang dan nominal",
+        "penjelasan": "Cocokkan cabang dan nominal pengajuan pelunasan yang akan ditolak.",
+        "x": 3.75,
+        "y": 25.74,
+        "w": 92.5,
+        "h": 6.56
+      },
+      {
+        "nomor": 2,
+        "label": "Alasan penolakan",
+        "penjelasan": "Jelaskan apa yang perlu dikoreksi cabang sebelum mengajukan pelunasan kembali.",
+        "x": 3.75,
+        "y": 35.57,
+        "w": 92.5,
+        "h": 34.1
+      },
+      {
+        "nomor": 3,
+        "label": "Tolak bukti",
+        "penjelasan": "Tagihan tetap bersisa. Jika pengajuan memakai Deposit + Transfer, cadangan Deposit kembali ke saldo tersedia.",
+        "x": 78.01,
+        "y": 79.18,
+        "w": 18.24,
+        "h": 14.43
+      }
+    ]
+  },
+  "admin-rekening-efektif": {
+    "judul": "Portal Admin · Tetapkan rekening tujuan efektif",
+    "file": "admin-rekening-efektif.png",
+    "lebar": 880,
+    "tinggi": 349,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Pilihan rekening",
+        "penjelasan": "Centang rekening aktif yang boleh dipakai cabang untuk transfer.",
+        "x": 4.2,
+        "y": 50.21,
+        "w": 1.48,
+        "h": 3.72
+      },
+      {
+        "nomor": 2,
+        "label": "Status Efektif",
+        "penjelasan": "Periksa status Efektif dengan membuka kembali daftar setelah menyimpan.",
+        "x": 77.37,
+        "y": 48.78,
+        "w": 6.16,
+        "h": 6.88
+      },
+      {
+        "nomor": 3,
+        "label": "Simpan assignment",
+        "penjelasan": "Simpan pilihan rekening untuk cabang yang terlihat pada judul dialog.",
+        "x": 79.2,
+        "y": 82.95,
+        "w": 18.41,
+        "h": 11.46
+      }
+    ]
+  },
+  "admin-token-registrasi": {
+    "judul": "Portal Admin · Buat dan salin token registrasi cabang",
+    "file": "admin-token-registrasi.png",
+    "lebar": 874,
+    "tinggi": 333,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Status akun cabang",
+        "penjelasan": "Token tersedia untuk cabang aktif yang belum punya akun dan identitasnya sudah lengkap.",
+        "x": 22.7,
+        "y": 10.21,
+        "w": 12.56,
+        "h": 7.81
+      },
+      {
+        "nomor": 2,
+        "label": "Token registrasi",
+        "penjelasan": "Nilai lengkap hanya ditampilkan setelah token dibuat. Periksa waktu kedaluwarsanya.",
+        "x": 3.89,
+        "y": 27.03,
+        "w": 92.22,
+        "h": 12.01
+      },
+      {
+        "nomor": 3,
+        "label": "Salin",
+        "penjelasan": "Salin token sebelum menutup dialog dan kirim lewat jalur resmi.",
+        "x": 3.89,
+        "y": 41.44,
+        "w": 9.85,
+        "h": 12.01
+      },
+      {
+        "nomor": 4,
+        "label": "Buat token baru",
+        "penjelasan": "Gunakan saat perlu mengganti token. Token sebelumnya langsung kehilangan masa berlaku.",
+        "x": 3.89,
+        "y": 77.78,
+        "w": 18.35,
+        "h": 12.01
+      }
+    ]
+  },
+  "admin-harga-cabang": {
+    "judul": "Portal Admin · Atur harga produk per cabang",
+    "file": "admin-harga-cabang.png",
+    "lebar": 560,
+    "tinggi": 381,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cabang",
+        "penjelasan": "Pastikan nama cabang dan produk sesuai dengan sel matriks yang dipilih.",
+        "x": 3.75,
+        "y": 18.5,
+        "w": 92.5,
+        "h": 4.72
+      },
+      {
+        "nomor": 2,
+        "label": "Komponen tarif",
+        "penjelasan": "Isi Harga Jual Dasar, persentase PI, dan biaya supervisi (SPV).",
+        "x": 3.75,
+        "y": 26.9,
+        "w": 92.5,
+        "h": 22.05
+      },
+      {
+        "nomor": 3,
+        "label": "Tarif per item",
+        "penjelasan": "Cocokkan hasil hitung dengan harga per item yang disepakati.",
+        "x": 3.75,
+        "y": 52.62,
+        "w": 92.5,
+        "h": 24.15
+      },
+      {
+        "nomor": 4,
+        "label": "Simpan",
+        "penjelasan": "Simpan tarif untuk produk dan cabang ini. Pesanan yang sudah dikirim memakai harga saat pemesanan.",
+        "x": 81.78,
+        "y": 84.38,
+        "w": 14.47,
+        "h": 10.5
+      }
+    ]
+  },
+  "admin-undang-admin": {
+    "judul": "Portal Admin · Undang admin baru",
+    "file": "admin-undang-admin.png",
+    "lebar": 560,
+    "tinggi": 540,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Nama pengguna",
+        "penjelasan": "Isi nama yang akan tampil pada akun dan log aktivitas.",
+        "x": 3.75,
+        "y": 13.15,
+        "w": 92.5,
+        "h": 11.48
+      },
+      {
+        "nomor": 2,
+        "label": "Email",
+        "penjelasan": "Pastikan alamat penerima benar. Tautan untuk membuat kata sandi dikirim ke alamat ini.",
+        "x": 3.75,
+        "y": 27.22,
+        "w": 92.5,
+        "h": 15.56
+      },
+      {
+        "nomor": 3,
+        "label": "Role",
+        "penjelasan": "Pilih Manager untuk operasional atau Superadmin jika membutuhkan akses administrasi penuh.",
+        "x": 3.75,
+        "y": 45.37,
+        "w": 92.5,
+        "h": 11.48
+      },
+      {
+        "nomor": 4,
+        "label": "Notifikasi invoice",
+        "penjelasan": "Aktifkan jika admin perlu menerima salinan invoice.",
+        "x": 89.11,
+        "y": 62.59,
+        "w": 7.14,
+        "h": 4.44
+      },
+      {
+        "nomor": 5,
+        "label": "Notifikasi Surat Jalan",
+        "penjelasan": "Aktifkan jika admin perlu menerima PDF dan Excel Surat Jalan.",
+        "x": 89.11,
+        "y": 76.11,
+        "w": 7.14,
+        "h": 4.44
+      },
+      {
+        "nomor": 6,
+        "label": "Kirim undangan",
+        "penjelasan": "Kirim tautan aktivasi setelah nama, email, dan peran diperiksa.",
+        "x": 72.29,
+        "y": 89.07,
+        "w": 23.96,
+        "h": 7.41
+      }
+    ]
+  },
+  "admin-invoice-belum-terbit": {
+    "judul": "Portal Admin · Periksa invoice yang belum terbit",
+    "file": "admin-invoice-belum-terbit.png",
+    "lebar": 691,
+    "tinggi": 261,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Dokumen",
+        "penjelasan": "Buka tab ini pada pesanan Selesai atau Tempo yang sudah Disetujui.",
+        "x": 26.6,
+        "y": 6.97,
+        "w": 23.42,
+        "h": 18.39
+      },
+      {
+        "nomor": 2,
+        "label": "Status penerbitan",
+        "penjelasan": "Jika koneksi terputus seperti pada contoh, pembuatan berkas tetap berjalan di latar belakang.",
+        "x": 7.53,
+        "y": 59.08,
+        "w": 2.6,
+        "h": 6.9
+      },
+      {
+        "nomor": 3,
+        "label": "Muat ulang status",
+        "penjelasan": "Segarkan daftar untuk memeriksa apakah berkas versi berjalan sudah siap.",
+        "x": 33.33,
+        "y": 65.59,
+        "w": 20.18,
+        "h": 15.33
+      },
+      {
+        "nomor": 4,
+        "label": "Buat dokumen",
+        "penjelasan": "Gunakan jika berkas versi berjalan masih belum tersedia.",
+        "x": 72.51,
+        "y": 33.41,
+        "w": 22.04,
+        "h": 15.33
+      }
+    ]
+  },
+  "admin-email-gagal": {
+    "judul": "Portal Admin · Periksa dan kirim ulang email gagal",
+    "file": "admin-email-gagal.png",
+    "lebar": 691,
+    "tinggi": 261,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Email",
+        "penjelasan": "Buka riwayat pengiriman pada pesanan yang bersangkutan.",
+        "x": 73.44,
+        "y": 6.97,
+        "w": 23.42,
+        "h": 18.39
+      },
+      {
+        "nomor": 2,
+        "label": "Status failed",
+        "penjelasan": "Pastikan jenis email yang gagal, misalnya Invoice ke cabang.",
+        "x": 87.53,
+        "y": 47.2,
+        "w": 7.02,
+        "h": 9.2
+      },
+      {
+        "nomor": 3,
+        "label": "Penerima dan percobaan",
+        "penjelasan": "Periksa alamat tujuan serta jumlah percobaan yang sudah dilakukan.",
+        "x": 5.5,
+        "y": 56.39,
+        "w": 89.05,
+        "h": 6.9
+      },
+      {
+        "nomor": 4,
+        "label": "Pesan galat",
+        "penjelasan": "Gunakan pesan ini untuk mencari penyebab kegagalan sebelum mencoba ulang.",
+        "x": 5.5,
+        "y": 63.29,
+        "w": 89.05,
+        "h": 6.9
+      },
+      {
+        "nomor": 5,
+        "label": "Kirim ulang",
+        "penjelasan": "Ulangi pengiriman untuk jenis email tersebut, lalu pantau status sent.",
+        "x": 5.5,
+        "y": 70.19,
+        "w": 15.01,
+        "h": 15.33
+      }
+    ]
+  },
+  "admin-koreksi-transfer": {
+    "judul": "Portal Admin · Koreksi tanggal dan nominal transfer",
+    "file": "admin-koreksi-transfer.png",
+    "lebar": 560,
+    "tinggi": 385,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Tanggal transfer",
+        "penjelasan": "Gunakan tanggal yang tercantum pada bukti atau catatan penerimaan bank.",
+        "x": 3.75,
+        "y": 27.14,
+        "w": 92.5,
+        "h": 16.1
+      },
+      {
+        "nomor": 2,
+        "label": "Nominal transfer",
+        "penjelasan": "Isi nilai transfer yang benar untuk laporan.",
+        "x": 3.75,
+        "y": 47.4,
+        "w": 92.5,
+        "h": 16.1
+      },
+      {
+        "nomor": 3,
+        "label": "Simpan koreksi",
+        "penjelasan": "Perubahan berlaku pada Riwayat Transfer dan ekspor Excel. Nilai sebelumnya tercatat di riwayat.",
+        "x": 72.57,
+        "y": 84.55,
+        "w": 23.68,
+        "h": 10.39
+      }
+    ]
+  },
+  "admin-riwayat-koreksi": {
+    "judul": "Portal Admin · Baca nilai sebelum dan sesudah koreksi",
+    "file": "admin-riwayat-koreksi.png",
+    "lebar": 880,
+    "tinggi": 299,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Cabang dan bukti",
+        "penjelasan": "Cocokkan nama cabang dan lampiran yang sedang ditelusuri.",
+        "x": 2.39,
+        "y": 23.58,
+        "w": 95.23,
+        "h": 6.02
+      },
+      {
+        "nomor": 2,
+        "label": "Aktor",
+        "penjelasan": "Periksa siapa yang menyimpan koreksi.",
+        "x": 5.11,
+        "y": 39.97,
+        "w": 11.09,
+        "h": 6.02
+      },
+      {
+        "nomor": 3,
+        "label": "Waktu WIB",
+        "penjelasan": "Gunakan waktu koreksi untuk menemukan peristiwa yang sama di Audit log.",
+        "x": 5.11,
+        "y": 46.66,
+        "w": 23.44,
+        "h": 5.35
+      },
+      {
+        "nomor": 4,
+        "label": "Perubahan tanggal",
+        "penjelasan": "Contoh tanggal laporan bergeser dari 4 ke 5 Desember 2026.",
+        "x": 5.11,
+        "y": 52.34,
+        "w": 92.5,
+        "h": 6.69
+      },
+      {
+        "nomor": 5,
+        "label": "Perubahan nominal",
+        "penjelasan": "Contoh nominal laporan diperbaiki dari Rp150.000 menjadi Rp175.000.",
+        "x": 5.11,
+        "y": 59.03,
+        "w": 92.5,
+        "h": 6.69
+      }
+    ]
+  },
+  "admin-audit-koreksi": {
+    "judul": "Portal Admin · Telusuri koreksi di Audit log",
+    "file": "admin-audit-koreksi.png",
+    "lebar": 1058,
+    "tinggi": 669,
+    "penanda": [
+      {
+        "nomor": 1,
+        "label": "Entitas",
+        "penjelasan": "Pilih Riwayat Transfer agar hasil berfokus pada bukti transfer.",
+        "x": 1.7,
+        "y": 2.69,
+        "w": 18.26,
+        "h": 9.27
+      },
+      {
+        "nomor": 2,
+        "label": "Aksi",
+        "penjelasan": "Pilih Ubah. Gunakan filter aktor atau waktu bila hasilnya banyak.",
+        "x": 21.28,
+        "y": 2.69,
+        "w": 18.26,
+        "h": 9.27
+      },
+      {
+        "nomor": 3,
+        "label": "Waktu perubahan",
+        "penjelasan": "Cocokkan waktu dan aktor dengan informasi di Riwayat perubahan.",
+        "x": 1.7,
+        "y": 45.74,
+        "w": 18.84,
+        "h": 7.77
+      },
+      {
+        "nomor": 4,
+        "label": "Lihat diff",
+        "penjelasan": "Klik Lihat diff untuk membuka rincian. Tombol berubah menjadi Sembunyikan saat terbuka.",
+        "x": 79.9,
+        "y": 46.6,
+        "w": 11.51,
+        "h": 5.98
+      },
+      {
+        "nomor": 5,
+        "label": "Sebelum",
+        "penjelasan": "Bandingkan tanggal, nominal, dan nomor revisi sebelum koreksi.",
+        "x": 2.84,
+        "y": 53.59,
+        "w": 94.33,
+        "h": 19.73
+      },
+      {
+        "nomor": 6,
+        "label": "Sesudah",
+        "penjelasan": "Periksa perubahan tanggal dan nominal serta revisi baru pada peristiwa tersebut.",
+        "x": 2.84,
+        "y": 75.41,
+        "w": 94.33,
+        "h": 19.73
+      }
+    ]
+  }
+}

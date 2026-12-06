@@ -21,11 +21,20 @@
 
 .caret {
   margin-left: auto;
-  transition: transform 0.15s;
+  transition: transform var(--motion-feedback, 240ms) var(--motion-ease-enter, ease-out);
 }
 
 .tut[open] .caret {
   transform: rotate(180deg);
+}
+
+.tut[open] .body {
+  animation: reveal var(--motion-page, 280ms) var(--motion-ease-enter, ease-out);
+}
+
+@keyframes reveal {
+  from { opacity: 0.45; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }
 
 .body {

@@ -14,17 +14,18 @@ import (
 
 // createBranchRequest adalah body POST /api/v1/admin/branches (PRD §4.4).
 type createBranchRequest struct {
-	Nama           string `json:"nama" validate:"required,min=2,max=120"`
-	NamaKepala     string `json:"nama_kepala" validate:"omitempty,min=2,max=120"`
-	Email          string `json:"email" validate:"omitempty,email,max=254"`
-	JabatanKepala  string `json:"jabatan_kepala" validate:"omitempty,max=120"`
-	Telepon        string `json:"telepon" validate:"omitempty,max=40"`
-	IsCNC          bool   `json:"is_cnc"`
-	IsTempo        bool   `json:"is_tempo"`
-	AllowTransfer  *bool  `json:"allow_transfer"`
-	TanggalBayar   int    `json:"tanggal_bayar"`
-	TahanBilaTelat bool   `json:"tahan_bila_telat"`
-	PajakIn        bool   `json:"pajak_in"`
+	Nama              string `json:"nama" validate:"required,min=2,max=120"`
+	NamaKepala        string `json:"nama_kepala" validate:"omitempty,min=2,max=120"`
+	Email             string `json:"email" validate:"omitempty,email,max=254"`
+	JabatanKepala     string `json:"jabatan_kepala" validate:"omitempty,max=120"`
+	Telepon           string `json:"telepon" validate:"omitempty,max=40"`
+	IsCNC             bool   `json:"is_cnc"`
+	IsTempo           bool   `json:"is_tempo"`
+	AllowTransfer     *bool  `json:"allow_transfer"`
+	TanggalBayar      int    `json:"tanggal_bayar"`
+	TempoMonthlyLimit int64  `json:"tempo_monthly_limit"`
+	TahanBilaTelat    bool   `json:"tahan_bila_telat"`
+	PajakIn           bool   `json:"pajak_in"`
 	// IsActive kosong berarti aktif (default cabang baru).
 	IsActive *bool `json:"is_active"`
 }
@@ -32,18 +33,19 @@ type createBranchRequest struct {
 // updateBranchRequest adalah body PUT /api/v1/admin/branches/{id}.
 // Semua field opsional: yang dikirim saja yang diubah.
 type updateBranchRequest struct {
-	Nama           *string `json:"nama"`
-	NamaKepala     *string `json:"nama_kepala"`
-	Email          *string `json:"email"`
-	JabatanKepala  *string `json:"jabatan_kepala"`
-	Telepon        *string `json:"telepon"`
-	IsCNC          *bool   `json:"is_cnc"`
-	IsTempo        *bool   `json:"is_tempo"`
-	AllowTransfer  *bool   `json:"allow_transfer"`
-	TanggalBayar   *int    `json:"tanggal_bayar"`
-	TahanBilaTelat *bool   `json:"tahan_bila_telat"`
-	PajakIn        *bool   `json:"pajak_in"`
-	IsActive       *bool   `json:"is_active"`
+	Nama              *string `json:"nama"`
+	NamaKepala        *string `json:"nama_kepala"`
+	Email             *string `json:"email"`
+	JabatanKepala     *string `json:"jabatan_kepala"`
+	Telepon           *string `json:"telepon"`
+	IsCNC             *bool   `json:"is_cnc"`
+	IsTempo           *bool   `json:"is_tempo"`
+	AllowTransfer     *bool   `json:"allow_transfer"`
+	TanggalBayar      *int    `json:"tanggal_bayar"`
+	TempoMonthlyLimit *int64  `json:"tempo_monthly_limit"`
+	TahanBilaTelat    *bool   `json:"tahan_bila_telat"`
+	PajakIn           *bool   `json:"pajak_in"`
+	IsActive          *bool   `json:"is_active"`
 }
 
 // adminBranches adalah master cabang: daftar + filter (PRD §4.4).
@@ -62,6 +64,26 @@ func (a *API) adminBranches(w http.ResponseWriter, r *http.Request) error {
 		return mapDomainErr(err)
 	}
 	httpx.OK(w, data(list))
+	return nil
+}
+
+func (a *API) adminBranchOptions(w http.ResponseWriter, r *http.Request) error {
+	if a.d.Branches == nil {
+		return apierr.New(http.StatusServiceUnavailable, apierr.CodeUnavailable, "Layanan master cabang belum tersedia.")
+	}
+	branches, err := a.d.Branches.List(r.Context(), auth.ActorFrom(r.Context()), branch.Filter{})
+	if err != nil {
+		return mapDomainErr(err)
+	}
+	type option struct {
+		ID   string `json:"id"`
+		Nama string `json:"nama"`
+	}
+	options := make([]option, 0, len(branches))
+	for _, b := range branches {
+		options = append(options, option{ID: b.ID, Nama: b.Nama})
+	}
+	httpx.OK(w, data(options))
 	return nil
 }
 
@@ -88,18 +110,19 @@ func (a *API) adminBranchCreate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	b, err := a.d.Branches.Create(r.Context(), auth.ActorFrom(r.Context()), branch.NewBranch{
-		Nama:           req.Nama,
-		NamaKepala:     req.NamaKepala,
-		Email:          req.Email,
-		JabatanKepala:  req.JabatanKepala,
-		Telepon:        req.Telepon,
-		IsCNC:          req.IsCNC,
-		IsTempo:        req.IsTempo,
-		AllowTransfer:  req.AllowTransfer,
-		TanggalBayar:   req.TanggalBayar,
-		TahanBilaTelat: req.TahanBilaTelat,
-		PajakIn:        req.PajakIn,
-		IsActive:       req.IsActive,
+		Nama:              req.Nama,
+		NamaKepala:        req.NamaKepala,
+		Email:             req.Email,
+		JabatanKepala:     req.JabatanKepala,
+		Telepon:           req.Telepon,
+		IsCNC:             req.IsCNC,
+		IsTempo:           req.IsTempo,
+		AllowTransfer:     req.AllowTransfer,
+		TanggalBayar:      req.TanggalBayar,
+		TempoMonthlyLimit: req.TempoMonthlyLimit,
+		TahanBilaTelat:    req.TahanBilaTelat,
+		PajakIn:           req.PajakIn,
+		IsActive:          req.IsActive,
 	})
 	if err != nil {
 		return mapDomainErr(err)
@@ -120,18 +143,19 @@ func (a *API) adminBranchUpdate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	b, err := a.d.Branches.Update(r.Context(), auth.ActorFrom(r.Context()), chi.URLParam(r, "id"), branch.Patch{
-		Nama:           req.Nama,
-		NamaKepala:     req.NamaKepala,
-		Email:          req.Email,
-		JabatanKepala:  req.JabatanKepala,
-		Telepon:        req.Telepon,
-		IsCNC:          req.IsCNC,
-		IsTempo:        req.IsTempo,
-		AllowTransfer:  req.AllowTransfer,
-		TanggalBayar:   req.TanggalBayar,
-		TahanBilaTelat: req.TahanBilaTelat,
-		PajakIn:        req.PajakIn,
-		IsActive:       req.IsActive,
+		Nama:              req.Nama,
+		NamaKepala:        req.NamaKepala,
+		Email:             req.Email,
+		JabatanKepala:     req.JabatanKepala,
+		Telepon:           req.Telepon,
+		IsCNC:             req.IsCNC,
+		IsTempo:           req.IsTempo,
+		AllowTransfer:     req.AllowTransfer,
+		TanggalBayar:      req.TanggalBayar,
+		TempoMonthlyLimit: req.TempoMonthlyLimit,
+		TahanBilaTelat:    req.TahanBilaTelat,
+		PajakIn:           req.PajakIn,
+		IsActive:          req.IsActive,
 	})
 	if err != nil {
 		return mapDomainErr(err)

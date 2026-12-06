@@ -72,6 +72,10 @@ func loginAccountKey(email string) string { return "akun:" + email }
 // Pembatas laju menghitung percobaan GAGAL per akun DAN per IP; percobaan
 // yang sudah melewati batas ditolak 429 sebelum kata sandi diperiksa.
 func (a *API) login(w http.ResponseWriter, r *http.Request) error {
+	kind, allowed := a.portalAccountKind(r)
+	if !allowed {
+		return apierr.Forbidden("Buka Portal Admin atau Portal Cabang untuk masuk.")
+	}
 	var req loginRequest
 	if err := httpx.DecodeJSON(r, &req); err != nil {
 		return err
@@ -86,13 +90,19 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 
-	issued, err := a.d.Auth.Login(r.Context(), email, req.Password, requestMeta(r))
+	issued, err := a.d.Auth.LoginForPortal(r.Context(), email, req.Password, kind, requestMeta(r))
 	if err != nil {
 		if a.d.LoginLimiter != nil && !errors.Is(err, auth.ErrSessionInvalid) {
 			// Hanya kegagalan yang menambah hitungan; login yang berhasil
 			// tidak boleh memakan jatah percobaan pengguna.
 			a.d.LoginLimiter.Allow(accountKey)
 			a.d.LoginLimiter.Allow(ipKey)
+		}
+		if errors.Is(err, auth.ErrWrongPortal) {
+			if kind == auth.KindAdmin {
+				return apierr.Forbidden("Gunakan akun Admin untuk masuk ke Portal Admin.")
+			}
+			return apierr.Forbidden("Gunakan akun Cabang untuk masuk ke Portal Cabang.")
 		}
 		return mapDomainErr(err)
 	}
@@ -110,8 +120,8 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 
 // logout menangani POST /api/v1/auth/logout (idempoten).
 func (a *API) logout(w http.ResponseWriter, r *http.Request) error {
-	if token := sessionToken(a.d.Config, r); token != "" {
-		_ = a.d.Auth.Logout(r.Context(), token)
+	if auth.ActorFrom(r.Context()).IsAuthenticated() {
+		_ = a.d.Auth.Logout(r.Context(), sessionToken(a.d.Config, r))
 	}
 	http.SetCookie(w, clearSessionCookie(a.d.Config))
 	httpx.NoContent(w)

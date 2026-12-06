@@ -155,6 +155,7 @@ type Line struct {
 	Express           int64  `json:"express"`
 	BeaSPV            int64  `json:"bea_spv"`
 	Subtotal          int64  `json:"subtotal"`
+	NeracaSaldo       int64  `json:"neraca_saldo"`
 	Keterangan        string `json:"keterangan"`
 	Status            string `json:"status"`
 	TanggalVerifikasi string `json:"tanggal_verifikasi,omitempty"`
@@ -191,6 +192,7 @@ type Job struct {
 	FinishedAt  *time.Time `json:"finished_at,omitempty"`
 	// StorageKey hanya hidup di dalam proses (repository <-> service).
 	StorageKey string `json:"-"`
+	BranchID   string `json:"-"`
 }
 
 // SiapDiunduh melaporkan apakah hasil ekspor sudah bisa diunduh.
@@ -210,6 +212,7 @@ type JobRequest struct {
 	DimintaOleh string
 	DimintaNama string
 	Filter      Filter
+	BranchID    string
 }
 
 // Repository memuat baris laporan dan menyimpan pekerjaan ekspor.
@@ -284,7 +287,8 @@ func NewService(repo Repository, store storage.Store, opts ...Option) *Service {
 
 // List mengembalikan satu halaman laporan untuk Superadmin.
 func (s *Service) List(ctx context.Context, actor auth.Actor, f Filter) (Page, error) {
-	if err := bolehSA(actor); err != nil {
+	f, err := scopeReport(actor, f)
+	if err != nil {
 		return Page{}, err
 	}
 	norm, q, err := s.query(f)
@@ -315,7 +319,8 @@ func (s *Service) List(ctx context.Context, actor auth.Actor, f Filter) (Page, e
 // Request membuat pekerjaan ekspor XLSX asinkron dan mengembalikan job-nya
 // beserta filter yang benar-benar dipakai (AP-REP-04: "diminta Superadmin").
 func (s *Service) Request(ctx context.Context, actor auth.Actor, f Filter) (Job, error) {
-	if err := bolehSA(actor); err != nil {
+	f, err := scopeReport(actor, f)
+	if err != nil {
 		return Job{}, err
 	}
 	norm, _, err := s.query(f)
@@ -325,12 +330,17 @@ func (s *Service) Request(ctx context.Context, actor auth.Actor, f Filter) (Job,
 	if err := s.storageSiap(ctx); err != nil {
 		return Job{}, err
 	}
-	job, err := s.repo.InsertJob(ctx, JobRequest{
+	request := JobRequest{
 		Jenis:       JenisOrderLines,
 		DimintaOleh: actor.UserID,
 		DimintaNama: strings.TrimSpace(actor.Nama),
 		Filter:      norm,
-	})
+	}
+	if actor.IsBranch() {
+		request.DimintaOleh = ""
+		request.BranchID = actor.BranchID
+	}
+	job, err := s.repo.InsertJob(ctx, request)
 	if err != nil {
 		return Job{}, err
 	}
@@ -339,26 +349,26 @@ func (s *Service) Request(ctx context.Context, actor auth.Actor, f Filter) (Job,
 
 // Job mengembalikan status satu pekerjaan ekspor (Superadmin saja).
 func (s *Service) Job(ctx context.Context, actor auth.Actor, id string) (Job, error) {
-	if err := bolehSA(actor); err != nil {
+	if _, err := scopeReport(actor, Filter{}); err != nil {
 		return Job{}, err
 	}
 	jobID := strings.TrimSpace(id)
 	if !uuidRe.MatchString(jobID) {
 		return Job{}, ErrNotFound
 	}
-	return s.repo.GetJob(ctx, jobID)
+	job, err := s.repo.GetJob(ctx, jobID)
+	if err != nil {
+		return Job{}, err
+	}
+	if actor.IsBranch() && job.BranchID != actor.BranchID {
+		return Job{}, ErrNotFound
+	}
+	return job, nil
 }
 
 // Download membuat tautan unduh berumur pendek untuk hasil ekspor.
 func (s *Service) Download(ctx context.Context, actor auth.Actor, id string) (Download, error) {
-	if err := bolehSA(actor); err != nil {
-		return Download{}, err
-	}
-	jobID := strings.TrimSpace(id)
-	if !uuidRe.MatchString(jobID) {
-		return Download{}, ErrNotFound
-	}
-	job, err := s.repo.GetJob(ctx, jobID)
+	job, err := s.Job(ctx, actor, id)
 	if err != nil {
 		return Download{}, err
 	}
@@ -403,7 +413,11 @@ func (s *Service) Jalankan(ctx context.Context, jobID string) (Job, error) {
 	if err := s.repo.MarkJobProses(ctx, id); err != nil {
 		return Job{}, err
 	}
-	q, err := queryDariFilter(job.Filter, s.batch)
+	filter := job.Filter
+	if job.BranchID != "" {
+		filter.Cabang = []string{job.BranchID}
+	}
+	q, err := queryDariFilter(filter, s.batch)
 	if err != nil {
 		s.gagal(ctx, id, err)
 		return Job{}, err
@@ -652,11 +666,15 @@ func normCabangID(ids []string) error {
 
 // bolehSA menegakkan PRD §2.1: hanya Superadmin (CapAdminReports) yang boleh
 // menyentuh laporan/ekspor. Manager ditolak FORBIDDEN.
-func bolehSA(actor auth.Actor) error {
-	if !actor.IsAdmin() || !actor.Can(auth.CapAdminReports) {
-		return ErrForbidden
+func scopeReport(actor auth.Actor, f Filter) (Filter, error) {
+	if actor.IsBranch() && uuidRe.MatchString(actor.BranchID) {
+		f.Cabang = []string{actor.BranchID}
+		return f, nil
 	}
-	return nil
+	if actor.IsAdmin() && actor.Can(auth.CapAdminReports) {
+		return f, nil
+	}
+	return Filter{}, ErrForbidden
 }
 
 // StorageKey menyusun kunci object storage hasil ekspor:

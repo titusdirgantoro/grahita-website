@@ -18,6 +18,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -206,6 +207,7 @@ func (r *Repo) GetAdmin(ctx context.Context, id string, emailGagalIDs []string) 
 	if err != nil {
 		return order.AdminDetail{}, fmt.Errorf("query ListOrderLines(admin): %w", err)
 	}
+	slices.SortFunc(lines, func(a, b sqlc.ListOrderLinesRow) int { return strings.Compare(b.ID, a.ID) })
 	out.Lines = make([]order.Line, 0, len(lines))
 	for _, l := range lines {
 		out.Lines = append(out.Lines, order.Line{

@@ -96,6 +96,7 @@ export interface DashboardData {
   harian_pembanding: number;
   komposisi: { reguler: number; cnc: number; sertifikat: number };
   produk_terlaris: ProdukTerlaris[];
+  hasil?: { total: number; harian: TitikTren[]; cabang: PeringkatCabang[] };
 }
 
 /**
@@ -313,6 +314,7 @@ function IsiDashboard({
 
   return (
     <section className={styles.dash}>
+      {data.hasil ? <BagianJumlahHasil hasil={data.hasil} periode={perTeks} /> : null}
       <Card className={styles.c7}>
         <CardHead title={uang ? "Penjualan per bulan" : "Pesanan per bulan"} tools={alat} />
         <div className={styles.kv}>
@@ -449,7 +451,7 @@ function IsiDashboard({
           </div>
           <div>
             <div className={styles.pcHead}>
-              <span className="muted small">Cash and Carry</span>
+              <span className="muted small">Deposit</span>
               <span className={styles.v}>
                 <span className={styles.kpiSm}>{k.cnc}</span>
                 <span className={styles.pillnote}>dibayar deposit</span>
@@ -504,5 +506,72 @@ function IsiDashboard({
         )}
       </Card>
     </section>
+  );
+}
+
+/** Jumlah pcs harian dan peringkat pada periode bisnis yang sama. */
+function BagianJumlahHasil({ hasil, periode }: { hasil: NonNullable<DashboardData["hasil"]>; periode: string }) {
+  const harian = hasil.harian ?? [];
+  const cabang = hasil.cabang ?? [];
+  const maksimum = Math.max(1, ...harian.map((hari) => hari.jumlah));
+  const garisBantu = [...new Set([maksimum, Math.floor(maksimum / 2), 0])];
+  const titik = harian.map((hari, indeks) => ({
+    ...hari,
+    x: harian.length === 1 ? 300 : 76 + (502 * indeks) / (harian.length - 1),
+    y: 120 - (100 * hari.jumlah) / maksimum,
+  }));
+  return (
+    <>
+      <Card className={styles.c7}>
+        <CardHead title="Jumlah Hasil" tools={<span className="muted small">{periode}</span>} />
+        <p className={styles.kpi}>{bilangan(hasil.total)} pcs</p>
+        <p className="muted small">Penjumlahan pcs dari setiap baris produk pada pesanan yang telah dikirim, tanpa kemasan. Grafik mengikuti filter cabang dan periode.</p>
+        {hasil.total > 0 ? (
+          <>
+            <svg viewBox="0 0 600 128" width="100%" role="img" aria-label="Grafik garis jumlah hasil harian dalam pcs">
+              {garisBantu.map((jumlah) => {
+                const y = 120 - (100 * jumlah) / maksimum;
+                return (
+                  <g key={jumlah}>
+                    <text x="66" y={y + 4} textAnchor="end" fill="currentColor" fontSize="18">{bilangan(jumlah)}</text>
+                    <line x1="76" y1={y} x2="578" y2={y} stroke="currentColor" opacity=".25" />
+                  </g>
+                );
+              })}
+              <polyline fill="none" stroke="var(--success)" strokeWidth="3" points={titik.map((t) => `${t.x},${t.y}`).join(" ")} />
+              {titik.length <= 31 ? titik.map((t) => (
+                <circle key={t.kunci} cx={t.x} cy={t.y} r="3" fill="currentColor">
+                  <title>{t.kunci} · {bilangan(t.jumlah)} pcs</title>
+                </circle>
+              )) : null}
+            </svg>
+            <div className={styles.resultDates} aria-hidden="true">
+              <span>{titik[0]?.label}</span>
+              <span>{titik.length > 1 ? titik.at(-1)?.label : null}</span>
+            </div>
+            <details>
+              <summary>Rincian jumlah hasil per tanggal</summary>
+              <ol className={styles.resultDays}>
+                {harian.map((hari) => <li key={hari.kunci}><time dateTime={hari.kunci}>{hari.label}</time> · {bilangan(hari.jumlah)} pcs</li>)}
+              </ol>
+            </details>
+          </>
+        ) : <EmptyState icon="chart-line">Belum ada hasil pada pilihan ini.</EmptyState>}
+      </Card>
+      <Card className={styles.c5}>
+        <CardHead title="10 Cabang dengan Jumlah Hasil Terbanyak" />
+        <p className="muted small">Peringkat semua cabang pada periode terpilih.</p>
+        {cabang.length ? (
+          <ol className={`${styles.rank} ${styles.resultRank}`}>
+            {cabang.map((row, indeks) => (
+              <li key={row.branch_id} className={styles.row}>
+                <span className={styles.nm}>{indeks + 1}. {row.nama}</span>
+                <span className="muted small tabular">{bilangan(row.jumlah)} pcs</span>
+              </li>
+            ))}
+          </ol>
+        ) : <EmptyState icon="storefront">Belum ada hasil yang bisa diperingkat.</EmptyState>}
+      </Card>
+    </>
   );
 }

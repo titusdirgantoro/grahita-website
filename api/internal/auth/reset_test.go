@@ -433,8 +433,8 @@ func TestOwnershipBranchDariSesi(t *testing.T) {
 	if err := cabangB.RequireBranch(""); !errors.Is(err, ErrBranchForbidden) {
 		t.Errorf("branch_id kosong harus ditolak, dapat %v", err)
 	}
-	if err := manager.RequireBranch("br-b"); err != nil {
-		t.Errorf("manager boleh atas nama cabang mana pun: %v", err)
+	if err := manager.RequireBranch("br-b"); !errors.Is(err, ErrBranchForbidden) {
+		t.Errorf("manager tidak memiliki akses master cabang: %v", err)
 	}
 	if Anonymous().OwnsBranch("br-a") {
 		t.Error("anonim tidak boleh memiliki cabang")

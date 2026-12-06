@@ -593,6 +593,7 @@ func runAPI(ctx context.Context, pool *database.Pool, cfg config.Config, logger 
 		Documents:           documentSvc,
 		DocumentEvents:      docEvents,
 		Reports:             reportSvc,
+		Transfers:           &report.TransferService{Repo: reportpg.New(pool)},
 		Users:               usersSvc,
 		Branches:            branchSvc,
 		Bank:                bankSvc,

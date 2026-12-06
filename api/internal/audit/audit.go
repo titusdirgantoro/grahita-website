@@ -38,6 +38,8 @@ const (
 	EntityDepositTopup = "deposit_topup"
 	// EntityDepositAllocation mencatat reversal parsial/penuh alokasi deposit.
 	EntityDepositAllocation = "deposit_allocation"
+	// EntityTransferHistory mencatat koreksi tanggal dan nominal per bukti.
+	EntityTransferHistory = "transfer_history"
 )
 
 // Aksi yang dicatat (kolom audit_logs.action).
@@ -79,7 +81,8 @@ const (
 	ActionBacaBukti = "baca_bukti"
 	// ActionAIAssess mencatat hasil pemeriksaan awal AI yang menunggu
 	// keputusan pembayaran oleh admin.
-	ActionAIAssess = "ai_assess"
+	ActionAIAssess     = "ai_assess"
+	ActionTempoConvert = "tempo_convert"
 	// EntityTutorial mencatat perubahan konten halaman tutorial portal cabang
 	// (F2-27, PRD §3.8) oleh Superadmin: EntityID-nya adalah id topik
 	// (kosong saat dibuat), snapshot Before/After memuat ikon/judul/ringkas/

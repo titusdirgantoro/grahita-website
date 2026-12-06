@@ -14,6 +14,7 @@ var (
 	ErrBranchMismatch            = errors.New("cabang deposit tidak cocok")
 	ErrInsufficientBalance       = errors.New("saldo deposit tidak cukup")
 	ErrExceedsOrder              = errors.New("alokasi deposit melebihi total order")
+	ErrTempoAllocation           = errors.New("alokasi Deposit pesanan Tempo tidak dapat diubah dari settlement biasa")
 	ErrOrderNotSubmitted         = errors.New("order belum submitted")
 	ErrVersionConflict           = errors.New("versi deposit atau order berubah")
 	ErrIdempotencyReused         = errors.New("idempotency key dipakai untuk payload lain")

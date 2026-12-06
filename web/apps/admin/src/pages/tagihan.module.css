@@ -1,15 +1,215 @@
 .sections {
   display: grid;
-  gap: 16px;
+  gap: 20px;
   min-width: 0;
 }
 
-.summary {
-  display: grid;
-  gap: 8px;
-  line-height: 1.5;
+.panel {
+  container-type: inline-size;
+  min-width: 0;
 }
 
-.summary b {
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--line);
+  overflow: clip;
+}
+
+.metrics > div {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  background: var(--surface-sunken);
+}
+
+.metrics dt,
+.aging dt,
+.receiptFacts dt,
+.muted {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.metrics dd,
+.aging dd,
+.receiptFacts dd {
+  margin: 0;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.metrics dd {
+  font-size: clamp(1.2rem, 3cqi, 1.65rem);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.overdue {
+  color: var(--danger-fg);
+}
+
+.aging {
+  margin-top: 16px;
+}
+
+.aging h3 {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.aging dl {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 22px;
+  row-gap: 6px;
+  margin: 0;
+}
+
+.aging dl > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.queue {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.receipt {
+  display: grid;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.receipt:first-child {
+  padding-top: 0;
+}
+
+.receipt:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.receiptDetails,
+.review,
+.rejectForm {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 10px;
+}
+
+.receiptDetails h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.receiptDetails time {
+  margin-top: -6px;
+}
+
+.receiptFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px 18px;
+  margin: 0;
+}
+
+.receiptFacts dd {
+  margin-top: 2px;
+}
+
+.amount {
+  font-weight: 700;
+}
+
+.proof,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.proof > span {
+  min-width: 0;
+}
+
+.review {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.review .moneyInput {
+  min-height: 44px;
+  width: 100%;
+  max-width: 20rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.button {
+  min-height: 44px;
+  height: auto;
+  border-radius: var(--radius-control);
+  white-space: normal;
+}
+
+.button:not(:disabled):active {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.ledger td {
+  overflow-wrap: anywhere;
+}
+
+.ledger :global(.num) {
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--text-muted);
+}
+
+.rejectForm p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+:global([role="dialog"]):has(.rejectForm) :global(button[aria-label="Tutup"]) {
+  width: 44px;
+  height: 44px;
+}
+
+@container (min-width: 49rem) {
+  .receipt {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .review {
+    align-content: center;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    padding: 0 0 0 20px;
+  }
 }

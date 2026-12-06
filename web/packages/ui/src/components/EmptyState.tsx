@@ -16,7 +16,7 @@ export interface EmptyStateProps {
 /** EmptyState meniru `.empty` prototype (blob + ikon + teks + aksi). */
 export function EmptyState({ icon, children, action, className }: EmptyStateProps) {
   return (
-    <div className={cn(styles.empty, className)}>
+    <div className={cn(styles.empty, className)} data-motion="empty">
       <div className={cn(styles.blob, "hatch")}>
         <Icon name={icon} />
       </div>

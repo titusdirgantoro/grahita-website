@@ -71,7 +71,7 @@ type TabCabang = "semua" | "cnc" | "tempo" | "nonaktif";
 
 const TAB: ReadonlyArray<{ value: TabCabang; label: string }> = [
   { value: "semua", label: "Semua" },
-  { value: "cnc", label: "C&C" },
+  { value: "cnc", label: "Deposit" },
   { value: "tempo", label: "Tempo" },
   { value: "nonaktif", label: "Nonaktif" },
 ];
@@ -101,6 +101,7 @@ interface FormCabang {
   is_tempo: boolean;
   allow_transfer: boolean;
   tanggal_bayar: number;
+  tempo_monthly_limit: string;
   tahan_bila_telat: boolean;
   pajak_in: boolean;
   is_active: boolean;
@@ -124,6 +125,7 @@ const CABANG_BARU: FormCabang = {
   is_tempo: false,
   allow_transfer: true,
   tanggal_bayar: 5,
+  tempo_monthly_limit: "",
   tahan_bila_telat: false,
   pajak_in: false,
   is_active: true,
@@ -149,6 +151,9 @@ function validasiForm(f: FormCabang): Record<string, string> {
     err.nama_kepala = "Nama kepala cabang minimal 2 karakter bila diisi.";
   }
   if (f.email.trim() && !POLA_EMAIL.test(f.email.trim())) err.email = "Format email belum benar.";
+  if (f.tempo_monthly_limit && !/^[0-9]{1,15}$/.test(f.tempo_monthly_limit)) {
+    err.tempo_monthly_limit = "Masukkan maksimal 15 digit rupiah bulat.";
+  }
   if (f.is_tempo && (!Number.isInteger(f.tanggal_bayar) || f.tanggal_bayar < 1 || f.tanggal_bayar > 28)) {
     err.tanggal_bayar = "Tanggal bayar harus 1 sampai 28.";
   }
@@ -281,6 +286,7 @@ export function CabangPage() {
       is_tempo: Boolean(row.is_tempo),
       allow_transfer: row.allow_transfer ?? (!row.is_cnc && !row.is_tempo),
       tanggal_bayar: row.tanggal_bayar ?? 5,
+      tempo_monthly_limit: row.tempo_monthly_limit?.toString() ?? "",
       tahan_bila_telat: Boolean(row.tahan_bila_telat),
       pajak_in: Boolean(row.pajak_in),
       is_active: row.is_active,
@@ -335,6 +341,7 @@ export function CabangPage() {
       is_tempo: form.is_tempo,
       allow_transfer: form.allow_transfer,
       tanggal_bayar: form.is_tempo ? form.tanggal_bayar : 0,
+      ...(form.is_tempo ? { tempo_monthly_limit: Number(form.tempo_monthly_limit || 0) } : {}),
       tahan_bila_telat: form.is_tempo && form.tahan_bila_telat,
       pajak_in: form.pajak_in,
       is_active: form.is_active,
@@ -571,7 +578,7 @@ export function CabangPage() {
                       {rekening > 0 ? `${rekening} rekening tujuan` : "Belum ada rekening"}
                     </Badge>
                     {(c.allow_transfer ?? (!c.is_cnc && !c.is_tempo)) ? <Badge tone="neutral">Transfer</Badge> : null}
-                    {c.is_cnc ? <Badge tone="cnc">C&amp;C</Badge> : null}
+                    {c.is_cnc ? <Badge tone="cnc">Deposit</Badge> : null}
                     {c.is_tempo ? <Badge tone="info">Tempo · bayar tanggal {c.tanggal_bayar}</Badge> : null}
                     {c.pajak_in ? <Badge tone="neutral">PI</Badge> : null}
                   </>
@@ -717,8 +724,8 @@ export function CabangPage() {
             <fieldset className={styles.paymentMethods} aria-describedby={errorFields.pembayaran ? "cf-pembayaran-hint cf-pembayaran-error" : "cf-pembayaran-hint"}>
               <legend>Cara pembayaran yang diizinkan</legend>
               <p id="cf-pembayaran-hint" className="muted small">Pilih satu atau lebih. Cabang memilih satu skema untuk setiap pesanan saat mengirim.</p>
-              <SwitchRow checked={form.allow_transfer} onChange={(v) => setForm({ ...form, allow_transfer: v })} label="Transfer di muka" hint="Bukti transfer wajib saat pesanan dikirim." />
-              <SwitchRow checked={form.is_cnc} onChange={(v) => setForm({ ...form, is_cnc: v })} label="Deposit (Cash & Carry)" hint="Saldo deposit digunakan lebih dulu; kekurangannya dibayar transfer." />
+              <SwitchRow checked={form.allow_transfer} onChange={(v) => setForm({ ...form, allow_transfer: v })} label="Transfer" hint="Bukti transfer wajib saat pesanan dikirim." />
+              <SwitchRow checked={form.is_cnc} onChange={(v) => setForm({ ...form, is_cnc: v })} label="Deposit" hint="Saldo deposit digunakan lebih dulu; kekurangannya dibayar transfer." />
               <SwitchRow checked={form.is_tempo} onChange={(v) => setForm({ ...form, is_tempo: v })} label="Tempo" hint="Tagihan dibayar setelah invoice disetujui." />
               {errorFields.pembayaran ? <p id="cf-pembayaran-error" role="alert" className={styles.paymentError}>{errorFields.pembayaran}</p> : null}
             </fieldset>
@@ -726,6 +733,11 @@ export function CabangPage() {
               <>
                 <Field label="Tanggal bayar tiap bulan" htmlFor="cf-tanggal-bayar" error={errorFields.tanggal_bayar} hint="Tanggal 1–28. Perubahan hanya berlaku untuk pesanan yang dikirim setelah perubahan.">
                   <Input id="cf-tanggal-bayar" type="number" min={1} max={28} value={form.tanggal_bayar} onChange={(e) => setForm({ ...form, tanggal_bayar: Number(e.target.value) })} />
+                </Field>
+                <Field label="Plafon Tempo bulanan (Rp)" htmlFor="cf-plafon-tempo" error={errorFields.tempo_monthly_limit}
+                  hint="Kosong atau 0 berarti tanpa batas. Berlaku untuk sisa piutang dan pesanan Tempo yang menunggu persetujuan.">
+                  <Input id="cf-plafon-tempo" inputMode="numeric" value={form.tempo_monthly_limit}
+                    onChange={(e) => setForm({ ...form, tempo_monthly_limit: e.target.value })} />
                 </Field>
                 <SwitchRow checked={form.tahan_bila_telat} onChange={(v) => setForm({ ...form, tahan_bila_telat: v })} label="Tahan pilihan Tempo bila tagihan lewat jatuh tempo" hint="Cara bayar di muka yang diizinkan tetap tersedia; Tempo dibuka lagi setelah tunggakan lunas atau masuk masa tenggang pemeriksaan." />
               </>

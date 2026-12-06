@@ -142,7 +142,8 @@ type Document struct {
 	BranchID string `json:"-"`
 	// OrderNomor adalah nomor pesanan pemilik dokumen; dipakai menamai berkas
 	// unduhan. Kosong bila dokumen tidak punya pesanan.
-	OrderNomor string `json:"-"`
+	OrderNomor     string `json:"-"`
+	DeliveryNumber string `json:"delivery_number,omitempty"`
 }
 
 // Download adalah hasil permintaan tautan unduh: URL berumur pendek beserta
@@ -234,18 +235,20 @@ type Cabang struct {
 // dan serial datang apa adanya dari database (sudah di-snapshot saat submit,
 // BR-05), jadi dokumen selalu cocok dengan pesanan yang tersimpan.
 type Order struct {
-	ID            string
-	Nomor         string
-	Status        string
-	Versi         int
-	BranchID      string
-	IsCNC         bool
-	IsTempo       bool
-	TempoDueDate  time.Time
-	TempoDueParts []TempoDuePart
-	IsSertifikat  bool
-	Total         int64
-	Catatan       string
+	DeliveryNumber   string
+	ID               string
+	Nomor            string
+	Status           string
+	Versi            int
+	BranchID         string
+	IsCNC            bool
+	IsTempo          bool
+	TempoDueDate     time.Time
+	TempoDueParts    []TempoDuePart
+	TempoInitialPaid int64
+	IsSertifikat     bool
+	Total            int64
+	Catatan          string
 	// Tanggal adalah tanggal bisnis (WIB) dari kolom `date`; hanya ada setelah
 	// submit (BR-04).
 	Tanggal  time.Time
@@ -282,6 +285,7 @@ type Repository interface {
 	// ListByOrder mengembalikan seluruh dokumen satu pesanan (versi lalu
 	// jenis).
 	ListByOrder(ctx context.Context, orderID string) ([]Document, error)
+	ReserveDeliveryNumber(ctx context.Context, orderID, recipient string) (number, name string, err error)
 	// GetByID mengembalikan satu dokumen beserta pemilik pesanannya
 	// (BranchID, OrderNomor); ErrNotFound bila tidak ada.
 	GetByID(ctx context.Context, id string) (Document, error)
@@ -605,7 +609,7 @@ func (s *Service) DownloadURL(ctx context.Context, actor auth.Actor, documentID 
 	return Download{
 		URL:       url,
 		ExpiresIn: int(s.ttl.Seconds()),
-		NamaFile:  NamaBerkas(doc.Jenis, doc.OrderNomor),
+		NamaFile:  doc.fileName(),
 		MimeType:  MimeType(doc.Jenis),
 	}, nil
 }
@@ -647,6 +651,27 @@ func (s *Service) ensure(ctx context.Context, orderID string, kinds []string) ([
 	}
 
 	if len(kurang) > 0 {
+		for _, kind := range kurang {
+			if kind == JenisInvoicePDF {
+				continue
+			}
+			oldPDF, hasPDF := ada[JenisSuratJalanPDF]
+			oldXLSX, hasXLSX := ada[JenisSuratJalanXLSX]
+			if (hasPDF && oldPDF.DeliveryNumber == "") || (hasXLSX && oldXLSX.DeliveryNumber == "") {
+				break
+			}
+			number, recipient, err := s.repo.ReserveDeliveryNumber(ctx, order.ID, order.Cabang.Kepala)
+			if err != nil {
+				if errors.Is(err, ErrDeliveryNumberLimit) && ada[JenisInvoicePDF].ID == "" {
+					if _, invoiceErr := s.renderDanSimpan(ctx, order, []string{JenisInvoicePDF}); invoiceErr != nil {
+						return nil, invoiceErr
+					}
+				}
+				return nil, err
+			}
+			order.DeliveryNumber, order.Cabang.Kepala = number, recipient
+			break
+		}
 		baru, err := s.renderDanSimpan(ctx, order, kurang)
 		if err != nil {
 			return nil, err
@@ -709,14 +734,19 @@ func (s *Service) renderDanSimpan(ctx context.Context, order Order, kinds []stri
 			return nil, fmt.Errorf("%w: %v", ErrStorageUnavailable, err)
 		}
 		kunci = append(kunci, key)
+		number := order.DeliveryNumber
+		if k == JenisInvoicePDF {
+			number = ""
+		}
 		docs = append(docs, Document{
-			OrderID:    order.ID,
-			Jenis:      k,
-			Versi:      order.Versi,
-			StorageKey: key,
-			UkuranByte: int64(len(isi[i])),
-			BranchID:   order.BranchID,
-			OrderNomor: order.Nomor,
+			OrderID:        order.ID,
+			Jenis:          k,
+			Versi:          order.Versi,
+			StorageKey:     key,
+			UkuranByte:     int64(len(isi[i])),
+			BranchID:       order.BranchID,
+			OrderNomor:     order.Nomor,
+			DeliveryNumber: number,
 		})
 	}
 
@@ -768,7 +798,7 @@ func (s *Service) toPDF(ctx context.Context, html []byte) ([]byte, error) {
 // presign membuat tautan unduh; bila storage mendukung paksaan
 // Content-Disposition attachment, nama berkas yang benar ikut dibawa.
 func (s *Service) presign(ctx context.Context, d Document) (string, error) {
-	nama := NamaBerkas(d.Jenis, d.OrderNomor)
+	nama := d.fileName()
 	var (
 		url string
 		err error
@@ -854,6 +884,22 @@ func MimeType(jenis string) string {
 		return MimeXLSX
 	}
 	return MimePDF
+}
+
+var ErrDeliveryNumberLimit = errors.New("nomor Surat Jalan bulan ini sudah mencapai 999")
+
+func (o Order) deliveryNumber() string {
+	if o.DeliveryNumber != "" {
+		return o.DeliveryNumber
+	}
+	return o.Nomor
+}
+
+func (d Document) fileName() string {
+	if d.DeliveryNumber != "" {
+		return NamaBerkas(d.Jenis, d.DeliveryNumber)
+	}
+	return NamaBerkas(d.Jenis, d.OrderNomor)
 }
 
 // NamaBerkas menyusun nama berkas unduhan/lampiran email, memakai aturan yang

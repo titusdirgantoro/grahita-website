@@ -109,12 +109,12 @@ func TestPerHalamanDibatasi(t *testing.T) {
 	}
 }
 
-func TestHanyaSuperadminBolehMelihatDanMengekspor(t *testing.T) {
+func TestReportingMenolakManagerDanAktorAnonim(t *testing.T) {
 	repo := NewMemory()
 	svc := NewService(repo, storage.NewMemory("/files"))
 	ctx := context.Background()
 
-	for _, aktor := range []auth.Actor{aktorManager(), aktorCabang(), auth.Anonymous()} {
+	for _, aktor := range []auth.Actor{aktorManager(), auth.Anonymous()} {
 		if _, err := svc.List(ctx, aktor, Filter{}); !errors.Is(err, ErrForbidden) {
 			t.Errorf("list oleh %s harus ErrForbidden, dapat %v", aktor.Role, err)
 		}
@@ -430,8 +430,8 @@ func TestIsiBerkasXLSXSesuaiKontrak(t *testing.T) {
 		t.Fatalf("baca sheet laporan: %v", err)
 	}
 	cocokJudul := []string{
-		"No", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs",
-		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket",
+		"No", "Tanggal Pemesanan", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs",
+		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Neraca Saldo",
 	}
 	if len(baris) == 0 || len(baris[0]) != len(cocokJudul) {
 		t.Fatalf("header tidak sesuai: %v", baris)
@@ -447,14 +447,14 @@ func TestIsiBerkasXLSXSesuaiKontrak(t *testing.T) {
 	if baris[1][0] != "1" || baris[2][0] != "2" {
 		t.Errorf("nomor baris harus mengikuti line number: %v", baris)
 	}
-	if baris[1][2] != "TK A" || baris[2][2] != "" {
+	if baris[1][3] != "TK A" || baris[2][3] != "" {
 		t.Errorf("nama instansi hanya ada pada baris produk yang memilikinya: %v", baris)
 	}
-	if baris[1][3] != "Cabang "+br1 || baris[2][3] != "Cabang "+br2 {
+	if baris[1][4] != "Cabang "+br1 || baris[2][4] != "Cabang "+br2 {
 		t.Errorf("cabang salah: %v", baris)
 	}
-	if baris[2][1] != "-" {
-		t.Errorf("serial kosong harus tampil '-', dapat %q", baris[2][1])
+	if baris[2][2] != "-" {
+		t.Errorf("serial kosong harus tampil '-', dapat %q", baris[2][2])
 	}
 
 	// Header dibekukan (AP-REP-04).
@@ -466,8 +466,8 @@ func TestIsiBerkasXLSXSesuaiKontrak(t *testing.T) {
 		t.Errorf("header harus ter-freeze: %+v", panes)
 	}
 
-	// Format Rupiah pada Harga/Pcs, komponen, dan Total Tagihan (G sampai L).
-	for _, sel := range []string{"G2", "H2", "I2", "J2", "K2", "L2", "L3"} {
+	// Format Rupiah pada Harga/Pcs, komponen, dan Total Tagihan (H sampai M dan O).
+	for _, sel := range []string{"H2", "I2", "J2", "K2", "L2", "M2", "M3", "O2", "O3"} {
 		id, err := f.GetCellStyle(SheetLaporan, sel)
 		if err != nil {
 			t.Fatalf("gaya sel %s: %v", sel, err)
@@ -483,14 +483,21 @@ func TestIsiBerkasXLSXSesuaiKontrak(t *testing.T) {
 
 	// Nilai uang tetap ANGKA (bisa dijumlahkan), bukan teks — baris dibaca
 	// mentah (nilai tampilan sudah diformat Rupiah oleh numFmt di atas).
-	if baris[1][6] != "90000" {
-		t.Errorf("harga per pcs harus angka 90000, dapat %q", baris[1][6])
+	if baris[1][7] != "90000" {
+		t.Errorf("harga per pcs harus angka 90000, dapat %q", baris[1][7])
 	}
-	if baris[2][11] != "3000" {
-		t.Errorf("total tagihan packaging harus angka 3000, dapat %q", baris[2][11])
+	if baris[2][12] != "3000" {
+		t.Errorf("total tagihan packaging harus angka 3000, dapat %q", baris[2][12])
 	}
-	if baris[1][4] != "2" {
-		t.Errorf("jumlah pcs harus angka 2, dapat %q", baris[1][4])
+	if baris[1][5] != "2" {
+		t.Errorf("jumlah pcs harus angka 2, dapat %q", baris[1][5])
+	}
+
+	if baris[1][1] != "2026-09-30" || baris[2][1] != "2026-10-01" {
+		t.Errorf("tanggal pemesanan salah: %v", baris)
+	}
+	if baris[1][14] != "200000" || baris[2][14] != "203000" {
+		t.Errorf("neraca saldo harus berlanjut antar batch: %v", baris)
 	}
 
 	// Sheet rekap bulanan per cabang: 2 bulan × 2 cabang + header.
@@ -622,5 +629,35 @@ func TestJalankanGagalTidakMeninggalkanBerkasSementara(t *testing.T) {
 	}
 	if status.Status != StatusGagal {
 		t.Fatalf("status job setelah storage gagal = %s, ingin %s", status.Status, StatusGagal)
+	}
+}
+
+func TestReportingCabangMemaksaCakupanDanMelindungiUnduhan(t *testing.T) {
+	ctx := t.Context()
+	repo := NewMemory()
+	repo.TambahLines(barisUji(t, "2026-10-01", "A", 1, br1), barisUji(t, "2026-10-01", "B", 1, br2))
+	svc := NewService(repo, storage.NewMemory("/files"))
+	a := aktorCabang()
+	b := a
+	b.BranchID = br2
+	page, err := svc.List(ctx, a, Filter{Cabang: []string{br2}})
+	if err != nil || len(page.Items) != 1 || page.Items[0].BranchID != br1 {
+		t.Fatalf("cakupan daftar salah: %+v %v", page, err)
+	}
+	job, err := svc.Request(ctx, a, Filter{Cabang: []string{br2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Job(ctx, b, job.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("status ekspor cabang lain terbuka: %v", err)
+	}
+	if _, err := svc.Jalankan(ctx, job.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Download(ctx, a, job.ID); err != nil {
+		t.Fatalf("unduh cabang sendiri: %v", err)
+	}
+	if _, err := svc.Download(ctx, b, job.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unduh ekspor cabang lain terbuka: %v", err)
 	}
 }

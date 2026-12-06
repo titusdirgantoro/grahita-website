@@ -68,6 +68,7 @@ export function Table({ children, mobileCards, stack, className, caption }: Tabl
     <div
       className={cn(styles.tableWrap, stack && styles.stackWrap)}
       role="region"
+      data-motion="table"
       aria-label={caption ? `Tabel: ${caption}` : "Tabel data"}
       tabIndex={0}
     >

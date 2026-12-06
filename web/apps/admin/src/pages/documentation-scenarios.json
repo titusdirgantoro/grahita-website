@@ -13,8 +13,8 @@
         "id": "E2E-02",
         "priority": "P0",
         "layer": "UI · API · DB · Job",
-        "action": "Cabang Transfer membuat draft tiga baris dengan dua nama instansi berbeda, mengunggah bukti, submit; admin memverifikasi; order `done`, invoice PDF dan Surat Jalan PDF/XLSX terbit, email sesuai flag, ketiga baris dan serial muncul sama pada detail dan laporan.",
-        "expected": ""
+        "action": "Buat draft Transfer dengan tiga baris, kirim bukti, dan verifikasi di Portal Admin. Buka detail pesanan di kedua portal serta unduh dokumen.",
+        "expected": "Pesanan Selesai, Invoice PDF dan Surat Jalan PDF/XLSX terbit. Nama instansi dan nilai baris cocok dengan dokumen dan Reporting. Serial tampil di detail Admin, dokumen, dan Reporting."
       },
       {
         "id": "E2E-03",
@@ -27,8 +27,8 @@
         "id": "E2E-04",
         "priority": "P0",
         "layer": "UI · API · DB · Job",
-        "action": "Cabang Tempo submit tanpa bukti; Manager menyetujui; order `approved_unpaid`, invoice dan Surat Jalan terbit; pada tanggal 1 berikutnya Surat Tagihan terbit; cabang bayar sebagian, admin verifikasi FIFO, sisa turun; setelah pelunasan order `done`.",
-        "expected": ""
+        "action": "Cabang mengirim Tempo tanpa Deposit awal. Manager menyetujui pesanan. Setelah Surat Tagihan terbit, bayar sebagian lalu lunasi sisanya.",
+        "expected": "Deposit tersedia tetap utuh saat persetujuan. Invoice dan Surat Jalan disiapkan ketika disetujui. Pelunasan masuk ke invoice terlama dan pesanan menjadi Selesai setelah seluruh sisa lunas."
       },
       {
         "id": "E2E-05",
@@ -41,22 +41,22 @@
         "id": "E2E-06",
         "priority": "P0",
         "layer": "UI · API · DB · Job",
-        "action": "Admin merevisi order selesai dan order Tempo belum lunas, termasuk perubahan instansi per baris; nomor invoice tetap, versi baru dan PDF baru terbit, PDF lama tetap bisa diunduh, total/ledger/tagihan/laporan berubah sesuai delta dan email revisi benar.",
-        "expected": ""
+        "action": "Admin membuka Revisi invoice pada pesanan Selesai dan Tempo yang belum lunas. Ubah satu kartu item dan isi alasan.",
+        "expected": "Form menampilkan estimasi dan selisih untuk pesanan reguler. Setelah disimpan, total final, piutang atau Deposit, dan Reporting sesuai revisi. Nomor invoice tetap dan PDF lama dapat diunduh."
       },
       {
         "id": "E2E-07",
         "priority": "P0",
         "layer": "UI · API · DB · Job",
-        "action": "Bukti pelunasan Tempo menutup dua invoice lintas periode; alokasi O1 dahulu lalu O2. Bukti lebih bayar diputuskan Superadmin menjadi kredit Tempo, kredit otomatis membayar invoice Tempo berikutnya dan tidak menambah deposit.",
+        "action": "Pelunasan Tempo masuk ke invoice terlama lebih dahulu. Superadmin menyetujui kelebihan transfer yang masuk ke Deposit. Cabang dapat memilih Deposit saat membayar tagihan berikutnya.",
         "expected": ""
       },
       {
         "id": "E2E-08",
         "priority": "P0",
         "layer": "UI · API · DB · Job",
-        "action": "Bandingkan satu order multi-instansi dari detail cabang dan admin ke PDF invoice, PDF/XLSX Surat Jalan, laporan layar dan ekspor XLSX: jumlah baris, serial, nama instansi, qty, harga snapshot, subtotal dan total identik.",
-        "expected": ""
+        "action": "Bandingkan pesanan multi-instansi di kartu detail, Invoice PDF, Surat Jalan PDF/XLSX, Reporting, dan hasil ekspor.",
+        "expected": "Instansi, produk, jumlah, dan nilai pada versi yang sama konsisten. Nomor serial tersedia di detail Admin dan dokumen serta Reporting."
       }
     ]
   },
@@ -238,8 +238,8 @@
         "id": "MAS-02",
         "priority": "P0",
         "layer": "UI+API",
-        "action": "Isi matriks HJM, P1%, SPV; cek angka hasil dengan kalkulasi manual.",
-        "expected": "Harga server = HJM + HJM×P1 + SPV dalam Rupiah bulat; input tidak sah ditolak."
+        "action": "Isi matriks HJM, PI%, SPV; cek angka hasil dengan kalkulasi manual.",
+        "expected": "Harga server = HJM + HJM×PI + SPV dalam Rupiah bulat; input tidak sah ditolak."
       },
       {
         "id": "MAS-03",
@@ -376,8 +376,8 @@
         "id": "ORD-11",
         "priority": "P0",
         "layer": "API+DB",
-        "action": "Jalankan submit ulang/klik ganda dan 100 submit paralel lintas cabang.",
-        "expected": "Satu transisi per order, invoice `YYYY-MM-XX` unik global per bulan, serial `YYYYMMDDXXX` unik per baris per hari, tanpa nomor hilang karena transaksi gagal."
+        "action": "Pada lingkungan uji, kirim ulang satu draft dan kirim beberapa pesanan pada periode yang sama.",
+        "expected": "Setiap pesanan hanya bertransisi sekali. Nomor pesanan dan invoice memakai urutan bulanan WIB dengan lebar sesuai konfigurasi. Serial per baris unik pada tanggal yang sama."
       },
       {
         "id": "ORD-12",
@@ -397,8 +397,8 @@
         "id": "ORD-14",
         "priority": "P1",
         "layer": "UI",
-        "action": "Daftar/detail/filter status, timeline submit, nama instansi/serial dan label cara bayar.",
-        "expected": "Data sesuai order; navigasi kembali ke draft/riwayat berfungsi."
+        "action": "Gunakan filter Pesanan Cabang dan klik baris untuk membuka detail. Periksa Rincian biaya, Pembayaran, dan Invoice.",
+        "expected": "Tautan cepat membuka bagian yang dituju dan draft tetap dapat diedit. Pada Portal Admin, serial dan progres terlihat, serta tab Dokumen, Riwayat, dan Email dapat dibuka."
       },
       {
         "id": "ORD-15",
@@ -432,8 +432,22 @@
         "id": "ORD-19",
         "priority": "P1",
         "layer": "UI+PDF+XLSX",
-        "action": "Buka order historis yang dibuat sebelum `nama_instansi` diwajibkan.",
-        "expected": "Detail/dokumen/laporan tetap terbaca; instansi kosong tampil sebagai `—`, bukan error atau data buatan."
+        "action": "Buka pesanan historis yang dibuat sebelum Nama Instansi diwajibkan.",
+        "expected": "Kartu item tetap menampilkan produk, jumlah, dan subtotal. Detail, dokumen dan laporan tetap dapat dibuka tanpa membuat data instansi baru."
+      },
+      {
+        "id": "ORD-20",
+        "priority": "P1",
+        "layer": "UI",
+        "action": "Buka pesanan multi-instansi di Portal Cabang dan Portal Admin pada ponsel. Buka Rincian biaya pada tiap kartu.",
+        "expected": "Produk, instansi, jumlah, dan subtotal mudah dipindai. Admin melihat serial per item. Semua komponen biaya yang terisi dapat dibuka tanpa gulir horizontal."
+      },
+      {
+        "id": "ORD-21",
+        "priority": "P0",
+        "layer": "UI · API · Dokumen",
+        "action": "Buat tiga baris dengan Regular, Express, dan Super Express, lalu ubah jumlah unit.",
+        "expected": "Regular tidak menambah biaya. Express Rp100.000 dan Super Express Rp150.000 dikenakan sekali per baris. Nilai pesanan dan dokumen mengikuti komponen yang disimpan."
       }
     ]
   },
@@ -534,14 +548,14 @@
     ]
   },
   {
-    "title": "F. Deposit Cash & Carry",
+    "title": "F. Deposit",
     "items": [
       {
         "id": "DEP-01",
         "priority": "P0",
         "layer": "UI+API",
-        "action": "Cabang Deposit melihat saldo, versi jurnal, mutasi, top-up; cabang tanpa Deposit membuka rute/API.",
-        "expected": "Data hanya milik cabang yang berhak; navigasi sesuai izin."
+        "action": "Bandingkan menu Deposit pada cabang yang memiliki izin Deposit untuk pesanan dan cabang yang hanya memiliki akses Tempo.",
+        "expected": "Keduanya hanya melihat saldo pribadi sesuai akses. Top-up tersedia untuk cabang yang memakai Deposit pada pesanan. Cabang Tempo dapat memakai saldo yang tersedia saat membayar tagihan."
       },
       {
         "id": "DEP-02",
@@ -664,8 +678,8 @@
         "id": "TMP-04",
         "priority": "P0",
         "layer": "UI+API+Job",
-        "action": "Approve Tempo sah tanpa bukti transfer.",
-        "expected": "Invoice dan Surat Jalan terbit serta email terkirim sesuai penerima; PDF bertanda Tempo dan tanggal due; sisa piutang = total."
+        "action": "Setujui Tempo yang dikirim tanpa Deposit awal. Periksa tab Dokumen dan Tagihan setelah persetujuan.",
+        "expected": "Saldo Deposit tidak dipotong saat persetujuan. Pesanan masih memiliki sisa sebesar total, sedangkan pembuatan Invoice dan Surat Jalan sudah dijadwalkan."
       },
       {
         "id": "TMP-05",
@@ -713,7 +727,7 @@
         "id": "TMP-11",
         "priority": "P0",
         "layer": "API",
-        "action": "Nominal pelunasan 0/negatif/desimal/>Rp1 triliun, tanpa rekening/berkas, MIME palsu/>10 MB, berkas identik.",
+        "action": "Coba pelunasan tanpa nominal, dengan nominal negatif/desimal/>Rp1 triliun, transfer tanpa rekening atau bukti, MIME palsu, file >10 MB, atau bukti identik.",
         "expected": "Ditolak sebelum/di transaksi; file gagal tidak bisa diunduh dan tak menjadi receipt aktif."
       },
       {
@@ -721,14 +735,14 @@
         "priority": "P0",
         "layer": "API+DB",
         "action": "Manager verifikasi nominal > total seluruh piutang; Superadmin memverifikasi kasus sama.",
-        "expected": "Manager ditolak; Superadmin mencatat kelebihannya sebagai kredit Tempo tersendiri."
+        "expected": "Hanya Superadmin yang dapat memverifikasi kelebihan transfer dan menambahkannya ke jurnal Deposit."
       },
       {
         "id": "TMP-13",
         "priority": "P0",
         "layer": "API+DB",
-        "action": "Buat order Tempo baru setelah kredit disetujui.",
-        "expected": "Kredit otomatis menutup invoice tertua yang terbuka; jurnal kredit/sisa akurat; deposit tidak berubah."
+        "action": "Setujui pesanan Tempo tanpa Deposit awal saat saldo tersedia. Lalu bayar sebagian di Tagihan dengan opsi Deposit.",
+        "expected": "Saat persetujuan, piutang terbentuk dan saldo tetap utuh. Pembayaran Deposit dicatat langsung tanpa bukti transfer dan dialokasikan mulai dari invoice terlama."
       },
       {
         "id": "TMP-14",
@@ -776,15 +790,15 @@
         "id": "TMP-20",
         "priority": "P0",
         "layer": "API+DB",
-        "action": "Revisi Tempo positif ketika due lama belum lewat dan setelah lewat.",
-        "expected": "Total/charge/sisa naik tepat; koreksi lewat due memakai tanggal bayar berikutnya untuk tambahan."
+        "action": "Revisi nilai Tempo menjadi lebih besar sebelum dan sesudah jatuh tempo. Sertakan cabang dengan plafon bulanan aktif.",
+        "expected": "Selisih menambah piutang sesuai plafon periode pesanan. Setelah tanggal jatuh tempo terlewati, tambahan memakai tanggal bayar berikutnya."
       },
       {
         "id": "TMP-21",
         "priority": "P0",
         "layer": "API+DB",
-        "action": "Revisi Tempo negatif saat belum dibayar, sebagian dibayar, dan sudah lunas.",
-        "expected": "Sisa turun terlebih dahulu; kelebihan pembayaran jadi kredit hanya lewat otorisasi Superadmin; order/dokumen/tagihan sinkron."
+        "action": "Revisi nilai Tempo menjadi lebih kecil pada pesanan belum dibayar, dibayar sebagian, dan sudah lunas.",
+        "expected": "Sisa piutang berkurang terlebih dahulu. Kelebihan pembayaran yang memenuhi syarat masuk saldo Deposit melalui Superadmin. Revisi ditolak jika total baru di bawah Deposit awal yang sudah dipakai."
       },
       {
         "id": "TMP-22",
@@ -832,8 +846,36 @@
         "id": "TMP-28",
         "priority": "P0",
         "layer": "API+DB",
-        "action": "Submit/approve beberapa order Tempo berjumlah besar ketika piutang lama masih terbuka tetapi belum ditahan karena due belum lewat/toggle off.",
-        "expected": "Tidak ada batas kredit tersembunyi; hanya aturan hold dan validasi angka yang dapat menolak."
+        "action": "Uji pengiriman Tempo ketika plafon terisi sebagian oleh piutang dan pesanan yang menunggu persetujuan pada bulan WIB yang sama. Ulangi dengan plafon Rp0.",
+        "expected": "Nominal Tempo diperiksa terhadap sisa plafon. Pelunasan mengurangi pemakaian plafon pada periode terkait. Plafon Rp0 berarti tanpa batas dan penahanan tunggakan tetap mengikuti pengaturan."
+      },
+      {
+        "id": "TMP-29",
+        "priority": "P0",
+        "layer": "UI · API · DB",
+        "action": "Kirim Tempo dengan Deposit awal yang dipilih, lalu setujui. Ulangi ketika Deposit menutup seluruh total.",
+        "expected": "Saldo berkurang sesuai nominal yang dipilih. Hanya sisa masuk Tempo dan memakai plafon. Jika sisa Rp0, pesanan menjadi Selesai setelah disetujui."
+      },
+      {
+        "id": "TMP-30",
+        "priority": "P0",
+        "layer": "UI · API · DB",
+        "action": "Ajukan Deposit + Transfer dari Tagihan. Uji bukti diterima, ditolak, dan diterima ketika sebagian cadangan sudah tidak diperlukan.",
+        "expected": "Deposit dicadangkan selama bukti diperiksa. Transfer terverifikasi digunakan terlebih dahulu, Deposit menutup sisa yang diperlukan, dan cadangan yang tidak terpakai kembali."
+      },
+      {
+        "id": "TMP-31",
+        "priority": "P0",
+        "layer": "DB · Jurnal",
+        "action": "Pada data uji migrasi, siapkan sisa saldo Tempo historis lalu terapkan migrasi 33.",
+        "expected": "Sisa masuk jurnal Deposit tepat sekali. Riwayat sumber tercatat dan saldo Deposit dapat dipakai untuk pelunasan berikutnya."
+      },
+      {
+        "id": "TMP-32",
+        "priority": "P0",
+        "layer": "UI · API · DB",
+        "action": "Superadmin membuka pesanan belum selesai dan menggunakan Jadikan sisa pembayaran sebagai Tempo setelah mencocokkan dana masuk.",
+        "expected": "Transfer terverifikasi dan Deposit yang sudah dipakai tercatat sebagai pembayaran awal. Hanya sisa menjadi piutang di periode pengalihan WIB. Tunggakan dan plafon tetap diperiksa."
       }
     ]
   },
@@ -879,15 +921,15 @@
         "id": "DOC-06",
         "priority": "P0",
         "layer": "PDF+XLSX",
-        "action": "Bandingkan PDF dan XLSX Surat Jalan: A4 tegak untuk PDF, satu baris per order line, serial/instansi/cabang/produk/qty/catatan dan total qty.",
-        "expected": "Semua baris selaras; tidak memuat harga yang tidak diperlukan; tanda tangan kosong sesuai template."
+        "action": "Bandingkan Surat Jalan PDF A4 mendatar dan XLSX. Periksa penerima, serial, instansi, produk, jumlah, komponen biaya, subtotal, dan catatan.",
+        "expected": "Baris dan nilai sesuai data pesanan. PDF menyediakan isian kendaraan, nomor polisi, dan ruang tanda tangan."
       },
       {
         "id": "DOC-07",
         "priority": "P0",
         "layer": "PDF",
         "action": "Pada invoice Tempo, Deposit dan Transfer, cek penanda pembayaran dan due.",
-        "expected": "Tempo menyebut due yang benar, Deposit `LUNAS — CASH & CARRY`, Transfer `LUNAS`; tidak memberi cap lunas pada piutang terbuka."
+        "expected": "Tempo menyebut due yang benar, Deposit `LUNAS — DEPOSIT`, Transfer `LUNAS`; tidak memberi cap lunas pada piutang terbuka."
       },
       {
         "id": "DOC-08",
@@ -900,8 +942,8 @@
         "id": "DOC-09",
         "priority": "P0",
         "layer": "PDF",
-        "action": "Cek kolom PI (5%), Expres, Bea SPV pada template Invoice.",
-        "expected": "Kolom menampilkan `—` karena komponen biaya tersebut belum ada dalam model order; total tidak mengarang pajak/biaya."
+        "action": "Buka invoice dari pesanan dengan Produksi, PI, biaya layanan, dan Bea SPV terisi. Ulangi pada pesanan yang memiliki komponen nol.",
+        "expected": "Komponen muncul sesuai nilai pada baris yang disimpan, termasuk biaya layanan sekali per baris. Nilai nol pada PI, Expres, dan Bea SPV ditampilkan sebagai tanda kosong."
       },
       {
         "id": "DOC-10",
@@ -914,8 +956,8 @@
         "id": "DOC-11",
         "priority": "P1",
         "layer": "UI+API",
-        "action": "Filter Riwayat invoice per periode, termasuk order Tempo `approved_unpaid` dan semua versi revisi.",
-        "expected": "Order tampil sesuai tanggal; tombol unduh aktif setelah berkas siap, label status akurat."
+        "action": "Buka Pesanan lalu Riwayat invoice di Portal Cabang. Filter tanggal dan buka detail pesanan Tempo yang sudah disetujui.",
+        "expected": "Invoice asli dan revisi dapat diperiksa dari detail. Tombol unduh aktif saat PDF versi terkait siap. Hasil sesuai filter dan kepemilikan cabang."
       },
       {
         "id": "DOC-12",
@@ -928,8 +970,8 @@
         "id": "DOC-13",
         "priority": "P0",
         "layer": "Job+Email",
-        "action": "Revisi invoice.",
-        "expected": "Invoice versi baru dikirim ulang ke cabang dan admin penerima; riwayat email mencatat versi; Surat Jalan revisi tersedia sebagai dokumen, tanpa kirim ulang otomatis jika kebijakan saat ini begitu."
+        "action": "Simpan revisi invoice dan pantau tab Dokumen serta Email.",
+        "expected": "Invoice revisi dikirim ke cabang dan admin penerima sesuai pengaturan. Surat Jalan revisi muncul di Dokumen. Pengiriman ulang otomatis setelah revisi berlaku untuk Invoice."
       },
       {
         "id": "DOC-14",
@@ -965,6 +1007,20 @@
         "layer": "Storage+PDF",
         "action": "Unduh PDF lama yang dibuat sebelum template terbaru dan PDF revisi sesudahnya.",
         "expected": "PDF historis tetap byte-for-byte sama; perubahan template hanya berlaku pada dokumen yang baru dirender."
+      },
+      {
+        "id": "DOC-19",
+        "priority": "P1",
+        "layer": "UI",
+        "action": "Buka Revisi invoice reguler dan Sertifikat. Coba ubah jumlah, tambah atau hapus item, lalu simpan tanpa alasan.",
+        "expected": "Reguler menampilkan total lama, estimasi, dan selisih. Harga Sertifikat tetap Rp0 dan packaging dihitung saat simpan. Form memandu pengisian alasan sebelum menyimpan."
+      },
+      {
+        "id": "DOC-20",
+        "priority": "P0",
+        "layer": "API · DB · Dokumen",
+        "action": "Siapkan Surat Jalan PDF dan XLSX untuk satu pesanan, lalu hasilkan versi Surat Jalan dari revisi.",
+        "expected": "Format nomor Surat Jalan YYYY-MM-XXX memakai urutan bulanan WIB saat ditetapkan. Kedua format serta versi revisi memakai nomor dan penerima yang sudah tersimpan."
       }
     ]
   },
@@ -1031,8 +1087,8 @@
         "id": "REP-09",
         "priority": "P0",
         "layer": "API",
-        "action": "Manager/cabang meminta laporan atau link unduh ekspor milik Superadmin.",
-        "expected": "Ditolak 403/404; signed URL tidak bocor lewat API."
+        "action": "Bandingkan Reporting Portal Admin untuk Superadmin dan Manager, lalu lihat Reporting sebagai akun Cabang.",
+        "expected": "Superadmin dapat memfilter lintas cabang. Manager tidak memiliki menu Reporting Admin. Akun Cabang hanya mendapat laporan serta ekspor cabangnya sendiri."
       },
       {
         "id": "REP-10",
@@ -1040,6 +1096,13 @@
         "layer": "UI+API",
         "action": "Ekspor piutang Tempo lalu cocokkan tiap baris dengan menu Tagihan cabang dan admin.",
         "expected": "Total, terbayar, sisa, due dan aging sama; saldo pending tidak dihitung lunas."
+      },
+      {
+        "id": "REP-11",
+        "priority": "P0",
+        "layer": "UI · API · Job",
+        "action": "Sebagai Cabang, filter tanggal dan status di Reporting, jalankan ekspor, lalu buka Excel.",
+        "expected": "Kolom Cabang mengikuti akun masuk. Baris, serial, dan total pada berkas mengikuti filter serta cakupan cabang."
       }
     ]
   },
@@ -1078,8 +1141,8 @@
         "id": "ADM-05",
         "priority": "P1",
         "layer": "UI+API",
-        "action": "Buka Tutorial cabang dan Pengaturan Superadmin; periksa panduan lengkap, tangkapan layar, serta tidak adanya editor topik lama. Uji akses tulis API tutorial lama sebagai Manager/cabang.",
-        "expected": "Panduan tampil satu kali tanpa topik duplikat; editor topik lama tidak tampil; API lama tetap menolak penulisan oleh role lain (403)."
+        "action": "Buka Tutorial Cabang dan buka tangkapan layar untuk detail pesanan, Deposit, serta pelunasan Tempo.",
+        "expected": "Setiap gambar memakai data simulasi dan penanda bernomor yang cocok dengan penjelasan. Menu Tutorial membuka satu panduan yang dapat dinavigasi lewat daftar isi."
       },
       {
         "id": "ADM-06",
@@ -1101,6 +1164,13 @@
         "layer": "API",
         "action": "Master Impact: preview → evidence → apply → rollback pada lingkungan uji, termasuk pengulangan dan data tidak valid.",
         "expected": "Superadmin saja, jejak bukti/rollback konsisten; apply produksi tetap mengikuti guard konfigurasi. Tidak ada layar UI untuk fitur ini."
+      },
+      {
+        "id": "ADM-09",
+        "priority": "P1",
+        "layer": "UI · API · Audit",
+        "action": "Superadmin koreksi tanggal atau nominal bukti di Riwayat Transfer. Buka Riwayat perubahan dan ekspor dengan filter yang sama.",
+        "expected": "Daftar dan Excel memakai nilai yang dikoreksi. Riwayat merekam nilai sebelumnya. Koreksi laporan tidak memutuskan ulang pembayaran pesanan atau pelunasan."
       }
     ]
   },
@@ -1153,8 +1223,8 @@
         "id": "OPS-07",
         "priority": "P1",
         "layer": "UI",
-        "action": "Layar desktop, tablet dan ponsel pada dua portal: tabel panjang, modal submit/revisi, PDF preview/unduh, navigasi dan status loading/error/empty.",
-        "expected": "Tidak ada kontrol terpotong; navigasi keyboard dan label input jelas; pesan tidak menyembunyikan aksi penting."
+        "action": "Buka detail pesanan, modal Kirim pesanan dan Revisi invoice pada desktop, tablet, dan ponsel. Uji buka tutup rincian biaya dengan keyboard.",
+        "expected": "Kartu item dapat dibaca pada layar sempit. Tab, tautan pembayaran, dialog, indikator memuat, dan pesan galat tetap dapat digunakan."
       },
       {
         "id": "OPS-08",
