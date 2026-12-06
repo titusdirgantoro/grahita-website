@@ -93,7 +93,12 @@ func newBankServerWithConfig(t *testing.T, cfg config.Config, options ...func(*D
 		option(&deps)
 	}
 
-	srv := httptest.NewServer(NewRouter(deps))
+	srv := httptest.NewUnstartedServer(nil)
+	if !deps.Config.IsLocal() {
+		deps.Config.AdminHost = srv.Listener.Addr().String()
+	}
+	srv.Config.Handler = NewRouter(deps)
+	srv.Start()
 	t.Cleanup(srv.Close)
 	return &bankServer{srv: srv, repo: repo, settings: setRepo}
 }
