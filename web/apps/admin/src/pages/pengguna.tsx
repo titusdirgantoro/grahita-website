@@ -185,7 +185,6 @@ export function PenggunaPage() {
     setGalatForm(null);
     const muatan = {
       nama: form.nama,
-      email: form.email,
       role: form.role,
       notif_invoice: form.notif_invoice,
       notif_surat_jalan: form.notif_surat_jalan,
@@ -195,7 +194,7 @@ export function PenggunaPage() {
         await api.put(`/admin/users/admin/${form.id}`, { ...muatan, is_active: form.is_active });
         tampilkan(`Perubahan admin ${form.nama} disimpan`);
       } else {
-        await api.post("/admin/users/admin", muatan);
+        await api.post("/admin/users/admin", { ...muatan, email: form.email });
         tampilkan(`Undangan dikirim ke ${form.email}`);
       }
       setForm(null);

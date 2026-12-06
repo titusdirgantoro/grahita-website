@@ -49,6 +49,7 @@ const draft = {
   total: 300000,
   jumlah_item: 3,
   created_at: "2026-10-07T02:00:00Z",
+  updated_at: "2026-10-07T02:00:00.123456Z",
 };
 
 const draftLengkap = {
@@ -151,6 +152,8 @@ function fetchPesanan(
     rekeningGagalSetelah?: number;
     tundaRekeningGagalMs?: number;
     submitBankUnavailable?: boolean;
+    submitProofPersistedFailure?: boolean;
+    proofsUnavailable?: boolean;
     uploadBankUnavailable?: boolean;
     /** Flag cash_and_carry cabang sesi: pesanan dibayar dari saldo deposit. */
     cabangCNC?: boolean;
@@ -161,6 +164,7 @@ function fetchPesanan(
     saldoDeposit?: number;
     /** submitDepositBerubah menjawab submit pertama dengan 409 DEPOSIT_CHANGED. */
     submitDepositBerubah?: boolean;
+    draftConflict?: boolean;
     /**
      * tundaDaftarMs menunda balasan GET /orders. Dipakai uji regresi anggaran
      * tunggu (F1-11): rantai sesi → daftar menempuh dua putaran, jadi balasan
@@ -172,7 +176,8 @@ function fetchPesanan(
 ) {
   const panggilan: Panggilan[] = [];
   const daftar = opsi.daftar ?? [draft, terkirim];
-  const bukti = opsi.bukti ?? [];
+  const bukti = [...(opsi.bukti ?? [])];
+  let proofSubmitFailure = opsi.submitProofPersistedFailure ?? false;
   const rekening = opsi.rekening ?? [
     { id: "ba-1", bank: "BCA", nama_pemilik: "PT Grahita", nomor: "1234567890", display_nomor: "••••7890" },
   ];
@@ -237,6 +242,11 @@ function fetchPesanan(
       }
       // Kirim pesanan (F1-14): multipart ke /orders/{id}/submit.
       if (input.endsWith("/orders/o1/submit") && init?.method === "POST") {
+        if (proofSubmitFailure) {
+          proofSubmitFailure = false;
+          bukti.push({ id: "saved-retry", order_id: "o1", nama_file: "retry.png", sha256: "01".repeat(32), mime_type: "image/png", ukuran_byte: 1 });
+          return json({ error: { code: "INTERNAL_ERROR", message: "Penjadwal belum tersedia." } }, 500);
+        }
         if (opsi.submitBankUnavailable) {
           return json({ error: { code: "BRANCH_BANK_ACCOUNT_UNAVAILABLE", message: "Rekening tujuan berubah." } }, 409);
         }
@@ -251,6 +261,7 @@ function fetchPesanan(
         return json({ data: setelahKirim ? terkirim : (opsi.detail ?? draftLengkap) });
       }
       if (input.endsWith("/orders/o1") && init?.method === "PUT") {
+        if (opsi.draftConflict) return json({ error: { code: "DRAFT_CHANGED", message: "Draft telah berubah." } }, 409);
         return json({ data: { ...draftLengkap, total: 200000 } });
       }
       if (input.endsWith("/orders/o1") && init?.method === "DELETE") {
@@ -264,7 +275,7 @@ function fetchPesanan(
         }
         return json({ data: bukti }, 201);
       }
-      if (input.endsWith("/proofs")) return json({ data: bukti });
+      if (input.endsWith("/proofs")) return opsi.proofsUnavailable ? json({ error: { code: "UNAVAILABLE", message: "Bukti gagal dimuat" } }, 503) : json({ data: bukti });
       if (input.includes("/proofs/") && input.endsWith("/download")) {
         return json({ data: { url: "https://storage.test/bukti/abc.jpg?sig=1", expires_in: 300, nama_file: "transfer.jpg", mime_type: "image/jpeg" } });
       }
@@ -402,6 +413,21 @@ describe("Customer Portal — detail pesanan (F1-11)", () => {
 });
 
 describe("Customer Portal — editor pesanan (F1-11)", () => {
+  it("menjaga isian tab lama saat konflik dan memuat ulang hanya atas pilihan pengguna", async () => {
+    fetchPesanan({ draftConflict: true });
+    render(<RouterProvider router={buatRouter("/pesanan/o1/ubah")} />);
+    const instansi = await screen.findByLabelText("Nama Instansi baris 1");
+    fireEvent.change(instansi, { target: { value: "Perubahan lokal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
+    expect(await screen.findByText("Draft telah berubah.")).toBeDefined();
+    expect((screen.getByLabelText("Nama Instansi baris 1") as HTMLInputElement).value).toBe("Perubahan lokal");
+    expect((screen.getByRole("button", { name: "Simpan draft" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("link", { name: "Lihat draft terbaru di tab baru" }).getAttribute("target")).toBe("_blank");
+    fireEvent.click(screen.getByRole("button", { name: "Muat ulang dan buang perubahan lokal" }));
+    await waitFor(() => expect((screen.getByLabelText("Nama Instansi baris 1") as HTMLInputElement).value).toBe("TK A"));
+    expect((screen.getByRole("button", { name: "Simpan draft" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("memilih Expres per baris dan memperbarui total sesuai qty", async () => {
     const panggilan = fetchPesanan();
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
@@ -519,6 +545,7 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
       const kirim = panggilan.find((p) => p.init?.method === "PUT");
       expect(kirim?.url.endsWith("/orders/o1")).toBe(true);
       expect(JSON.parse(String(kirim?.init?.body))).toEqual({
+        expected_updated_at: draft.updated_at,
         catatan: "dikirim pagi",
         lines: [{ product_id: "p1", qty: 4, nama_instansi: "TK A", keterangan: "", use_express: false }],
       });
@@ -970,5 +997,51 @@ describe("Customer Portal — bukti transfer (F1-13)", () => {
 
     expect(screen.queryByRole("heading", { name: "Bukti transfer" })).toBeNull();
     expect(panggilan.some((p) => p.url.includes("/proofs"))).toBe(false);
+  });
+});
+
+
+describe("Retry submit dengan bukti draft tersimpan", () => {
+  it("memakai bukti tersimpan saat modal dibuka tanpa mengunggah ulang", async () => {
+    const calls = fetchPesanan({ bukti: [{ id: "saved", nama_file: "tersimpan.png", sha256: "01".repeat(32) }] });
+    render(<RouterProvider router={buatRouter("/pesanan/o1")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kirim pesanan" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("tersimpan.png");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kirim pesanan" }));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(true));
+    const form = calls.find((c) => c.url.endsWith("/submit"))?.init?.body as FormData;
+    expect(form.get("payment_mode")).toBe("transfer");
+    expect(form.getAll("file")).toEqual([]);
+  });
+
+  it("setelah submit500 merekonsiliasi hash bukti tersimpan dan retry tanpa file duplikat", async () => {
+    const calls = fetchPesanan({ submitProofPersistedFailure: true });
+    vi.stubGlobal("crypto", { subtle: { digest: vi.fn(async () => new Uint8Array(32).fill(1).buffer) } });
+    render(<RouterProvider router={buatRouter("/pesanan/o1")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kirim pesanan" }));
+    const dialog = await screen.findByRole("dialog");
+    const file = new File(["a"], "retry.png", { type: "image/png" });
+    Object.defineProperty(file, "arrayBuffer", { value: async () => new Uint8Array([1]).buffer });
+    fireEvent.change(await within(dialog).findByLabelText(/Bukti transfer \(JPG/), { target: { files: [file] } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kirim pesanan" }));
+    await within(dialog).findByText("retry.png");
+    await waitFor(() => expect(within(dialog).queryByText(/Berkas baru:/)).toBeNull());
+    expect(within(dialog).getByText("Penjadwal belum tersedia.")).toBeDefined();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Kirim pesanan" }));
+    await waitFor(() => expect(calls.filter((c) => c.url.endsWith("/submit"))).toHaveLength(2));
+    const forms = calls.filter((c) => c.url.endsWith("/submit")).map((c) => c.init?.body as FormData);
+    expect(forms[0].getAll("file")).toHaveLength(1);
+    expect(forms[1].getAll("file")).toHaveLength(0);
+  });
+
+  it("gagal membaca bukti menahan submit dan menyediakan pemuatan ulang", async () => {
+    const calls = fetchPesanan({ proofsUnavailable: true });
+    render(<RouterProvider router={buatRouter("/pesanan/o1")} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Kirim pesanan" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByRole("button", { name: "Muat ulang bukti" });
+    expect((within(dialog).getByRole("button", { name: "Kirim pesanan" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(false);
   });
 });

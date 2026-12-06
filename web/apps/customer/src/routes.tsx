@@ -12,6 +12,8 @@ import {
 import { CustomerShell, SkeletonList, type ShellLinkProps } from "@grahita/ui";
 
 import { SessionProvider, useSesi } from "./session";
+import { LandingPage } from "./pages/public/LandingPage";
+import { useBranchTheme } from "./branch-theme";
 import { navCabang } from "./nav";
 import { useApi } from "./useApi";
 import { HalamanDaftar, HalamanLupa, HalamanMasuk } from "./pages/auth";
@@ -45,13 +47,15 @@ function ShellLayout() {
   const { status, pengguna } = useSesi();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const matchedPathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? "/" });
+  useBranchTheme(!!pengguna);
   // Hak membuat pesanan dan akses ke tagihan lama dibaca terpisah dari server.
   const { data: cabang } = useApi<{ is_cnc: boolean; is_tempo: boolean; has_tempo_history?: boolean }>("/me/branch", !!pengguna);
   const nav = useMemo(() => navCabang(cabang?.is_cnc === true, cabang?.is_tempo === true, cabang?.has_tempo_history === true), [cabang]);
 
   useEffect(() => {
-    if (status === "belum") void navigate({ to: "/masuk", replace: true });
-  }, [status, navigate]);
+    if (status === "belum" && matchedPathname !== "/") void navigate({ to: "/masuk", replace: true });
+  }, [status, navigate, matchedPathname]);
 
   if (status === "memuat") {
     return (
@@ -60,7 +64,7 @@ function ShellLayout() {
       </div>
     );
   }
-  if (!pengguna) return null;
+  if (!pengguna) return matchedPathname === "/" ? <LandingPage /> : null;
 
   return (
     <CustomerShell

@@ -1,0 +1,72 @@
+# Host-nginx deployment: nginx terminates TLS and overwrites XFF with remote_addr.
+# API has no public port; this is its only public HTTP ingress.
+# GRAHITA_HOST_PROXY_IP must match the host peer seen across the Docker bridge.
+{
+	admin off
+	auto_https off
+	servers {
+		# Only the immediate host nginx peer, supplied as an exact IP/CIDR.
+		# Never use private_ranges: sibling containers are not trusted ingress.
+		trusted_proxies static {$GRAHITA_HOST_PROXY_IP}
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+# Customer portal, reachable only through host nginx / localhost:18180.
+:80 {
+	encode gzip
+
+	# Endpoint kesehatan harus tetap JSON dari API. Letakkan sebelum SPA
+	# catch-all agar probe publik tidak menerima index.html dengan status 200.
+	@kesehatan path /healthz /readyz
+	handle @kesehatan {
+		reverse_proxy api:8080 {
+			# Send one validated address, never the original untrusted chain.
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy api:8080 {
+			# Send one validated address, never the original untrusted chain.
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle {
+		root * /srv/customer
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Admin portal, reachable only through host nginx / localhost:18181.
+:81 {
+	encode gzip
+
+	@kesehatan path /healthz /readyz
+	handle @kesehatan {
+		reverse_proxy api:8080 {
+			# Send one validated address, never the original untrusted chain.
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy api:8080 {
+			# Send one validated address, never the original untrusted chain.
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+}

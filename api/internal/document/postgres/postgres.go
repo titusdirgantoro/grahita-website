@@ -22,6 +22,7 @@ import (
 	"github.com/grahita/portal/api/internal/db/sqlc"
 	"github.com/grahita/portal/api/internal/document"
 	"github.com/grahita/portal/api/internal/platform/database"
+	"github.com/grahita/portal/api/internal/platform/documentevents"
 	"github.com/grahita/portal/api/internal/platform/pgtypes"
 )
 
@@ -175,7 +176,10 @@ WHERE bba.branch_id=$1 AND bba.is_allowed AND ba.is_active ORDER BY ba.bank,ba.i
 	if row.TempoDueDate != nil {
 		out.TempoDueDate = *row.TempoDueDate
 	}
-	if row.IsTempo {
+	// Charges are created by approval, not submission. Pending orders must
+	// remain readable so List can return an empty document list and Ensure
+	// can enforce ErrNotDone. Keep the charge invariant for approved invoices.
+	if row.IsTempo && (row.Status == "approved_unpaid" || row.Status == document.StatusDone) {
 		dueRows, err := r.pool.Query(ctx, `SELECT due_date,SUM(amount)::bigint
 FROM tempo_charges WHERE order_id=$1 AND amount>0
 GROUP BY due_date ORDER BY due_date`, orderID)
@@ -310,6 +314,19 @@ func (r *Repo) SaveAll(ctx context.Context, req document.SaveRequest) ([]documen
 		final.BranchID = d.BranchID
 		final.OrderNomor = d.OrderNomor
 		out = append(out, final)
+	}
+
+	// PostgreSQL delivers NOTIFY only after this transaction commits, so the
+	// worker cannot announce files before their metadata is visible to the API.
+	notified := make(map[string]bool)
+	for _, d := range out {
+		if notified[d.OrderID] {
+			continue
+		}
+		if _, err := tx.Exec(ctx, "SELECT pg_notify($1, $2)", documentevents.Channel, d.OrderID); err != nil {
+			return nil, fmt.Errorf("notify documents: %w", err)
+		}
+		notified[d.OrderID] = true
 	}
 
 	if err := tx.Commit(ctx); err != nil {

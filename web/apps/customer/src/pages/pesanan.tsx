@@ -640,6 +640,48 @@ function ModalKirim({
   const saldo = useApi<RingkasanDeposit>("/deposit", open && cnc);
   const { data: rekening, memuat: memuatRekening, galat: galatRekening, muatUlang: muatRekening } = useApi<RekeningPembayaran[]>("/bank-accounts", open);
   const [berkas, setBerkas] = useState<File[]>([]);
+  const [buktiTersimpan, setBuktiTersimpan] = useState<BuktiTransfer[] | null>(null);
+  const [memuatBukti, setMemuatBukti] = useState(false);
+  const [galatBukti, setGalatBukti] = useState<string | null>(null);
+  const [versiBerkas, setVersiBerkas] = useState(0);
+
+  useEffect(() => {
+    if (!open) return;
+    let aktif = true;
+    setBuktiTersimpan(null);
+    setBerkas([]);
+    setVersiBerkas((v) => v + 1);
+    setMemuatBukti(true);
+    setGalatBukti(null);
+    api.get<BuktiTransfer[]>(`/orders/${pesanan.id}/proofs`)
+      .then((hasil) => { if (aktif) setBuktiTersimpan(hasil); })
+      .catch(() => { if (aktif) setGalatBukti("Bukti tersimpan belum dapat diperiksa. Coba muat ulang sebelum mengirim."); })
+      .finally(() => { if (aktif) setMemuatBukti(false); });
+    return () => { aktif = false; };
+  }, [open, pesanan.id]);
+
+  async function periksaBuktiTersimpan() {
+    setMemuatBukti(true);
+    setGalatBukti(null);
+    try {
+      const hasil = await api.get<BuktiTransfer[]>(`/orders/${pesanan.id}/proofs`);
+      setBuktiTersimpan(hasil);
+      // Upload may have committed before submit failed. Only remove an exact
+      // content match; keep any files that were not saved so they can be retried.
+      const belumTersimpan = await Promise.all(berkas.map(async (file) => {
+        try {
+          const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+          const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+          return hasil.some((b) => b.sha256.toLowerCase() === hash) ? null : file;
+        } catch { return file; }
+      }));
+      setBerkas(belumTersimpan.filter((file): file is File => file !== null));
+      setVersiBerkas((v) => v + 1);
+    } catch {
+      setGalatBukti("Bukti tersimpan belum dapat diperiksa. Muat ulang bukti sebelum mencoba lagi.");
+    } finally { setMemuatBukti(false); }
+  }
+
   const [galat, setGalat] = useState<string | null>(null);
   const [mengirim, setMengirim] = useState(false);
 
@@ -648,7 +690,8 @@ function ModalKirim({
   const wajibBukti = selectedMode === "transfer" || (cnc && sisa > 0);
   const transferTersedia = !memuatRekening && !galatRekening && (rekening?.length ?? 0) > 0;
   const tempoSiap = !tempo || (tempoInfo.data !== null && !tempoInfo.memuat && !tempoInfo.galat && !tempoInfo.data.hold_active);
-  const siap = cabang !== null && selectedMode !== "" && (!cnc || saldo.data !== null) && tempoSiap;
+  const siap = cabang !== null && selectedMode !== "" && (!cnc || saldo.data !== null) && tempoSiap
+    && (!wajibBukti || (!memuatBukti && !galatBukti && buktiTersimpan !== null));
 
   function tutup() {
     if (mengirim) return;
@@ -658,7 +701,7 @@ function ModalKirim({
 
   async function kirim() {
     if (!siap) return;
-    if (wajibBukti && berkas.length === 0) {
+    if (wajibBukti && berkas.length === 0 && !buktiTersimpan?.length) {
       setGalat(
         cnc
           ? "Saldo deposit belum menutup seluruh pesanan. Unggah bukti transfer untuk sisanya (JPG, PNG, atau PDF)."
@@ -678,6 +721,7 @@ function ModalKirim({
       onSukses();
     } catch (err) {
       setGalat(galatPesan(err));
+      await periksaBuktiTersimpan();
       if (err instanceof ApiClientError && err.code === "DEPOSIT_CHANGED") saldo.muatUlang();
       if (err instanceof ApiClientError && err.code === "BRANCH_BANK_ACCOUNT_UNAVAILABLE") {
         tandaiRekeningTidakSegar();
@@ -789,13 +833,26 @@ function ModalKirim({
           </Notice>
         ) : null}
 
+        {wajibBukti && memuatBukti ? <p role="status">Memeriksa bukti tersimpan…</p> : null}
+        {wajibBukti && galatBukti ? <Notice tone="danger">{galatBukti}
+          <Button variant="secondary" onClick={() => void periksaBuktiTersimpan()} disabled={memuatBukti}>Muat ulang bukti</Button>
+        </Notice> : null}
+        {wajibBukti && Boolean(buktiTersimpan?.length) ? <Notice tone="info">
+          Bukti berikut sudah tersimpan dan akan dipakai saat mengirim. Tidak perlu mengunggah ulang.
+          <ul>{buktiTersimpan?.map((b) => <li key={b.id}>{b.nama_file}</li>)}</ul>
+        </Notice> : null}
+        {wajibBukti && berkas.length > 0 ? <div>
+          <p className="muted small">Berkas baru: {berkas.map((f) => f.name).join(", ")}</p>
+          <Button variant="secondary" disabled={mengirim} onClick={() => { setBerkas([]); setVersiBerkas((v) => v + 1); }}>Batalkan pilihan berkas baru</Button>
+        </div> : null}
         {siap && wajibBukti ? (
           <Field
-            label={cnc ? "Bukti transfer sisa pembayaran (JPG/PNG/PDF)" : "Bukti transfer (JPG/PNG/PDF, minimal satu berkas)"}
+            label={buktiTersimpan?.length ? "Tambah bukti lain (opsional)" : cnc ? "Bukti transfer sisa pembayaran (JPG/PNG/PDF)" : "Bukti transfer (JPG/PNG/PDF, minimal satu berkas)"}
             htmlFor="berkas-kirim"
             hint="Boleh beberapa berkas bila pembayaran dicicil."
           >
             <Input
+              key={versiBerkas}
               id="berkas-kirim"
               type="file"
               multiple
@@ -1011,6 +1068,8 @@ export function PesananEditorPage({ id }: { id?: string }) {
   const [galat, setGalat] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
   const [siap, setSiap] = useState(false);
+  const [versiDraft, setVersiDraft] = useState<string>();
+  const [konflikDraft, setKonflikDraft] = useState(false);
 
   // Isi editor dari draft yang sedang diubah (hanya baris produk).
   useEffect(() => {
@@ -1020,6 +1079,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
       .map((l, i) => ({ kunci: i + 1, productId: l.product_id as string, qty: l.qty, namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "", useExpress: l.use_express ?? Boolean(l.express_per_pcs) }));
     setBaris(barisAwal.length > 0 ? barisAwal : [{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", useExpress: false }]);
     setCatatan(pesanan.data.catatan ?? "");
+    setVersiDraft(pesanan.data.updated_at);
     setSiap(true);
   }, [id, pesanan.data, siap]);
 
@@ -1084,11 +1144,37 @@ export function PesananEditorPage({ id }: { id?: string }) {
         lines: dipakai.map((b) => ({ product_id: b.productId, qty: Number(b.qty), nama_instansi: b.namaInstansi.trim(), keterangan: b.keterangan.trim(), use_express: b.useExpress })),
       };
       const hasil = id
-        ? await api.put<Pesanan>(`/orders/${id}`, body)
+        ? await api.put<Pesanan>(`/orders/${id}`, { ...body, expected_updated_at: versiDraft })
         : await api.post<Pesanan>("/orders", body);
       await navigate({ to: "/pesanan/$id", params: { id: hasil.id } });
     } catch (err) {
       setGalat(galatPesan(err));
+      if (err instanceof ApiClientError && err.code === "DRAFT_CHANGED") setKonflikDraft(true);
+      setMenyimpan(false);
+    }
+  }
+
+  async function muatDraftTerbaru() {
+    if (!id) return;
+    setMenyimpan(true);
+    try {
+      const terbaru = await api.get<Pesanan>(`/orders/${id}`);
+      if (terbaru.status !== "draft") {
+        setGalat("Pesanan ini sudah dikirim. Buka detail pesanan untuk melihat status terbaru.");
+        return;
+      }
+      setBaris((terbaru.lines ?? []).filter((l) => l.jenis === "product" && l.product_id).map((l, i) => ({
+        kunci: i + 1, productId: l.product_id as string, qty: l.qty,
+        namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "",
+        useExpress: l.use_express ?? Boolean(l.express_per_pcs),
+      })));
+      setCatatan(terbaru.catatan ?? "");
+      setVersiDraft(terbaru.updated_at);
+      setKonflikDraft(false);
+      setGalat(null);
+    } catch (err) {
+      setGalat(galatPesan(err));
+    } finally {
       setMenyimpan(false);
     }
   }
@@ -1305,6 +1391,17 @@ export function PesananEditorPage({ id }: { id?: string }) {
         </Card>
 
         {galat ? <Notice tone="danger">{galat}</Notice> : null}
+        {konflikDraft && id ? (
+          <Notice tone="warning">
+            <p>Isian Anda tetap ada di editor ini. Salin perubahan yang ingin dipertahankan, lalu muat draft terbaru dan terapkan kembali perubahan tersebut.</p>
+            <div className={styles.tools}>
+              <a href={`/pesanan/${id}`} target="_blank" rel="noreferrer" className="btn btn-secondary">Lihat draft terbaru di tab baru</a>
+              <Button variant="secondary" disabled={menyimpan} onClick={() => void muatDraftTerbaru()}>
+                Muat ulang dan buang perubahan lokal
+              </Button>
+            </div>
+          </Notice>
+        ) : null}
 
         <Card className={styles.stickyTotal}>
           <div className={styles.totalBar}>
@@ -1321,7 +1418,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
               <Button
                 variant="primary"
                 icon="check-circle"
-                disabled={menyimpan || memuat}
+                disabled={menyimpan || memuat || konflikDraft || (Boolean(id) && !versiDraft)}
                 onClick={() => void simpan()}
               >
                 {menyimpan ? "Menyimpan…" : "Simpan draft"}

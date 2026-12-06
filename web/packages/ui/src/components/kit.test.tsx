@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -397,6 +398,48 @@ describe("Modal", () => {
     );
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("mempertahankan fokus saat isian berubah dan mengembalikannya setelah ditutup", () => {
+    function FormModal() {
+      const [open, setOpen] = useState(false);
+      const [nilai, setNilai] = useState("");
+      return <>
+        <Button onClick={() => setOpen(true)}>Buka</Button>
+        <Modal open={open} onClose={() => setOpen(false)} title="Pembayaran">
+          <Input aria-label="Disetujui" defaultValue="83000000" />
+          <Input aria-label="Untuk pesanan" value={nilai} onChange={(e) => setNilai(e.target.value)} />
+        </Modal>
+      </>;
+    }
+    render(<FormModal />);
+    const pemicu = screen.getByRole("button", { name: "Buka" });
+    pemicu.focus();
+    fireEvent.click(pemicu);
+    const input = screen.getByLabelText("Untuk pesanan");
+    input.focus();
+    for (const value of ["1", "16", "161", "1610", "16100", "161000"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(document.activeElement).toBe(input);
+    }
+    expect((input as HTMLInputElement).value).toBe("161000");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(pemicu);
+  });
+
+  it("memakai callback penutup terbaru tanpa mengulang fokus awal", () => {
+    const lama = vi.fn();
+    const terbaru = vi.fn();
+    const isi = <><Input aria-label="Pertama" /><Input aria-label="Kedua" /></>;
+    const { rerender } = render(<Modal open onClose={lama} title="Fokus">{isi}</Modal>);
+    const kedua = screen.getByLabelText("Kedua");
+    kedua.focus();
+    rerender(<Modal open onClose={terbaru} title="Fokus">{isi}</Modal>);
+    expect(document.activeElement).toBe(kedua);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(lama).not.toHaveBeenCalled();
+    expect(terbaru).toHaveBeenCalledTimes(1);
   });
 
   it("memindahkan fokus ke kontrol pertama saat dibuka", () => {

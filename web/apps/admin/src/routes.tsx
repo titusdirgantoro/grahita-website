@@ -12,8 +12,11 @@ import {
 import { AdminShell, Button, SkeletonList, type ShellLinkProps } from "@grahita/ui";
 
 import { SessionProvider, useSesi } from "./session";
+import { OrderSearch } from "./pages/order-search";
+import { useAdminTheme } from "./admin-theme";
 import { NAV_ADMIN } from "./nav";
 import { HalamanLupa, HalamanMasuk } from "./pages/auth";
+import { LandingPage } from "./pages/public/LandingPage";
 import { ProfilAdminPage } from "./pages/shell-pages";
 import { ReportingPage } from "./pages/reporting";
 import { DashboardPage, FilterPeriodeDashboard, type FilterDashboard } from "./pages/dashboard";
@@ -59,12 +62,15 @@ function RouterLink({ to, className, active, children, title, "aria-label": aria
  */
 function ShellLayout() {
   const { status, pengguna, peran, keluar } = useSesi();
+  useAdminTheme(status === "masuk" && !!pengguna);
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  // Guard the committed page, not a destination still loading (e.g. /lupa).
+  const matchedPathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? "/" });
 
   useEffect(() => {
-    if (status === "belum") void navigate({ to: "/masuk", replace: true });
-  }, [status, navigate]);
+    if (status === "belum" && matchedPathname !== "/") void navigate({ to: "/masuk", replace: true });
+  }, [status, navigate, matchedPathname]);
 
   if (status === "memuat") {
     return (
@@ -73,7 +79,7 @@ function ShellLayout() {
       </div>
     );
   }
-  if (!pengguna) return null;
+  if (!pengguna) return pathname === "/" ? <LandingPage /> : null;
 
   return (
     <AdminShell
@@ -82,8 +88,9 @@ function ShellLayout() {
       account={{ nama: pengguna.nama, role: peran }}
       Link={RouterLink}
       onLogout={() => void keluar()}
-      topLeft={
-        pathname === "/" || pathname === "/pesanan" ? (
+      topLeft={<>
+        <OrderSearch />
+        {pathname === "/" || pathname === "/pesanan" ? (
           <>
             <FilterCabangTopbar ke={pathname === "/" ? "/" : "/pesanan"} />
             <Button
@@ -94,8 +101,8 @@ function ShellLayout() {
               onClick={() => void navigate({ to: "/cabang", search: { tambah: true } })}
             />
           </>
-        ) : undefined
-      }
+        ) : null}
+      </>}
       topCenter={pathname === "/" ? <FilterPeriodeDashboard /> : undefined}
       topRight={
         <Button

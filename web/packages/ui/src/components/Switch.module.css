@@ -23,11 +23,12 @@
 }
 
 .switch[aria-checked="true"] {
-  background: var(--brand-500);
+  background: var(--switch-active, var(--brand-500));
 }
 
 .switch[aria-checked="true"]::after {
   transform: translateX(16px);
+  background: var(--switch-thumb-active, #fff);
 }
 
 .switch:disabled {

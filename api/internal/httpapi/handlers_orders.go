@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -32,8 +33,9 @@ type draftLineRequest struct {
 
 // draftRequest adalah body POST /api/v1/orders dan PUT /api/v1/orders/{id}.
 type draftRequest struct {
-	Catatan string             `json:"catatan" validate:"omitempty,max=500"`
-	Lines   []draftLineRequest `json:"lines" validate:"required,min=1,max=100,dive"`
+	ExpectedUpdatedAt time.Time          `json:"expected_updated_at"`
+	Catatan           string             `json:"catatan" validate:"omitempty,max=500"`
+	Lines             []draftLineRequest `json:"lines" validate:"required,min=1,max=100,dive"`
 }
 
 // draftInput mengubah body menjadi masukan domain.
@@ -42,7 +44,7 @@ func (r draftRequest) draftInput() order.DraftInput {
 	for _, l := range r.Lines {
 		lines = append(lines, order.LineInput{ProductID: strings.TrimSpace(l.ProductID), Qty: l.Qty, NamaInstansi: l.NamaInstansi, Keterangan: l.Keterangan, UseExpress: l.UseExpress})
 	}
-	return order.DraftInput{Catatan: r.Catatan, Lines: lines}
+	return order.DraftInput{Catatan: r.Catatan, Lines: lines, ExpectedUpdatedAt: r.ExpectedUpdatedAt}
 }
 
 // ordersList mengembalikan daftar pesanan cabang sesi, dapat difilter status

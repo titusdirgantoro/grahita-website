@@ -193,7 +193,7 @@ export function AdminShell({
             <AvatarLink nama={account.nama} href={profileTo} label="Profil" />
           </div>
         </div>
-        {children}
+        <div className={styles.content}>{children}</div>
       </main>
     </div>
   );

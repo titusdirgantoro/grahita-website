@@ -187,7 +187,7 @@ INSERT INTO order_lines (order_id, line_no, jenis, product_id, nama_snapshot,
 VALUES ($1, $2, 'product', $3, $4,
         $5, $6, $7, $8, $9,
         ($10::text)::numeric, $11, $12,
-        $13, $14, $12 > 0)
+        $13, $14, $12::bigint > 0)
 `
 
 type InsertOrderLineProductWithSerialParams struct {

@@ -39,7 +39,7 @@ func TestGeminiReaderMemakaiModelDanTidakMembocorkanKunci(t *testing.T) {
 			t.Error("API key bocor di URL")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"nominal\":125000,\"tanggal\":\"2026-10-28\",\"bank\":\"BCA\",\"rek_akhir\":\"1234\",\"keyakinan\":0.97}"}]}}]}`))
+		_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"{\"nominal_teks\":\"Rp125.000\",\"tanggal\":\"2026-10-28\",\"bank\":\"BCA\",\"rek_akhir\":\"1234\",\"keyakinan\":0.97}"}]}}]}`))
 	}))
 	defer server.Close()
 	r := NewGeminiReader(GeminiConfig{Keys: geminiTestKey("kunci-uji-rahasia"), BaseURL: server.URL})

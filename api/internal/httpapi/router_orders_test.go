@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -193,7 +194,7 @@ func TestApiDraftCRUDDanTotalServer(t *testing.T) {
 
 	// Ubah draft: baris diganti dan total dihitung ulang.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, os.srv.URL+"/api/v1/orders/"+id,
-		`{"catatan":"dikirim sore","lines":[{"product_id":"p1","nama_instansi":"Instansi Uji","qty":4}]}`, cookies, csrf)
+		fmt.Sprintf(`{"expected_updated_at":%q,"catatan":"dikirim sore","lines":[{"product_id":"p1","nama_instansi":"Instansi Uji","qty":4}]}`, dataMap(t, body)["updated_at"]), cookies, csrf)
 	if status != http.StatusOK {
 		t.Fatalf("ubah draft harus 200, dapat %d (%v)", status, body)
 	}
@@ -438,7 +439,7 @@ func TestApiSertifikatBarisPackagingOtomatis(t *testing.T) {
 
 	// Ubah draft: baris packaging tetap satu (disusun ulang server).
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, os.srv.URL+"/api/v1/orders/"+id,
-		`{"lines":[{"product_id":"p3","nama_instansi":"Instansi Uji","qty":20}]}`, cookies, csrf)
+		fmt.Sprintf(`{"expected_updated_at":%q,"lines":[{"product_id":"p3","nama_instansi":"Instansi Uji","qty":20}]}`, draft["updated_at"]), cookies, csrf)
 	if status != http.StatusOK {
 		t.Fatalf("ubah draft sertifikat harus 200, dapat %d (%v)", status, body)
 	}

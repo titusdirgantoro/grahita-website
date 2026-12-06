@@ -338,6 +338,7 @@
 /* Satu baris dokumen: label + versi di kiri, tombol unduh di kanan. */
 .barisDokumen {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }

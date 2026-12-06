@@ -596,6 +596,11 @@ paths:
         Pesanan `submitted`/`done` dijawab `409 ORDER_LOCKED` (PRD CP-ORD-09),
         dan pemeriksaan status diulang di klausa `WHERE` repository sehingga
         submit yang berjalan bersamaan tidak bisa ditembus.
+        `expected_updated_at` wajib berisi nilai `updated_at` persis dari GET
+        draft saat editor dibuka (pertahankan presisi pecahan detik). Server
+        mengunci baris dan membandingkan nilai ini sebelum menulis. Draft yang
+        sudah berubah dijawab `409 DRAFT_CHANGED` tanpa mengubah data; klien
+        harus mempertahankan isian lokal dan meminta pengguna meninjau ulang.
 
         Baris dikirim ulang UTUH (bukan diff) sehingga baris biaya packaging
         pesanan Sertifikat selalu disusun ulang server — tepat satu baris, qty
@@ -604,7 +609,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/OrderDraftInput" }
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/OrderDraftInput"
+                - type: object
+                  required: [expected_updated_at]
       responses:
         "200":
           description: Draft terbaru
@@ -3033,6 +3042,33 @@ paths:
         "503":
           $ref: "#/components/responses/Unavailable"
 
+  /api/v1/admin/orders/{id}/documents/events:
+    parameters:
+      - $ref: "#/components/parameters/OrderIdPath"
+    get:
+      tags: [admin]
+      operationId: streamAdminOrderDocuments
+      summary: Notifikasi realtime dokumen pesanan melalui SSE
+      description: |
+        Khusus Manager dan Superadmin. Mengirim event documents-changed saat
+        terhubung dan setelah dokumen tersimpan. Klien memuat ulang detail
+        melalui endpoint terotorisasi. Koneksi ulang selalu menyinkronkan
+        snapshot terbaru; heartbeat bukan polling status dokumen.
+      responses:
+        "200":
+          description: Stream event documents-changed dan heartbeat
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+
   /api/v1/admin/orders/{id}/documents:
     parameters:
       - $ref: "#/components/parameters/OrderIdPath"
@@ -4852,6 +4888,10 @@ components:
       required: [lines]
       additionalProperties: false
       properties:
+        expected_updated_at:
+          type: string
+          format: date-time
+          description: Wajib untuk PUT, tidak diperlukan saat POST. Salin updated_at dari GET tanpa mengurangi presisi.
         catatan: { type: string, maxLength: 500 }
         lines:
           type: array

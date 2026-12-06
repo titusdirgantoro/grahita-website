@@ -15,60 +15,7 @@ import {
   periksaKataSandiBaru,
 } from "@grahita/ui";
 
-import { useSesi } from "../session";
-
-/** pMasuk — /masuk (customer_v2.html: email cabang + password). */
-export function HalamanMasuk({ terdaftar = false }: { terdaftar?: boolean } = {}) {
-  const { masuk } = useSesi();
-  const navigate = useNavigate();
-  const [galat, setGalat] = useState<string | null>(null);
-  const [sibuk, setSibuk] = useState(false);
-
-  async function kirim(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    setSibuk(true);
-    setGalat(null);
-    try {
-      await masuk(String(data.get("email") ?? ""), String(data.get("password") ?? ""));
-      await navigate({ to: "/" });
-    } catch (err) {
-      setGalat(err instanceof ApiClientError ? err.message : "Terjadi kesalahan tak terduga.");
-    } finally {
-      setSibuk(false);
-    }
-  }
-
-  return (
-    <AuthLayout hint="Portal cabang Grahita Indonesia. Hubungi admin Pusat bila tidak bisa masuk.">
-      <Form onSubmit={(e) => void kirim(e)}>
-        <div>
-          <h1>Masuk ke portal cabang</h1>
-          <p className="muted">Pesan produk Grahita dan pantau invoice cabang Anda.</p>
-        </div>
-        {terdaftar ? (
-          <Notice tone="success">
-            Akun cabang berhasil dibuat. Masuk dengan email cabang dan kata sandi yang baru saja Anda isi.
-          </Notice>
-        ) : null}
-        {galat ? <Notice tone="danger">{galat}</Notice> : null}
-        <Field label="Email cabang" htmlFor="em">
-          <Input id="em" name="email" type="email" autoComplete="username" required />
-        </Field>
-        <Field label="Password" htmlFor="pw">
-          <Input id="pw" name="password" type="password" autoComplete="current-password" required />
-        </Field>
-        <Button type="submit" variant="primary" block disabled={sibuk}>
-          {sibuk ? "Memproses…" : "Masuk"}
-        </Button>
-        <AuthLinks>
-          <Link to="/lupa">Lupa password</Link>
-          <Link to="/daftar">Daftar dengan token</Link>
-        </AuthLinks>
-      </Form>
-    </AuthLayout>
-  );
-}
+export { HalamanMasuk } from "./public/LoginPage";
 
 function FieldBaca({ label, nilai, htmlFor }: { label: string; nilai: string; htmlFor: string }) {
   return (

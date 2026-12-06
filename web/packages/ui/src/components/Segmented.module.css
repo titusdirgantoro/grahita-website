@@ -31,9 +31,9 @@
 }
 
 .seg button[aria-pressed="true"] {
-  background: var(--surface);
-  border-color: var(--line-strong);
-  color: var(--text);
+  background: var(--seg-active-bg, var(--surface));
+  border-color: var(--seg-active-border, var(--line-strong));
+  color: var(--seg-active-fg, var(--text));
 }
 
 .boxed {

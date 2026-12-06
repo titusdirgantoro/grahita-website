@@ -277,7 +277,7 @@
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  background: #fff;
+  background: var(--surface);
   border-radius: 999px;
   padding: 3px 10px;
   font-size: 12px;
@@ -359,3 +359,15 @@
     line-height: 36px;
   }
 }
+
+/* Typography and chart accents for the authenticated holographic workspace. */
+:global(html[data-admin-workspace]) .greet h1 {
+  font-size: clamp(28px, 2.6vw, 40px);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -.035em;
+}
+:global(html[data-admin-workspace]) .kpi,
+:global(html[data-admin-workspace]) .kpiSm { font-weight: 500; color: #fff0a6; }
+:global(html[data-admin-workspace]) .garisTinta { stroke: #fedb03; }
+:global(html[data-admin-workspace]) .titikTinta { fill: #fedb03; }

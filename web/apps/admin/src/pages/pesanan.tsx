@@ -39,6 +39,8 @@ import {
   type SplitBukti,
 } from "./deposit";
 import styles from "./admin-pages.module.css";
+import detail from "./order-detail.module.css";
+import { dokumenPesananSiap, OrderProgress, OrderTabs, type OrderTab } from "./order-detail-layout";
 import riwayat from "./riwayat.module.css";
 
 /**
@@ -817,12 +819,41 @@ export function PesananDetailAdminPage() {
     data?.status === "submitted",
   );
   const { data: emails, muatUlang: muatEmail } = useApi<EmailPesanan[]>(`/admin/orders/${id}/emails`);
+  const menungguDokumen = Boolean(data && data.id === id
+    && (data.status === "done" || data.status === "approved_unpaid")
+    && !dokumenPesananSiap(data));
+  const [koneksiDokumenTerputus, setKoneksiDokumenTerputus] = useState(false);
+  // Satu koneksi SSE saat menunggu dokumen. Event awal dan koneksi ulang
+  // menyinkronkan snapshot; tidak ada timer yang menanyakan status dokumen.
+  useEffect(() => {
+    setKoneksiDokumenTerputus(false);
+    if (!menungguDokumen) return;
+    if (typeof EventSource === "undefined") {
+      setKoneksiDokumenTerputus(true);
+      return;
+    }
+    const stream = new EventSource(`/api/v1/admin/orders/${encodeURIComponent(id)}/documents/events`);
+    stream.onopen = () => setKoneksiDokumenTerputus(false);
+    stream.onerror = () => setKoneksiDokumenTerputus(true);
+    const sinkronkan = () => {
+      setKoneksiDokumenTerputus(false);
+      muatUlang();
+      muatEmail();
+    };
+    stream.addEventListener("documents-changed", sinkronkan);
+    return () => {
+      stream.removeEventListener("documents-changed", sinkronkan);
+      stream.close();
+    };
+  }, [id, menungguDokumen, muatUlang, muatEmail]);
   // Rincian deposit/settlement (C3/C4): sumber kebenaran alokasi aktif lintas
   // versi dan journal_version untuk koreksi.
   const { data: bayar, muatUlang: muatBayar } = useApi<PembayaranPesanan>(
     `/admin/orders/${id}/payment`,
     Boolean(data) && data?.status !== "draft" && !data?.is_tempo,
   );
+  const [tab, setTab] = useState<OrderTab>("rincian");
+  useEffect(() => { setTab("rincian"); }, [id]);
   const [split, setSplit] = useState<Record<string, SplitBukti>>({});
   const [rincianManual, setRincianManual] = useState(false);
   const kunciVerif = useRef<string | null>(null);
@@ -1317,7 +1348,7 @@ export function PesananDetailAdminPage() {
       </>
     );
   }
-  if (galat || !data) {
+  if ((galat && !menungguDokumen) || !data) {
     return (
       <>
         <PageHead title="Detail pesanan" sub="Tidak ditemukan" />
@@ -1346,29 +1377,59 @@ export function PesananDetailAdminPage() {
 
   return (
     <>
-      <div className={styles.row} style={{ marginBottom: 8 }}>
-        <Link to="/pesanan" className={styles.tautanNomor} data-uji="tautan-kembali">
-          ← Riwayat pemesanan
-        </Link>
-      </div>
-      <PageHead
-        title={data.nomor || `Draft ${data.id.slice(0, 8)}`}
-        sub={`${data.branch_nama} · ${data.branch_kepala}`}
-        actions={
-          <div className={styles.chips}>
+      <div className={detail.page}>
+      <header className={detail.header}>
+        <div className={detail.heading}>
+          <nav aria-label="Breadcrumb" className={detail.breadcrumb}>
+            <Link to="/pesanan" data-uji="tautan-kembali">Riwayat pemesanan</Link>
+            <span aria-hidden="true"> / </span><span>Detail pesanan</span>
+          </nav>
+          <div className={detail.titleRow}>
+            <h1>{data.nomor || "Draft " + data.id.slice(0, 8)}</h1>
             <Badge tone={TONE_STATUS[data.status] ?? "neutral"}>{LABEL_STATUS[data.status] ?? data.status}</Badge>
-            {data.versi > 0 ? <Badge tone="rev">{`Revisi R${data.versi}`}</Badge> : null}
+            {data.versi > 0 ? <Badge tone="rev">{"Revisi R" + data.versi}</Badge> : null}
             {data.is_cnc ? <Badge tone="cnc">C&amp;C</Badge> : null}
             {data.is_tempo ? <Badge tone="info">Tempo</Badge> : null}
             {data.is_sertifikat ? <Badge tone="neutral">Sertifikat</Badge> : null}
             {data.email_gagal ? <Badge tone="danger">Email gagal</Badge> : null}
           </div>
-        }
-      />
+          <p className="muted small">{data.branch_nama} · {data.branch_kepala}</p>
+        </div>
+        <div className={detail.actions}>
+          {data.status === "submitted" && !data.is_tempo && bolehVerif ? <>
+            <Button variant="secondary" className={detail.reviewAction} disabled={sibukVerif}
+              onClick={() => { bukaVerifikasi(); setKeputusanVerif("perlu_review"); }}>Tinjau bukti</Button>
+              <Button
+                variant="primary"
+                icon="check-circle"
+                onClick={bukaVerifikasi}
+                disabled={sibukVerif}
+                data-uji="buka-verifikasi"
+              >
+                Verifikasi
+              </Button>
 
-      <div className={styles.grid2}>
-        <div className={styles.stack}>
-          <Card>
+          </> : null}
+          {(data.status === "done" || data.status === "approved_unpaid") && bolehRev ? (
+              <Button
+                variant="secondary"
+                icon="pencil-simple"
+                onClick={bukaRevisi}
+                data-uji="buka-revisi"
+              >
+                Revisi invoice
+              </Button>
+          ) : null}
+        </div>
+      </header>
+      <div className={detail.content}>
+        <OrderProgress order={data} />
+        <div className={detail.columns}>
+          <div className={detail.primary}>
+            <div className={detail.tabCard}>
+              <OrderTabs value={tab} onChange={setTab} />
+              <div role="tabpanel" id="order-panel-rincian" aria-labelledby="order-tab-rincian" hidden={tab !== "rincian"} tabIndex={0}>
+          <section className={detail.section}>
             <CardHead title="Ringkasan pesanan" />
             <div className={styles.metaGrid}>
               <div>
@@ -1378,7 +1439,9 @@ export function PesananDetailAdminPage() {
               <div>
                 <div className="muted small">Cabang</div>
                 <div>{data.branch_nama}</div>
-                <div className="muted small">{data.branch_email}</div>
+              </div>
+              <div><div className="muted small">Kepala cabang</div><div>{data.branch_kepala}</div></div>
+              <div><div className="muted small">Email cabang</div><div>{data.branch_email}</div>
               </div>
               <div>
                 <div className="muted small">Status verifikasi</div>
@@ -1403,14 +1466,14 @@ export function PesananDetailAdminPage() {
                 <div className="tabular">{data.jumlah_item}</div>
               </div>
             </div>
-            <div style={{ marginTop: 12 }}>
+            <div className={detail.branchNote}>
               <div className="muted small">Catatan cabang</div>
               <p>{data.catatan || "—"}</p>
             </div>
-          </Card>
+          </section>
 
-          <Card>
-            <CardHead title="Order line" tools={<span className="muted small">{`${data.lines.length} baris`}</span>} />
+          <section className={detail.items}>
+            <CardHead title="Item pesanan" tools={<span className="muted small">{`${data.lines.length} baris`}</span>} />
             <Table stack="narrow" caption="Order line pesanan">
               <thead>
                 <tr>
@@ -1449,25 +1512,12 @@ export function PesananDetailAdminPage() {
                 ))}
               </tbody>
             </Table>
-          </Card>
+          </section>
 
-          <Card>
-            <CardHead title="Timeline" tools={<span className="muted small">{`${timeline.length} peristiwa`}</span>} />
-            {timeline.length === 0 ? (
-              <p className="muted small">Belum ada peristiwa.</p>
-            ) : (
-              <ol className={styles.timeline}>
-                {timeline.map((e, i) => (
-                  <li key={`${e.at}-${i}`}>
-                    <span className="muted small">{formatWaktu(e.at)}</span>
-                    <div>{e.teks}</div>
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Card>
 
-          <Card>
+              </div>
+              <div role="tabpanel" id="order-panel-dokumen" aria-labelledby="order-tab-dokumen" hidden={tab !== "dokumen"} tabIndex={0}>
+          <section className={detail.section}>
             <CardHead
               title="Dokumen"
               tools={
@@ -1483,9 +1533,21 @@ export function PesananDetailAdminPage() {
                 ) : undefined
               }
             />
-            {data.dokumen.length === 0 ? (
+            {menungguDokumen ? (
+              <Notice tone={galat || koneksiDokumenTerputus ? "warning" : "info"}>
+                <span role="status">{galat
+                  ? "Status dokumen belum dapat dimuat. Muat ulang status untuk mencoba lagi."
+                  : koneksiDokumenTerputus
+                  ? "Koneksi realtime terputus. Sistem mencoba menyambungkan kembali; pembuatan dokumen tetap berjalan."
+                  : "Invoice dan surat jalan sedang dibuat otomatis. Daftar dokumen akan langsung diperbarui saat dokumen siap."}</span>
+                {galat || koneksiDokumenTerputus ? (
+                  <Button variant="secondary" onClick={muatUlang}>Muat ulang status</Button>
+                ) : null}
+              </Notice>
+            ) : null}
+            {data.dokumen.length === 0 ? (menungguDokumen ? null : (
               <p className="muted small">Belum ada dokumen. Invoice &amp; surat jalan lahir setelah verifikasi.</p>
-            ) : (
+            )) : (
               <ul className={styles.daftarPolos}>
                 {data.dokumen.map((d) => (
                   <li key={d.id} className={styles.barisDokumen}>
@@ -1498,9 +1560,28 @@ export function PesananDetailAdminPage() {
                 ))}
               </ul>
             )}
-          </Card>
+          </section>
 
-          <Card>
+
+              </div>
+              <div role="tabpanel" id="order-panel-riwayat" aria-labelledby="order-tab-riwayat" hidden={tab !== "riwayat"} tabIndex={0}>
+          <section className={detail.section}>
+            <CardHead title="Timeline" tools={<span className="muted small">{`${timeline.length} peristiwa`}</span>} />
+            {timeline.length === 0 ? (
+              <p className="muted small">Belum ada peristiwa.</p>
+            ) : (
+              <ol className={styles.timeline}>
+                {timeline.map((e, i) => (
+                  <li key={`${e.at}-${i}`}>
+                    <span className="muted small">{formatWaktu(e.at)}</span>
+                    <div>{e.teks}</div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          <section className={detail.section}>
             <CardHead title="Log verifikasi" />
             {data.verifikasi.length === 0 ? (
               <p className="muted small">Belum ada verifikasi.</p>
@@ -1542,187 +1623,12 @@ export function PesananDetailAdminPage() {
                 </tbody>
               </Table>
             )}
-          </Card>
+          </section>
 
-          {data.status === "submitted" && !data.is_tempo ? (
-            <Card>
-              <CardHead title="Pemeriksaan bukti oleh AI" />
-              <div className={styles.row} style={{ alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                <Badge tone={TONE_AI[data.pemeriksaan_ai?.status ?? "belum_diperiksa"]}>
-                  {data.pemeriksaan_ai?.status === "belum_diperiksa" && rekeningOrder?.ai_active === false
-                    ? "AI nonaktif — periksa manual"
-                    : LABEL_AI[data.pemeriksaan_ai?.status ?? "belum_diperiksa"]}
-                </Badge>
-                {data.pemeriksaan_ai?.diperiksa_at ? (
-                  <span className="muted small">{formatWaktu(data.pemeriksaan_ai.diperiksa_at)}</span>
-                ) : null}
+
               </div>
-              <p className="muted small" style={{ marginTop: 12 }}>
-                Hasil AI adalah pemeriksaan awal bukti. Pesanan tetap menunggu verifikasi sampai admin menyetujui pembayaran.
-              </p>
-              {data.pemeriksaan_ai?.hasil ? (
-                <div className={styles.metaGrid} style={{ marginTop: 12 }}>
-                  <div><div className="muted small">Nominal terbaca</div><strong>{data.pemeriksaan_ai.total_terbaca == null ? "Tidak terbaca" : rupiah.format(data.pemeriksaan_ai.total_terbaca)}</strong></div>
-                  <div><div className="muted small">Bukti diperiksa</div><strong>{data.pemeriksaan_ai.jumlah_bukti ?? 0}</strong></div>
-                  <div><div className="muted small">Keyakinan terendah</div><strong>{Math.round((data.pemeriksaan_ai.keyakinan_terendah ?? 0) * 100)}%</strong></div>
-                  {data.pemeriksaan_ai.alasan ? <div><div className="muted small">Perlu ditinjau</div><strong>{LABEL_ALASAN[data.pemeriksaan_ai.alasan] ?? data.pemeriksaan_ai.alasan}</strong></div> : null}
-                </div>
-              ) : null}
-              {data.pemeriksaan_ai?.catatan ? <p className="small" style={{ marginTop: 12 }}>{data.pemeriksaan_ai.catatan}</p> : null}
-              {rekeningPerluDinilaiUlang ? <Notice tone="warning">Hasil AI sebelumnya tidak lagi berlaku karena data bukti, pesanan, atau rekening berubah. Periksa ulang sebelum mengambil keputusan.</Notice> : null}
-            </Card>
-          ) : null}
-        </div>
-
-        <div className={styles.stack}>
-          {bayar ? (
-            <PanelPembayaranAdmin
-              orderId={id}
-              pembayaran={bayar}
-              onBerubah={() => {
-                muatBayar();
-                muatUlang();
-              }}
-            />
-          ) : null}
-          {data.status === "submitted" && data.is_tempo && bolehVerif ? <Card>
-            <CardHead title="Persetujuan Tempo" />
-            <p>Pesanan akan disetujui tanpa pembayaran di muka. Invoice dan surat jalan diterbitkan setelah persetujuan.</p>
-            <Button variant="primary" block disabled={sibukTempo} onClick={()=>void setujuiTempo()}>{sibukTempo?"Memproses…":"Setujui (tempo)"}</Button>
-          </Card> : null}
-          {data.status === "submitted" && !data.is_tempo && bolehVerif ? (
-            <Card>
-              <CardHead title="Verifikasi pembayaran" />
-              {rekeningPerluDinilaiUlang ? (
-                <Notice tone="warning">Rekening perlu dinilai ulang karena kebijakan cabang telah berubah.</Notice>
-              ) : null}
-              {(rekeningOrder?.accounts?.length ?? 0) === 0 ? (
-                <Notice tone="danger">
-                  Cabang tidak mempunyai rekening efektif. Approval ditolak; minta Superadmin memperbaiki assignment.
-                </Notice>
-              ) : null}
-              <p className="muted small" style={{ marginBottom: 8 }}>
-                Setelah disetujui, pesanan menjadi Selesai dan invoice &amp; surat jalan dibuat lalu
-                dikirim otomatis.
-              </p>
-              <div className={styles.row} style={{ justifyContent: "space-between" }}>
-                <span className="muted small">Total pesanan</span>
-                <strong className="tabular">{rupiah.format(data.total)}</strong>
-              </div>
-              <Button
-                variant="primary"
-                icon="check-circle"
-                block
-                onClick={bukaVerifikasi}
-                disabled={sibukVerif}
-                data-uji="buka-verifikasi"
-              >
-                Verifikasi
-              </Button>
-              <Button
-                variant="secondary"
-                block
-                onClick={() => void nilaiUlangRekening()}
-                disabled={sibukNilaiUlang || rekeningOrder?.ai_active !== true || !semuaOCRTersedia}
-              >
-                {sibukNilaiUlang ? "Mengantrekan…" : "Nilai ulang rekening"}
-              </Button>
-              {rekeningOrder?.ai_active === false ? (
-                <p className="muted small">Nilai ulang tidak tersedia karena AI/OCR sedang dinonaktifkan.</p>
-              ) : !semuaOCRTersedia ? (
-                <p className="muted small">Nilai ulang tersedia setelah seluruh bukti mempunyai hasil OCR tersimpan.</p>
-              ) : null}
-              {galatVerif && !verifBuka ? <Notice tone="danger">{galatVerif}</Notice> : null}
-            </Card>
-          ) : null}
-
-          {(data.status === "done" || data.status === "approved_unpaid") && bolehRev ? (
-            <Card>
-              <CardHead title="Revisi invoice" />
-              <p className="muted small" style={{ marginBottom: 8 }}>
-                Nomor invoice tetap; versi naik (R1, R2, …) dan PDF versi lama tetap tersimpan. Alasan wajib diisi dan
-                total dihitung ulang server.
-              </p>
-              <Button
-                variant="secondary"
-                icon="pencil-simple"
-                block
-                onClick={bukaRevisi}
-                data-uji="buka-revisi"
-              >
-                Revisi invoice
-              </Button>
-            </Card>
-          ) : null}
-
-          <Card>
-            <CardHead title="Catatan internal" />
-            <p className="muted small" style={{ marginBottom: 8 }}>
-              Hanya terlihat admin Pusat; portal cabang tidak pernah menerimanya.
-            </p>
-            <form onSubmit={(e) => void simpanCatatan(e)}>
-              {galatCatatan ? <Notice tone="danger">{galatCatatan}</Notice> : null}
-              <Field label="Note admin" htmlFor="catatan-internal">
-                <Textarea
-                  id="catatan-internal"
-                  value={nilaiCatatan}
-                  maxLength={2000}
-                  placeholder="Catatan internal untuk tim Pusat"
-                  onChange={(e) => {
-                    setTersentuh(true);
-                    setCatatan(e.target.value);
-                  }}
-                />
-              </Field>
-              <Button type="submit" variant="secondary" disabled={sibukCatatan || nilaiCatatan.trim() === ""}>
-                {sibukCatatan ? "Menyimpan…" : "Simpan catatan"}
-              </Button>
-            </form>
-          </Card>
-
-          <Card>
-            <CardHead title="Bukti transfer" tools={<Badge tone="neutral">{`${(bukti ?? []).length} berkas`}</Badge>} />
-            {data.status !== "draft" ? (
-              <form onSubmit={(e) => void unggahBukti(e)} style={{ marginBottom: 16 }}>
-                {galatBukti ? <Notice tone="danger">{galatBukti}</Notice> : null}
-                <Field label="Tambah bukti atas nama cabang" htmlFor="bukti-admin">
-                  <Input
-                    id="bukti-admin"
-                    type="file"
-                    accept="image/jpeg,image/png,application/pdf"
-                    multiple
-                    onChange={(e) => setBerkasBukti(Array.from(e.target.files ?? []))}
-                  />
-                </Field>
-                <Button type="submit" variant="secondary" disabled={sibukBukti || berkasBukti.length === 0}>
-                  {sibukBukti ? "Mengunggah…" : "Unggah bukti tambahan"}
-                </Button>
-              </form>
-            ) : null}
-            {(bukti ?? []).length === 0 ? (
-              <p className="muted small">Belum ada bukti transfer.</p>
-            ) : (
-              <ul className={styles.daftarBukti}>
-                {(bukti ?? []).map((b) => (
-                  <li key={b.id}>
-                    <div>
-                      <div>{b.nama_file}</div>
-                      <div className="muted small">
-                        {b.uploaded_by_kind === "admin"
-                          ? `Diunggah admin: ${b.uploaded_by_nama || "—"}`
-                          : "Diunggah cabang"}
-                      </div>
-                    </div>
-                    <Button variant="ghost" icon="magnifying-glass-plus" onClick={() => void bukaBukti(b)}>
-                      Zoom
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-
-          <Card>
+              <div role="tabpanel" id="order-panel-email" aria-labelledby="order-tab-email" hidden={tab !== "email"} tabIndex={0}>
+          <section className={detail.section}>
             <CardHead title="Riwayat email" />
             {(emails ?? []).length === 0 ? (
               <p className="muted small">Belum ada email untuk pesanan ini.</p>
@@ -1749,8 +1655,179 @@ export function PesananDetailAdminPage() {
                 ))}
               </ul>
             )}
+          </section>
+
+              </div>
+            </div>
+          </div>
+          <div className={detail.secondary}>
+          {bayar ? (
+            <PanelPembayaranAdmin
+              orderId={id}
+              pembayaran={bayar}
+              bolehAlokasi={!data.is_tempo}
+              onBerubah={() => {
+                muatBayar();
+                muatUlang();
+              }}
+            />
+          ) : null}
+          <Card>
+            <CardHead title="Bukti transfer" tools={<Badge tone="neutral">{`${(bukti ?? []).length} berkas`}</Badge>} />
+            {data.status !== "draft" ? (
+              <form onSubmit={(e) => void unggahBukti(e)} style={{ marginBottom: 16 }}>
+                {galatBukti ? <Notice tone="danger">{galatBukti}</Notice> : null}
+                <Field label="Tambah bukti atas nama cabang" htmlFor="bukti-admin">
+                  <Input
+                    id="bukti-admin"
+                    type="file"
+                    accept="image/jpeg,image/png,application/pdf"
+                    multiple
+                    onChange={(e) => setBerkasBukti(Array.from(e.target.files ?? []))}
+                  />
+                </Field>
+                <Button type="submit" variant="secondary" disabled={sibukBukti || berkasBukti.length === 0}>
+                  {sibukBukti ? "Mengunggah…" : "Unggah bukti tambahan"}
+                </Button>
+              </form>
+            ) : null}
+            {(bukti ?? []).length === 0 ? (
+              <p className="muted small">Belum ada bukti transfer.</p>
+            ) : (
+              <ul className={detail.proofs}>
+                {(bukti ?? []).map((b) => (
+                  <li key={b.id}>
+                    <div>
+                      <div className={detail.proofName}>{b.nama_file}</div>
+                      {b.ocr_at ? <div className={detail.proofOCR}>
+                        <span>{b.ocr_bank || "Bank belum terbaca"} · hasil OCR</span>
+                        <strong>{b.ocr_nominal == null ? "Nominal belum terbaca" : rupiah.format(b.ocr_nominal)}</strong>
+                        <span>Rekening tujuan ••••{b.ocr_rek_akhir || "—"} · {b.ocr_tanggal || "Tanggal belum terbaca"}</span>
+                        <span>Keyakinan {Math.round((b.ocr_confidence ?? 0) * 100)}%</span>
+                      </div> : null}
+                      <div className="muted small">
+                        {b.uploaded_by_kind === "admin"
+                          ? `Diunggah admin: ${b.uploaded_by_nama || "—"}`
+                          : "Diunggah cabang"}
+                      </div>
+                    </div>
+                    <Button variant="ghost" icon="magnifying-glass-plus" onClick={() => void bukaBukti(b).catch((err) => tampilkan(pesanGalat(err)))}>
+                      Zoom
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Card>
+
+          {data.status === "submitted" && !data.is_tempo ? (
+            <Card className={data.pemeriksaan_ai?.status === "cocok" ? detail.aiMatch : detail.ai}>
+              <CardHead title="Pemeriksaan bukti oleh AI" />
+              <div className={styles.row} style={{ alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <Badge tone={TONE_AI[data.pemeriksaan_ai?.status ?? "belum_diperiksa"]}>
+                  {data.pemeriksaan_ai?.status === "belum_diperiksa" && rekeningOrder?.ai_active === false
+                    ? "AI nonaktif — periksa manual"
+                    : LABEL_AI[data.pemeriksaan_ai?.status ?? "belum_diperiksa"]}
+                </Badge>
+                {data.pemeriksaan_ai?.diperiksa_at ? (
+                  <span className="muted small">{formatWaktu(data.pemeriksaan_ai.diperiksa_at)}</span>
+                ) : null}
+              </div>
+              <p className="muted small" style={{ marginTop: 12 }}>
+                Hasil AI adalah pemeriksaan awal bukti. Pesanan tetap menunggu verifikasi sampai admin menyetujui pembayaran.
+              </p>
+              {data.pemeriksaan_ai?.hasil ? (
+                <div className={styles.metaGrid} style={{ marginTop: 12 }}>
+                  <div><div className="muted small">Nominal terbaca</div><strong>{data.pemeriksaan_ai.total_terbaca == null ? "Tidak terbaca" : rupiah.format(data.pemeriksaan_ai.total_terbaca)}</strong></div>
+                  <div><div className="muted small">Bukti diperiksa</div><strong>{data.pemeriksaan_ai.jumlah_bukti ?? 0}</strong></div>
+                  <div><div className="muted small">Keyakinan terendah</div><strong>{Math.round((data.pemeriksaan_ai.keyakinan_terendah ?? 0) * 100)}%</strong></div>
+                  {data.pemeriksaan_ai.alasan ? <div><div className="muted small">Perlu ditinjau</div><strong>{LABEL_ALASAN[data.pemeriksaan_ai.alasan] ?? data.pemeriksaan_ai.alasan}</strong></div> : null}
+                </div>
+              ) : null}
+              {data.pemeriksaan_ai?.catatan ? <p className="small" style={{ marginTop: 12 }}>{data.pemeriksaan_ai.catatan}</p> : null}
+              {rekeningPerluDinilaiUlang ? <Notice tone="warning">Hasil AI sebelumnya tidak lagi berlaku karena data bukti, pesanan, atau rekening berubah. Periksa ulang sebelum mengambil keputusan.</Notice> : null}
+            </Card>
+          ) : null}
+          <Card>
+            <CardHead title="Catatan internal" />
+            <p className="muted small" style={{ marginBottom: 8 }}>
+              Hanya terlihat admin Pusat; portal cabang tidak pernah menerimanya.
+            </p>
+            <form onSubmit={(e) => void simpanCatatan(e)}>
+              {galatCatatan ? <Notice tone="danger">{galatCatatan}</Notice> : null}
+              <Field label="Note admin" htmlFor="catatan-internal">
+                <Textarea
+                  id="catatan-internal"
+                  value={nilaiCatatan}
+                  maxLength={2000}
+                  placeholder="Catatan internal untuk tim Pusat"
+                  onChange={(e) => {
+                    setTersentuh(true);
+                    setCatatan(e.target.value);
+                  }}
+                />
+              </Field>
+              <Button type="submit" variant="secondary" disabled={sibukCatatan || nilaiCatatan.trim() === ""}>
+                {sibukCatatan ? "Menyimpan…" : "Simpan catatan"}
+              </Button>
+            </form>
+          </Card>
+
+          {data.status === "submitted" && data.is_tempo && bolehVerif ? <Card>
+            <CardHead title="Persetujuan Tempo" />
+            <p>Pesanan akan disetujui tanpa pembayaran di muka. Invoice dan surat jalan diterbitkan setelah persetujuan.</p>
+            <Button variant="primary" block disabled={sibukTempo} onClick={()=>void setujuiTempo()}>{sibukTempo?"Memproses…":"Setujui (tempo)"}</Button>
+          </Card> : null}
+          {data.status === "submitted" && !data.is_tempo && bolehVerif ? (
+            <Card>
+              <CardHead title="Verifikasi pembayaran" />
+              {rekeningPerluDinilaiUlang ? (
+                <Notice tone="warning">Rekening perlu dinilai ulang karena kebijakan cabang telah berubah.</Notice>
+              ) : null}
+              {(rekeningOrder?.accounts?.length ?? 0) === 0 ? (
+                <Notice tone="danger">
+                  Cabang tidak mempunyai rekening efektif. Approval ditolak; minta Superadmin memperbaiki assignment.
+                </Notice>
+              ) : null}
+              <p className="muted small" style={{ marginBottom: 8 }}>
+                Setelah disetujui, pesanan menjadi Selesai dan invoice &amp; surat jalan dibuat lalu
+                dikirim otomatis.
+              </p>
+              <div className={styles.row} style={{ justifyContent: "space-between" }}>
+                <span className="muted small">Total pesanan</span>
+                <strong className="tabular">{rupiah.format(data.total)}</strong>
+              </div>
+              <Button
+                variant="secondary"
+                block
+                onClick={() => void nilaiUlangRekening()}
+                disabled={sibukNilaiUlang || rekeningOrder?.ai_active !== true || !semuaOCRTersedia}
+              >
+                {sibukNilaiUlang ? "Mengantrekan…" : "Nilai ulang rekening"}
+              </Button>
+              {rekeningOrder?.ai_active === false ? (
+                <p className="muted small">Nilai ulang tidak tersedia karena AI/OCR sedang dinonaktifkan.</p>
+              ) : !semuaOCRTersedia ? (
+                <p className="muted small">Nilai ulang tersedia setelah seluruh bukti mempunyai hasil OCR tersimpan.</p>
+              ) : null}
+              {galatVerif && !verifBuka ? <Notice tone="danger">{galatVerif}</Notice> : null}
+            </Card>
+          ) : null}
+
+          {(data.status === "done" || data.status === "approved_unpaid") && bolehRev ? (
+            <Card>
+              <CardHead title="Revisi invoice" />
+              <p className="muted small" style={{ marginBottom: 8 }}>
+                Nomor invoice tetap; versi naik (R1, R2, …) dan PDF versi lama tetap tersimpan. Alasan wajib diisi dan
+                total dihitung ulang server.
+              </p>
+
+            </Card>
+          ) : null}
+
+          </div>
         </div>
+      </div>
       </div>
 
       <Modal
@@ -2037,8 +2114,6 @@ export function PesananDetailAdminPage() {
                     {b.line_no === 0 ? <Badge tone="rev">Baru</Badge> : null}
                     {b.serial_number ? <div className="muted small">{b.serial_number}</div> : null}
                   </td>
-                  <td><Input aria-label={`Keterangan ${b.nama}`} maxLength={250} value={b.keterangan}
-                    placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: e.target.value })} /></td>
                   <td>
                     <Input
                       aria-label={`Nama Instansi ${b.nama} baris ${b.kunci}`}
@@ -2048,6 +2123,8 @@ export function PesananDetailAdminPage() {
                       onChange={(e) => ubahBaris(b.kunci, { nama_instansi: e.target.value })}
                     />
                   </td>
+                  <td><Input aria-label={`Keterangan ${b.nama}`} maxLength={250} value={b.keterangan}
+                    placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: e.target.value })} /></td>
                   <td className="num">
                     <Input
                       aria-label={`Qty ${b.nama}`}

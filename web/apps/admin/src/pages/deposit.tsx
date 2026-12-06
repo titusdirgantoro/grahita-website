@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import detailStyles from "./order-detail.module.css";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { ApiClientError, api, buatIdempotencyKey } from "@grahita/api-client";
 import {
@@ -238,7 +239,8 @@ export function RincianSettlement({
       </div>
       {bukti.map((b) => (
         <div key={b.id} className={styles.row} style={{ gap: 8, alignItems: "flex-end" }}>
-          <Field label={`Disetujui · ${b.nama_file}`} htmlFor={`split-ok-${b.id}`}>
+          <Field label={`Disetujui · ${b.nama_file}`} htmlFor={`split-ok-${b.id}`}
+            hint="Nominal transfer pada bukti yang Anda setujui.">
             <Input
               id={`split-ok-${b.id}`}
               inputMode="numeric"
@@ -247,7 +249,8 @@ export function RincianSettlement({
               onChange={(e) => onSplit(b.id, { approved: e.target.value })}
             />
           </Field>
-          <Field label="Untuk pesanan" htmlFor={`split-order-${b.id}`}>
+          <Field label="Untuk pesanan" htmlFor={`split-order-${b.id}`}
+            hint="Bagian transfer untuk membayar pesanan ini, setelah deposit terpakai.">
             <Input
               id={`split-order-${b.id}`}
               inputMode="numeric"
@@ -285,20 +288,25 @@ export function RincianSettlement({
 export function PanelPembayaranAdmin({
   orderId,
   pembayaran,
+  bolehAlokasi = true,
   onBerubah,
 }: {
   orderId: string;
   pembayaran: PembayaranPesanan;
+  bolehAlokasi?: boolean;
   onBerubah: () => void;
 }) {
   const { tampilkan } = useToast();
+  const { pengguna } = useSesi();
+  const bolehKelola = pengguna?.kind === "admin" && ["manager", "superadmin"].includes(pengguna.role);
+  const [alokasiBuka, setAlokasiBuka] = useState(false);
   const [batal, setBatal] = useState<AlokasiDeposit | null>(null);
   const [nominal, setNominal] = useState("");
   const [alasan, setAlasan] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [galat, setGalat] = useState<string | null>(null);
   const kunci = useRef<string | null>(null);
-  const terbuka = pembayaran.status === "submitted";
+  const terbuka = pembayaran.status === "submitted" && bolehKelola;
 
   const kirimBatal = useCallback(async () => {
     if (!batal) return;
@@ -329,9 +337,17 @@ export function PanelPembayaranAdmin({
     }
   }, [batal, nominal, alasan, orderId, pembayaran.balance.journal_version, tampilkan, onBerubah]);
 
+  const depositAmount = pembayaran.is_lunas && pembayaran.settlement
+    ? pembayaran.settlement.deposit_amount : pembayaran.committed_deposit;
+  const depositRatio = pembayaran.current_total > 0
+    ? Math.min(100, Math.max(0, depositAmount / pembayaran.current_total * 100)) : 0;
+
   return (
     <Card>
       <CardHead title="Pembayaran" />
+      <div className={detailStyles.paymentBar} aria-hidden="true">
+        <span style={{ width: depositRatio + "%" }} /><span style={{ flex: 1 }} />
+      </div>
       {pembayaran.revision_payment_state ? (
         <Notice tone="warning">
           {pembayaran.revision_payment_state === "revision_underpayment"
@@ -339,7 +355,7 @@ export function PanelPembayaranAdmin({
             : "Revisi menurunkan total: selisih transfer menunggu keputusan Superadmin."}
         </Notice>
       ) : null}
-      <div className={styles.metaGrid}>
+      <div className={detailStyles.paymentRows}>
         <div>
           <div className="muted small">Total kini</div>
           <div className="tabular">{rupiah.format(pembayaran.current_total)}</div>
@@ -372,6 +388,12 @@ export function PanelPembayaranAdmin({
           <div className="tabular">{rupiah.format(pembayaran.balance.available_balance)}</div>
         </div>
       </div>
+      {terbuka && bolehAlokasi && pembayaran.remaining_due > 0 ? (
+        <Button variant="secondary" onClick={() => setAlokasiBuka(true)} data-uji="tambah-alokasi-deposit">
+          Gunakan saldo deposit
+        </Button>
+      ) : null}
+      {alokasiBuka ? <ModalAlokasiAdmin orderId={orderId} onClose={() => setAlokasiBuka(false)} onBerubah={onBerubah} /> : null}
       {pembayaran.allocations.length > 0 ? (
         <Table stack="narrow" caption="Alokasi deposit pesanan">
           <thead>
@@ -436,6 +458,84 @@ export function PanelPembayaranAdmin({
       </Modal>
     </Card>
   );
+}
+
+/** Alokasi selalu memakai saldo dan versi terbaru yang dibaca saat modal dibuka. */
+function ModalAlokasiAdmin({ orderId, onClose, onBerubah }: {
+  orderId: string;
+  onClose: () => void;
+  onBerubah: () => void;
+}) {
+  const { tampilkan } = useToast();
+  const [data, setData] = useState<PembayaranPesanan | null>(null);
+  const [memuat, setMemuat] = useState(true);
+  const [galatMuat, setGalatMuat] = useState<string | null>(null);
+  const [nominal, setNominal] = useState("");
+  const [alasan, setAlasan] = useState("");
+  const [galat, setGalat] = useState<string | null>(null);
+  const [sibuk, setSibuk] = useState(false);
+  const terkunci = useRef(false);
+  const niat = useRef<{ fingerprint: string; key: string } | null>(null);
+
+  const muat = useCallback(async () => {
+    setMemuat(true);
+    setGalatMuat(null);
+    try { setData(await api.get<PembayaranPesanan>(`/admin/orders/${orderId}/payment`)); }
+    catch (err) { setData(null); setGalatMuat(pesanDepositAdmin(err)); }
+    finally { setMemuat(false); }
+  }, [orderId]);
+  useEffect(() => { void muat(); }, [muat]);
+
+  const batas = data ? Math.max(0, Math.min(data.remaining_due, data.balance.available_balance)) : 0;
+  const terbuka = data?.status === "submitted" && !data.is_lunas;
+  async function kirim() {
+    if (terkunci.current || memuat || !data || !terbuka) return;
+    const amount = angkaDari(nominal);
+    if (amount === null || amount <= 0) return setGalat("Isi nominal Rupiah bulat lebih dari nol.");
+    if (amount > batas) return setGalat("Nominal tidak boleh melebihi saldo tersedia atau sisa tagihan.");
+    if (!alasan.trim()) return setGalat("Alasan penggunaan deposit atas permintaan cabang wajib diisi.");
+    const body = { amount, reason: alasan.trim(), expected_order_version: data.versi,
+      expected_journal_version: data.balance.journal_version };
+    const fingerprint = JSON.stringify(body);
+    if (niat.current?.fingerprint !== fingerprint) niat.current = { fingerprint, key: buatIdempotencyKey() };
+    terkunci.current = true;
+    setSibuk(true);
+    setGalat(null);
+    try {
+      await api.post(`/admin/orders/${orderId}/deposit-allocations`, body, { idempotencyKey: niat.current.key });
+      tampilkan(`Deposit ${rupiah.format(amount)} dialokasikan ke pesanan. Lanjutkan verifikasi pembayaran bila sudah sesuai.`);
+      onBerubah();
+      onClose();
+    } catch (err) {
+      setGalat(pesanDepositAdmin(err));
+      if (err instanceof ApiClientError && err.status === 409) {
+        niat.current = null;
+        await muat();
+        onBerubah();
+      }
+    } finally { terkunci.current = false; setSibuk(false); }
+  }
+  return <Modal open title="Gunakan saldo deposit" onClose={() => { if (!sibuk) onClose(); }} footer={<>
+    <Button variant="secondary" onClick={onClose} disabled={sibuk}>Batal</Button>
+    <Button variant="primary" onClick={() => void kirim()} disabled={sibuk || memuat || !terbuka || batas <= 0} data-uji="simpan-alokasi-deposit">
+      {sibuk ? "Mengalokasikan…" : "Alokasikan deposit"}
+    </Button>
+  </>}>
+    {memuat ? <p role="status">Memuat saldo dan sisa tagihan terbaru…</p> : null}
+    {galatMuat ? <Notice tone="danger">{galatMuat} <Button variant="secondary" onClick={() => void muat()}>Muat ulang</Button></Notice> : null}
+    {data && !memuat ? <>
+      <p>Saldo tersedia <strong>{rupiah.format(data.balance.available_balance)}</strong> · Sisa tagihan <strong>{rupiah.format(data.remaining_due)}</strong></p>
+      {!terbuka ? <Notice tone="warning">Pesanan sudah berubah. Deposit hanya dapat dialokasikan ke pesanan yang menunggu verifikasi.</Notice> : null}
+      {terbuka && batas <= 0 ? <Notice tone="info">Belum ada saldo yang dapat digunakan untuk pesanan ini.</Notice> : null}
+    </> : null}
+    <Field label="Nominal deposit untuk pesanan" htmlFor="alokasi-nominal" hint={`Maksimal ${rupiah.format(batas)}; saldo dan sisa tagihan diperiksa kembali oleh sistem.`}>
+      <Input id="alokasi-nominal" inputMode="numeric" value={nominal} disabled={sibuk || memuat} onChange={(e) => setNominal(e.target.value)} />
+    </Field>
+    <Field label="Alasan penggunaan deposit" htmlFor="alokasi-alasan" hint="Wajib diisi sesuai permintaan cabang. Alasan disimpan dalam riwayat transaksi.">
+      <Textarea id="alokasi-alasan" value={alasan} disabled={sibuk || memuat} onChange={(e) => setAlasan(e.target.value)} />
+    </Field>
+    {galat ? <Notice tone="danger">{galat}</Notice> : null}
+  </Modal>;
 }
 
 /** RencanaReversal adalah ketikan rencana pembatalan deposit pada revisi turun. */

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { RouterProvider, createMemoryHistory, createRouter } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -180,6 +180,7 @@ interface StubUji {
 function stubPesanan(opsi?: {
   total?: number;
   detail?: PesananDetail;
+  detailBerikutnya?: () => PesananDetail;
   grup?: FilterPesanan["grup"];
   /** Galat yang dikembalikan POST /verify (mis. 409 ORDER_ALREADY_DONE). */
   verifyGagal?: { status: number; code: string; message: string };
@@ -193,12 +194,15 @@ function stubPesanan(opsi?: {
   reviseTertahan?: Promise<unknown>;
   /** Rincian GET /admin/orders/{id}/payment (C4); bawaan transfer saja. */
   pembayaran?: PembayaranPesanan;
+  pembayaranSetelahAlokasi?: PembayaranPesanan;
+  alokasi?: JawabanRevisi[];
   role?: "manager" | "superadmin";
 }): StubUji {
   const panggilan: string[] = [];
   const posts: { url: string; body: unknown; headers: Record<string, string> }[] = [];
   const total = opsi?.total ?? 1;
   let revisiKe = 0;
+  let alokasiKe = 0;
 
   vi.stubGlobal(
     "fetch",
@@ -217,6 +221,12 @@ function stubPesanan(opsi?: {
           body: init.body instanceof FormData ? init.body : init.body ? JSON.parse(String(init.body)) : null,
           headers: (init.headers ?? {}) as Record<string, string>,
         });
+        if (url.endsWith(`/admin/orders/${DETAIL_ID}/deposit-allocations`)) {
+          const jawaban = opsi?.alokasi?.[alokasiKe++] ?? { status: 201 };
+          return jawaban.status >= 400
+            ? json({ error: { code: jawaban.code, message: jawaban.message } }, jawaban.status)
+            : json({ data: { remaining_due: 150000 } }, jawaban.status);
+        }
         if (url.includes("/notes")) return json({ data: opsi?.detail ?? DETAIL_UJI });
         if (url.includes("/resend")) return json({ data: { id: "e2", jenis: "invoice_cabang", status: "queued" } });
         if (url.endsWith(`/admin/orders/${DETAIL_ID}/verify`)) {
@@ -295,7 +305,7 @@ function stubPesanan(opsi?: {
       if (url.endsWith(`/admin/orders/${DETAIL_ID}/payment`)) {
         const detail = opsi?.detail ?? DETAIL_UJI;
         return json({
-          data: opsi?.pembayaran ?? {
+          data: (alokasiKe > 0 ? opsi?.pembayaranSetelahAlokasi : undefined) ?? opsi?.pembayaran ?? {
             order_id: DETAIL_ID,
             status: detail.status,
             versi: detail.versi,
@@ -340,7 +350,7 @@ function stubPesanan(opsi?: {
         });
       }
       if (url.includes(`/admin/orders/${DETAIL_ID}`)) {
-        return json({ data: opsi?.detail ?? DETAIL_UJI });
+        return json({ data: opsi?.detailBerikutnya?.() ?? opsi?.detail ?? DETAIL_UJI });
       }
       if (url.includes("/admin/orders")) {
         const halaman = halamanUji(total);
@@ -440,6 +450,40 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     expect(screen.getByText("Invoice")).toBeDefined();
   });
 
+  it("tab redesign mempertahankan semua kolom rincian, log dan email serta navigasi keyboard", async () => {
+    stubPesanan({ detail: DETAIL_DONE_UJI });
+    render(<RouterProvider router={buatRouter("/pesanan/" + DETAIL_ID)} />);
+    await screen.findByText("Bio Magnetik");
+    const table = screen.getByRole("table", { name: "Order line pesanan" });
+    for (const name of ["No", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs", "Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket"]) {
+      expect(within(table).getByRole("columnheader", { name })).toBeDefined();
+    }
+    const rincian = screen.getByRole("tab", { name: "Rincian" });
+    fireEvent.keyDown(rincian, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Dokumen" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button", { name: "Unduh" })).toBeDefined();
+    fireEvent.click(screen.getByRole("tab", { name: "Riwayat" }));
+    expect(screen.getByRole("table", { name: "Log verifikasi pesanan" })).toBeDefined();
+    expect(screen.getByText("Pesanan dikirim oleh Grahita Bandung")).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Riwayat" }), { key: "End" });
+    expect(screen.getByRole("button", { name: "Kirim ulang" })).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Email" }), { key: "Home" });
+    expect(screen.getByRole("table", { name: "Order line pesanan" })).toBeDefined();
+    expect(screen.getByDisplayValue("Sudah dihubungi cabang")).toBeDefined();
+  });
+
+  it("pencarian header memakai filter pesanan yang sudah ada", async () => {
+    const { panggilan } = stubPesanan();
+    const router = buatRouter("/pesanan/" + DETAIL_ID);
+    render(<RouterProvider router={router} />);
+    await screen.findByText("Bio Magnetik");
+    const input = screen.getByRole("searchbox", { name: "Cari pesanan dari header" });
+    fireEvent.change(input, { target: { value: "2026-10" } });
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/pesanan"));
+    await waitFor(() => expect(panggilan.some((url) => url.includes("cari=2026-10"))).toBe(true));
+  });
+
   it("hasil AI cocok ditampilkan terpisah saat pesanan masih menunggu verifikasi admin", async () => {
     stubPesanan({ detail: {
       ...DETAIL_UJI, verif_status: "belum", alasan_review: undefined,
@@ -520,6 +564,7 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     await screen.findByText("Invoice ke cabang");
 
+    fireEvent.click(screen.getByRole("tab", { name: "Email" }));
     fireEvent.click(screen.getByRole("button", { name: "Kirim ulang" }));
 
     await waitFor(() => {
@@ -537,6 +582,7 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     await screen.findByText("Invoice");
 
+    fireEvent.click(screen.getByRole("tab", { name: "Dokumen" }));
     fireEvent.click(screen.getByRole("button", { name: "Unduh" }));
 
     await waitFor(() => {
@@ -547,10 +593,43 @@ describe("Riwayat pemesanan admin (F1-15)", () => {
     expect(panggilan.some((u) => u.includes("storage_key"))).toBe(false);
   });
 
+  it.each(["done", "approved_unpaid"] as const)("memperbarui dokumen otomatis pada status %s hingga versi berjalan lengkap", async (status) => {
+    let siap = false;
+    const stream = new EventTarget() as EventTarget & { close: ReturnType<typeof vi.fn> };
+    stream.close = vi.fn();
+    const source = vi.fn(function () { return stream; });
+    vi.stubGlobal("EventSource", source);
+    const lama = { ...DETAIL_DONE_UJI, status, versi: 1 };
+    const lengkap = ["invoice_pdf", "surat_jalan_pdf", "surat_jalan_xlsx"].map((jenis, i) => ({
+      id: `baru-${i}`, jenis, versi: 1, ukuran_byte: 1234, created_at: "2026-10-01T06:00:00Z",
+    }));
+    const { panggilan, posts } = stubPesanan({
+      detailBerikutnya: () => siap ? { ...lama, dokumen: lengkap } : lama,
+    });
+    const { unmount } = render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Dokumen" }));
+    expect(screen.getByText(/Invoice dan surat jalan sedang dibuat otomatis/)).toBeDefined();
+    // Dokumen lama tidak boleh menghentikan pemantauan versi baru.
+    expect(source).toHaveBeenCalledTimes(1);
+    expect(source).toHaveBeenCalledWith(`/api/v1/admin/orders/${DETAIL_ID}/documents/events`);
+    siap = true;
+    act(() => { stream.dispatchEvent(new Event("documents-changed")); });
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Unduh" })).toHaveLength(3), { timeout: 5000 });
+    expect(screen.queryByText(/Invoice dan surat jalan sedang dibuat otomatis/)).toBeNull();
+    expect(screen.getByText("Dokumen tersedia")).toBeDefined();
+    const jumlah = panggilan.filter(u => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
+    expect(stream.close).toHaveBeenCalledTimes(1);
+    act(() => { stream.dispatchEvent(new Event("documents-changed")); });
+    expect(panggilan.filter(u => u.endsWith(`/admin/orders/${DETAIL_ID}`))).toHaveLength(jumlah);
+    expect(posts).toHaveLength(0);
+    unmount();
+  }, 12000);
+
   it("tombol buat dokumen hanya untuk pesanan Done dan idempoten lewat endpoint admin", async () => {
     const { posts, panggilan } = stubPesanan({ detail: { ...DETAIL_UJI, status: "done" } });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
 
+    fireEvent.click(await screen.findByRole("tab", { name: "Dokumen" }));
     const tombol = await screen.findByRole("button", { name: "Buat dokumen" });
     fireEvent.click(tombol);
 
@@ -634,6 +713,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     expect(teksSelisih()).toContain("Rp 0");
 
     const sebelum = panggilan.filter((u) => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => {
@@ -708,6 +788,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     fireEvent.change(within(dialog).getByLabelText("Untuk pesanan"), { target: { value: "150000" } });
     expect(within(dialog).getByText(/hanya Superadmin/)).toBeDefined();
     fireEvent.change(within(dialog).getByLabelText(/Disetujui/), { target: { value: "150000" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => expect(posts.some((p) => p.url === URL_VERIFY)).toBe(true));
@@ -827,6 +908,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
 
     fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
     await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => {
@@ -856,6 +938,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
     await screen.findByRole("dialog");
     const sebelum = panggilan.filter((u) => u.endsWith(`/admin/orders/${DETAIL_ID}`)).length;
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     await waitFor(() => {
@@ -875,6 +958,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
 
     fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
     await screen.findByRole("dialog");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Setujui & selesaikan" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
 
     const menunggu = await screen.findByRole("button", { name: "Mengirim…" });
@@ -1271,5 +1355,93 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
 
     lepaskan();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+
+describe("Tambah alokasi deposit melalui detail pesanan admin", () => {
+  const payment: PembayaranPesanan = {
+    order_id: DETAIL_ID, status: "submitted", versi: 2, current_total: 200000,
+    committed_deposit: 0, remaining_due: 200000, is_lunas: false, allocations: [],
+    balance: { branch_id: "b1", available_balance: 100000, journal_version: 7, pending_topup_count: 0, pending_topup_amount_declared: 0 },
+  };
+  it.each(["manager", "superadmin"] as const)("%s dapat mengalokasikan dengan alasan, versi dan idempotency", async (role) => {
+    const { posts } = stubPesanan({ role, pembayaran: payment });
+    render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gunakan saldo deposit" }));
+    const dialog = await screen.findByRole("dialog");
+    const input = within(dialog).getByLabelText("Nominal deposit untuk pesanan");
+    await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(input, { target: { value: "120000" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alokasikan deposit" }));
+    await within(dialog).findByText(/Nominal tidak boleh melebihi saldo/);
+    expect(posts).toHaveLength(0);
+    fireEvent.change(input, { target: { value: "50000" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alokasikan deposit" }));
+    await within(dialog).findByText(/Alasan penggunaan deposit atas permintaan cabang wajib/);
+    expect(posts).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText("Alasan penggunaan deposit"), { target: { value: "  Permintaan cabang  " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alokasikan deposit" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toEqual({ amount: 50000, reason: "Permintaan cabang", expected_order_version: 2, expected_journal_version: 7 });
+    expect(posts[0].headers["Idempotency-Key"]).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("konflik versi memuat ulang saldo dan mempertahankan alasan untuk konfirmasi ulang", async () => {
+    const fresh = { ...payment, versi: 3, balance: { ...payment.balance, journal_version: 8, available_balance: 80000 } };
+    const { posts, panggilan } = stubPesanan({ pembayaran: payment, pembayaranSetelahAlokasi: fresh,
+      alokasi: [{ status: 409, code: "DEPOSIT_VERSION_CONFLICT", message: "Saldo berubah" }, { status: 201 }] });
+    render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gunakan saldo deposit" }));
+    const dialog = await screen.findByRole("dialog");
+    const input = within(dialog).getByLabelText("Nominal deposit untuk pesanan");
+    await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(input, { target: { value: "50000" } });
+    fireEvent.change(within(dialog).getByLabelText("Alasan penggunaan deposit"), { target: { value: "Permintaan cabang" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alokasikan deposit" }));
+    await within(dialog).findByText(/Saldo atau pesanan baru saja berubah/);
+    await waitFor(() => expect(within(dialog).getByText(/Maksimal/).textContent).toMatch(/80.000/));
+    expect((within(dialog).getByLabelText("Alasan penggunaan deposit") as HTMLTextAreaElement).value).toBe("Permintaan cabang");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alokasikan deposit" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1].body).toMatchObject({ expected_order_version: 3, expected_journal_version: 8 });
+    expect(posts[1].headers["Idempotency-Key"]).not.toBe(posts[0].headers["Idempotency-Key"]);
+    expect(panggilan.filter((u) => u.endsWith("/payment")).length).toBeGreaterThan(2);
+  });
+
+  it("retry respons500 memakai kunci yang sama untuk niat yang sama", async () => {
+    const { posts } = stubPesanan({ pembayaran: payment, alokasi: [{ status: 500, code: "INTERNAL_ERROR", message: "Respons gagal" }, { status: 201 }] });
+    render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Gunakan saldo deposit" }));
+    const dialog = await screen.findByRole("dialog"), input = within(dialog).getByLabelText("Nominal deposit untuk pesanan");
+    await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
+    fireEvent.change(input, { target: { value: "50000" } });
+    fireEvent.change(within(dialog).getByLabelText("Alasan penggunaan deposit"), { target: { value: "Permintaan cabang" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alokasikan deposit" }));
+    await within(dialog).findByText("Respons gagal");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Alokasikan deposit" }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(posts[1].headers["Idempotency-Key"]).toBe(posts[0].headers["Idempotency-Key"]);
+  });
+
+  it.each(["done", "approved_unpaid"])("tidak menawarkan alokasi untuk status %s", async (status) => {
+    stubPesanan({ detail: { ...DETAIL_UJI, status } as PesananDetail, pembayaran: { ...payment, status } });
+    render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    await screen.findByText("Bio Magnetik");
+    expect(screen.queryByRole("button", { name: "Gunakan saldo deposit" })).toBeNull();
+  });
+
+  it("kolom revisi memetakan instansi lalu keterangan sesuai header", async () => {
+    stubPesanan({ detail: DETAIL_DONE_UJI });
+    render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Revisi invoice" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByLabelText("Qty Bio Magnetik");
+    const table = within(dialog).getByRole("table", { name: "Baris final revisi invoice" });
+    const row = within(table).getAllByRole("row")[1];
+    const cells = within(row).getAllByRole("cell");
+    expect(within(cells[1]).getByLabelText(/Nama Instansi Bio Magnetik/)).toBeDefined();
+    expect(within(cells[2]).getByLabelText("Keterangan Bio Magnetik")).toBeDefined();
   });
 });

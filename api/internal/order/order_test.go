@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/grahita/portal/api/internal/auth"
 	"github.com/grahita/portal/api/internal/catalog"
@@ -381,8 +382,9 @@ func TestUbahDraftMenggantiBarisDanMenghitungUlangTotal(t *testing.T) {
 	}
 
 	ubah, err := svc.UpdateDraft(ctx, aktor, draft.ID, DraftInput{
-		Catatan: "akhir",
-		Lines:   []LineInput{{NamaInstansi: "Instansi Uji", ProductID: "p1", Qty: 4}},
+		ExpectedUpdatedAt: draft.UpdatedAt,
+		Catatan:           "akhir",
+		Lines:             []LineInput{{NamaInstansi: "Instansi Uji", ProductID: "p1", Qty: 4}},
 	})
 	if err != nil {
 		t.Fatalf("ubah draft: %v", err)
@@ -464,5 +466,37 @@ func TestIdBukanUUIDDijawab404(t *testing.T) {
 		if _, err := svc.Get(ctx, aktorCabang("br-a"), id); !errors.Is(err, ErrNotFound) {
 			t.Errorf("id %q harus 404, dapat %v", id, err)
 		}
+	}
+}
+
+func TestDraftStaleEditorDoesNotOverwrite(t *testing.T) {
+	svc, _ := newUjiService()
+	ctx := context.Background()
+	actor := aktorCabang("br-a")
+	original, err := svc.CreateDraft(ctx, actor, DraftInput{Lines: []LineInput{{ProductID: "p1", Qty: 1, NamaInstansi: "Awal"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := DraftInput{ExpectedUpdatedAt: original.UpdatedAt, Lines: []LineInput{{ProductID: "p1", Qty: 2, NamaInstansi: "Awal"}}}
+	saved, err := svc.UpdateDraft(ctx, actor, original.ID, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := DraftInput{ExpectedUpdatedAt: original.UpdatedAt, Lines: []LineInput{{ProductID: "p1", Qty: 1, NamaInstansi: "Tab lama"}}}
+	if _, err := svc.UpdateDraft(ctx, actor, original.ID, stale); !errors.Is(err, ErrDraftChanged) {
+		t.Fatalf("stale: %v", err)
+	}
+	stale.ExpectedUpdatedAt = saved.UpdatedAt
+	stale.Lines[0].Qty = 2
+	recovered, err := svc.UpdateDraft(ctx, actor, original.ID, stale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recovered.Lines[0].Qty != 2 || recovered.Lines[0].NamaInstansi != "Tab lama" {
+		t.Fatalf("recovery: %+v", recovered)
+	}
+	stale.ExpectedUpdatedAt = time.Time{}
+	if _, err := svc.UpdateDraft(ctx, actor, original.ID, stale); !errors.Is(err, ErrDraftVersionRequired) {
+		t.Fatalf("missing version: %v", err)
 	}
 }

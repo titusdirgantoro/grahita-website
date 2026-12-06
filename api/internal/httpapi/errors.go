@@ -145,6 +145,8 @@ func mapDomainErr(err error) error {
 		return apierr.Forbidden("Anda tidak memiliki akses ke pesanan ini.")
 	case errors.Is(err, order.ErrNotFound):
 		return apierr.NotFound("Pesanan yang diminta tidak ditemukan.")
+	case errors.Is(err, order.ErrDraftChanged):
+		return apierr.Conflict("DRAFT_CHANGED", "Draft telah diubah di tab atau perangkat lain. Perubahan Anda belum disimpan. Bandingkan dengan draft terbaru sebelum melanjutkan.")
 	case errors.Is(err, order.ErrLocked):
 		return apierr.Conflict("ORDER_LOCKED",
 			"Pesanan yang sudah dikirim tidak dapat diubah atau dihapus. Hubungi admin Pusat.")

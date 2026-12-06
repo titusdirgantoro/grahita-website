@@ -61,6 +61,7 @@ import (
 	"github.com/grahita/portal/api/internal/platform/clock"
 	"github.com/grahita/portal/api/internal/platform/config"
 	"github.com/grahita/portal/api/internal/platform/database"
+	"github.com/grahita/portal/api/internal/platform/documentevents"
 	"github.com/grahita/portal/api/internal/platform/httpx"
 	"github.com/grahita/portal/api/internal/platform/mailer"
 	"github.com/grahita/portal/api/internal/platform/observability"
@@ -568,6 +569,9 @@ func runAPI(ctx context.Context, pool *database.Pool, cfg config.Config, logger 
 		logger.Warn("tujuan cadangan belum dikonfigurasi: status cadangan hanya bisa dibaca, cadangan tidak akan berjalan")
 	}
 
+	docEvents := documentevents.New()
+	go docEvents.Run(ctx, pool.Config().ConnConfig)
+
 	handler := httpapi.NewRouter(httpapi.Deps{
 		Config:              cfg,
 		Version:             version,
@@ -587,6 +591,7 @@ func runAPI(ctx context.Context, pool *database.Pool, cfg config.Config, logger 
 		Deposits:            depositSvc,
 		Receivables:         receivableSvc,
 		Documents:           documentSvc,
+		DocumentEvents:      docEvents,
 		Reports:             reportSvc,
 		Users:               usersSvc,
 		Branches:            branchSvc,

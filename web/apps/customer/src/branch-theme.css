@@ -1,0 +1,70 @@
+@font-face {
+  font-family: "Sora";
+  src: url("/branch-design/sora-variable.ttf") format("truetype");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root[data-portal="customer"][data-branch-workspace] {
+  color-scheme: light;
+  --canvas: #f5f1ff;
+  --canvas-bg: #f5f1ff;
+  --surface: #fff;
+  --surface-sunken: #f7f5fc;
+  --line: #e7e0f1;
+  --line-strong: #c0addd;
+  --hatch: #eee7f8;
+  --text: #22123f;
+  --ink: #4d2980;
+  --text-muted: #6e6487;
+  --text-subtle: #786b8f;
+  --primary: #4d2980;
+  --primary-fg: #fff;
+  --solid-bg: #4d2980;
+  --solid-fg: #fff;
+  --brand-50: #f5f1ff;
+  --brand-100: #ede5fb;
+  --brand-200: #d6c6ef;
+  --brand-300: #b89adb;
+  --brand-500: #6a3cc0;
+  --brand-700: #593296;
+  --brand-900: #4d2980;
+  --accent-100: #fffbe3;
+  --accent-300: #e4c600;
+  --avatar-bg: #fff3b3;
+  --avatar-fg: #4d2980;
+  --seg-bg: #f5f1ff;
+  --seg-active-bg: #fffbe3;
+  --seg-active-fg: #4d2980;
+  --seg-active-border: #e4c600;
+  --radius-control: 12px;
+  --radius-card: 24px;
+  --radius-panel: 30px;
+  --card-surface: #fff;
+  --card-border: 1px solid #ece6f6;
+  --card-shadow: 0 20px 45px -30px rgb(77 41 128 / .3);
+  --shadow-float: 0 24px 64px -24px rgb(77 41 128 / .3);
+  --modal-surface: #fff;
+  --overlay-bg: rgb(34 18 63 / .45);
+  --toast-surface: #4d2980;
+  --toast-fg: #fff;
+  --switch-active: #6a3cc0;
+  --switch-thumb-active: #fff;
+}
+
+html[data-branch-workspace] body {
+  background: radial-gradient(ellipse at 85% 0, rgb(255 223 0 / .12), transparent 44%),
+    linear-gradient(180deg, #fff, #f5f1ff 28%, #efe8ff 70%, #f5f1ff);
+  background-attachment: fixed;
+}
+html[data-branch-workspace] h1,
+html[data-branch-workspace] h2,
+html[data-branch-workspace] h3 { font-family: "Sora", "Plus Jakarta Sans Variable", sans-serif; }
+html[data-branch-workspace] :focus-visible { outline-color: #6a3cc0; }
+html[data-branch-workspace] input:focus,
+html[data-branch-workspace] textarea:focus,
+html[data-branch-workspace] select:focus { border-color: #6a3cc0; box-shadow: 0 0 0 3px rgb(106 60 192 / .14); }
+html[data-branch-workspace] input[type="checkbox"],
+html[data-branch-workspace] input[type="radio"] { accent-color: #6a3cc0; }
+html[data-branch-workspace] ::selection { background: #fff0a6; color: #4d2980; }

@@ -29,6 +29,7 @@ import (
 	"github.com/grahita/portal/api/internal/order"
 	"github.com/grahita/portal/api/internal/payment"
 	"github.com/grahita/portal/api/internal/platform/config"
+	"github.com/grahita/portal/api/internal/platform/documentevents"
 	"github.com/grahita/portal/api/internal/platform/httpx"
 	"github.com/grahita/portal/api/internal/platform/mailer"
 	"github.com/grahita/portal/api/internal/platform/observability"
@@ -110,7 +111,8 @@ type Deps struct {
 
 	// Documents melayani dokumen pesanan: render Invoice PDF + Surat Jalan
 	// XLSX/PDF, daftar, dan tautan unduh berumur pendek (F1-17).
-	Documents *document.Service
+	Documents      *document.Service
+	DocumentEvents *documentevents.Hub
 
 	// Reports melayani laporan order line (paginasi) dan ekspor XLSX
 	// asinkron: permintaan job, status, dan tautan unduh hasilnya (F2-24,

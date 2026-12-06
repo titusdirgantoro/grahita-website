@@ -50,13 +50,12 @@ const (
 // promptBacabukti meminta model mengembalikan SATU objek JSON tanpa penjelasan.
 // Nilai yang tidak terlihat harus dikosongkan (null) dan keyakinan diturunkan —
 // pembaca tidak boleh mengarang angka (PRD §5: bukti buram jatuh ke review).
-const promptBacaBukti = `Anda membaca bukti transfer bank Indonesia (screenshot m-banking atau PDF). ` +
-	`Balas HANYA dengan satu objek JSON tanpa penjelasan, dengan kunci:\n` +
-	`{"nominal": <angka rupiah tanpa pemisah atau null>, "tanggal": "<YYYY-MM-DD atau null>", ` +
-	`"bank": "<BCA|BRI|nama bank lain atau null>", "rek_akhir": "<nomor rekening tujuan atau null>", ` +
-	`"keyakinan": <0..1>}\n` +
-	`Gunakan null untuk nilai yang tidak terbaca dan turunkan "keyakinan" bila gambar buram, ` +
-	`terpotong, atau nominalnya ambigu. Jangan menebak angka.`
+const promptBacaBukti = `Anda menyalin informasi bukti transfer bank Indonesia dari gambar/PDF.
+Salin teks jumlah transfer PERSIS seperti tercetak, termasuk Rp/IDR, semua digit, titik dan koma. JANGAN menghitung, mengubah format, menghapus pemisah atau mengubahnya menjadi angka JSON. Aplikasi akan mengonversi teks nominal sendiri.
+Pilih jumlah transfer, bukan saldo, nomor referensi, atau biaya admin. Bila jumlah transfer diulang pada rincian, salin juga teks rincian itu. Jangan menjumlahkan dua tampilan jumlah yang sama. Jika tidak ada rincian yang terbaca, gunakan null.
+Balas HANYA objek JSON dengan kunci:
+{"nominal_teks": "<teks jumlah transfer utama persis atau null>", "nominal_teks_rincian": "<teks jumlah transfer di rincian persis atau null>", "tanggal": "<YYYY-MM-DD atau null>", "bank": "<BCA|BRI|nama bank tujuan atau null>", "rek_akhir": "<nomor rekening tujuan yang terbaca atau null>", "keyakinan": <angka 0 sampai 1>}
+Gunakan nilai JSON null (bukan string "null") untuk bagian yang tidak terbaca. Keyakinan harus dalam rentang 0 sampai 1; turunkan bila buram, terpotong, atau ambigu. Jangan menebak angka.`
 
 // ClaudeConfig menyusun pembaca Claude.
 type ClaudeConfig struct {
@@ -145,11 +144,12 @@ type claudeResponse struct {
 
 // bacaanModel adalah bentuk JSON yang diminta dari model.
 type bacaanModel struct {
-	Nominal   *float64 `json:"nominal"`
-	Tanggal   *string  `json:"tanggal"`
-	Bank      *string  `json:"bank"`
-	RekAkhir  *string  `json:"rek_akhir"`
-	Keyakinan *float64 `json:"keyakinan"`
+	NominalTeks    *string  `json:"nominal_teks"`
+	NominalRincian *string  `json:"nominal_teks_rincian"`
+	Tanggal        *string  `json:"tanggal"`
+	Bank           *string  `json:"bank"`
+	RekAkhir       *string  `json:"rek_akhir"`
+	Keyakinan      *float64 `json:"keyakinan"`
 }
 
 // Read mengirim satu bukti ke Claude dan mengembalikan bacaan terstruktur.
@@ -260,10 +260,17 @@ func blokIsi(in ReadInput) (any, error) {
 // masuk akal dibiarkan kosong.
 func (b bacaanModel) keBacaan(mentah json.RawMessage) ReadResult {
 	out := ReadResult{Raw: append(json.RawMessage(nil), mentah...)}
-	if b.Nominal != nil {
-		n := int64(math.Round(*b.Nominal))
-		if n >= 0 {
+	// Hanya teks yang benar-benar ditranskripsikan menjadi sumber nominal.
+	// Jawaban lama berupa angka "nominal" tidak menjadi fallback.
+	if b.NominalTeks != nil {
+		if n, ok := parseNominalRupiah(*b.NominalTeks); ok {
 			out.Nominal = &n
+		}
+	}
+	if b.NominalRincian != nil {
+		n, ok := parseNominalRupiah(*b.NominalRincian)
+		if !ok || out.Nominal == nil || n != *out.Nominal {
+			out.Nominal = nil
 		}
 	}
 	if b.Tanggal != nil {
@@ -298,16 +305,13 @@ func parseTanggalBacaan(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// batasiKeyakinan menjepit keyakinan ke 0..1 dan membulatkannya ke 3 desimal
-// (kolom ocr_confidence numeric(4,3)).
+// batasiKeyakinan menolak nilai di luar 0..1 menjadi 0 (perlu review).
+// Pemotongan ke 3 desimal tidak boleh menaikkan bacaan melewati ambang review.
 func batasiKeyakinan(f float64) float64 {
-	if math.IsNaN(f) || f < 0 {
+	if math.IsNaN(f) || math.IsInf(f, 0) || f < 0 || f > 1 {
 		return 0
 	}
-	if f > 1 {
-		return 1
-	}
-	return math.Round(f*1000) / 1000
+	return math.Floor(f*1000) / 1000
 }
 
 // ambilJSON mengambil objek JSON pertama dari teks jawaban (model sering

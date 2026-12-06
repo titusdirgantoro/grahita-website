@@ -68,7 +68,7 @@ func TestClaudeTanpaKunciTidakMemanggilJaringan(t *testing.T) {
 }
 
 func TestClaudeMembacaJawabanBerpagarKode(t *testing.T) {
-	s := &serverClaude{body: jawabanModel("```json\n{\"nominal\":300000,\"tanggal\":\"2026-10-09\",\"bank\":\"BCA\",\"rek_akhir\":\"123 456 7890\",\"keyakinan\":0.97}\n```")}
+	s := &serverClaude{body: jawabanModel("```json\n{\"nominal_teks\":\"Rp300.000\",\"tanggal\":\"2026-10-09\",\"bank\":\"BCA\",\"rek_akhir\":\"123 456 7890\",\"keyakinan\":0.97}\n```")}
 	c := s.start(t)
 
 	hasil, err := c.Read(context.Background(), ReadInput{
@@ -122,7 +122,7 @@ func TestClaudeMembacaJawabanBerpagarKode(t *testing.T) {
 }
 
 func TestClaudeMemakaiBlokDokumenUntukPDF(t *testing.T) {
-	s := &serverClaude{body: jawabanModel(`{"nominal":null,"tanggal":null,"bank":null,"rek_akhir":null,"keyakinan":0.1}`)}
+	s := &serverClaude{body: jawabanModel(`{"nominal_teks":null,"tanggal":null,"bank":null,"rek_akhir":null,"keyakinan":0.1}`)}
 	c := s.start(t)
 	if _, err := c.Read(context.Background(), ReadInput{MimeType: MimePDF, NamaFile: "b.pdf", Content: []byte("%PDF-1.4")}); err != nil {
 		t.Fatalf("baca PDF tidak boleh gagal: %v", err)
@@ -178,8 +178,8 @@ func TestClaudeJawabanTakTerbacaAdalahGalat(t *testing.T) {
 	}
 }
 
-func TestClaudeMenjepitNilaiYangTidakMasukAkal(t *testing.T) {
-	s := &serverClaude{body: jawabanModel(`{"nominal":-5000,"tanggal":"bukan tanggal","bank":"  BCA  ","rek_akhir":"7890","keyakinan":1.7}`)}
+func TestClaudeMenolakNilaiYangTidakMasukAkal(t *testing.T) {
+	s := &serverClaude{body: jawabanModel(`{"nominal_teks":"-5000","tanggal":"bukan tanggal","bank":"  BCA  ","rek_akhir":"7890","keyakinan":1.7}`)}
 	c := s.start(t)
 	hasil, err := c.Read(context.Background(), ReadInput{MimeType: MimePNG, Content: []byte("gambar")})
 	if err != nil {
@@ -191,8 +191,8 @@ func TestClaudeMenjepitNilaiYangTidakMasukAkal(t *testing.T) {
 	if hasil.Tanggal != nil {
 		t.Errorf("tanggal tak terbaca harus nil, dapat %v", hasil.Tanggal)
 	}
-	if hasil.Confidence != 1 {
-		t.Errorf("keyakinan harus dijepit ke 1, dapat %v", hasil.Confidence)
+	if hasil.Confidence != 0 {
+		t.Errorf("keyakinan tidak valid harus menjadi 0, dapat %v", hasil.Confidence)
 	}
 	if hasil.Bank != "BCA" {
 		t.Errorf("bank harus dirapikan, dapat %q", hasil.Bank)
@@ -200,14 +200,14 @@ func TestClaudeMenjepitNilaiYangTidakMasukAkal(t *testing.T) {
 }
 
 func TestClaudeMenerimaTanggalRFC3339DanMembulatkanKeyakinan(t *testing.T) {
-	s := &serverClaude{body: jawabanModel(`{"nominal":1000.4,"tanggal":"2026-10-09T10:00:00Z","rek_akhir":"7890","keyakinan":0.91234}`)}
+	s := &serverClaude{body: jawabanModel(`{"nominal_teks":"Rp1.000,00","tanggal":"2026-10-09T10:00:00Z","rek_akhir":"7890","keyakinan":0.91234}`)}
 	c := s.start(t)
 	hasil, err := c.Read(context.Background(), ReadInput{MimeType: MimePNG, Content: []byte("gambar")})
 	if err != nil {
 		t.Fatalf("baca harus berhasil: %v", err)
 	}
 	if hasil.Nominal == nil || *hasil.Nominal != 1000 {
-		t.Errorf("nominal harus dibulatkan ke rupiah bulat, dapat %v", hasil.Nominal)
+		t.Errorf("nominal harus diurai dari teks rupiah, dapat %v", hasil.Nominal)
 	}
 	if hasil.Confidence != 0.912 {
 		t.Errorf("keyakinan harus dibulatkan 3 desimal (kolom numeric(4,3)), dapat %v", hasil.Confidence)

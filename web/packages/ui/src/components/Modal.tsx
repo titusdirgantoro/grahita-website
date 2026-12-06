@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../cn";
@@ -30,7 +30,13 @@ export function Modal({ open, title, onClose, children, footer, wide }: ModalPro
   const bodyRef = useRef<HTMLDivElement>(null);
   const pemicuRef = useRef<Element | null>(null);
 
-  const tutupDenganFokus = useCallback(() => onClose(), [onClose]);
+  const onCloseRef = useRef(onClose);
+  useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  // Callback pemanggil boleh berubah saat mengetik. Fokus awal hanya diatur
+  // saat modal dibuka; penutup tetap memakai callback/guard yang terbaru.
+  const tutupDenganFokus = useCallback(() => onCloseRef.current(), []);
 
   useEffect(() => {
     if (!open) return;
