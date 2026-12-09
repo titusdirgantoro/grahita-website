@@ -1,0 +1,14 @@
+services:
+  api:
+    volumes:
+      - /var/backups/grahita:/var/backups/grahita
+
+  worker:
+    volumes:
+      - /var/backups/grahita:/var/backups/grahita
+
+  web:
+    ports: !override
+      - "127.0.0.1:18180:80"
+      - "127.0.0.1:18181:81"
+    volumes: !override []

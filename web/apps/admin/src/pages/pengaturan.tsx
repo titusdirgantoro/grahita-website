@@ -18,6 +18,7 @@ import {
 } from "@grahita/ui";
 
 import { PenjagaSuperadmin } from "./shell-pages";
+import { ResetDataSettings } from "./reset-data-settings";
 import styles from "./admin-pages.module.css";
 
 /** Nilai adalah peta kunci pengaturan dari API (PRD §4.9). */
@@ -540,6 +541,7 @@ function PengaturanContent() {
             </Form>
           </Card>
         ) : null}
+        <ResetDataSettings />
         <TetapanBackup />
       </div>
     </>

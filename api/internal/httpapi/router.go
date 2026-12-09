@@ -274,6 +274,8 @@ func NewRouter(d Deps) http.Handler {
 					r.Post("/settings/ocr-key/test", a.adapt(a.adminOCRKeyTest))
 					r.Delete("/settings/ocr-key", a.adapt(a.adminOCRKeyDelete))
 					r.Put("/settings", a.adapt(a.adminSettingsUpdate))
+					r.Post("/settings/data-reset/code", a.adapt(a.adminDataResetCode))
+					r.Post("/settings/data-reset/confirm", a.adapt(a.adminDataResetConfirm))
 					// Status cadangan terenkripsi (F1-21): hasil setiap pekerjaan
 					// (jenis/status/ukuran/tujuan) + ringkasan "perlu tindakan".
 					// Tampil di halaman Pengaturan (Architecture.md §7).

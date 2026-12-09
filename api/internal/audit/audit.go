@@ -19,6 +19,7 @@ const (
 	EntityBranchUser  = "branch_user"
 	EntityBankAccount = "bank_account"
 	EntitySetting     = "setting"
+	EntityDataReset   = "data_reset"
 	EntityProduct     = "product"
 	// EntityBranchPrice mencatat perubahan sel matriks harga Produk × Cabang
 	// (PRD AP-KAT-06). EntityID-nya adalah product_id.
@@ -47,6 +48,7 @@ const (
 	ActionCreate        = "create"
 	ActionUpdate        = "update"
 	ActionDelete        = "delete"
+	ActionResetData     = "reset_data"
 	ActionTokenGenerate = "token_generate"
 	// ActionRegister mencatat akun cabang yang lahir dari pendaftaran mandiri
 	// lewat token registrasi (F1-07); aktornya akun cabang itu sendiri.

@@ -844,6 +844,20 @@ func (ns NullVerifyMethod) Value() (driver.Value, error) {
 	return string(ns.VerifyMethod), nil
 }
 
+type AdminDataResetRequest struct {
+	ID             string     `json:"id"`
+	AdminID        string     `json:"admin_id"`
+	SessionID      string     `json:"session_id"`
+	RecipientEmail string     `json:"recipient_email"`
+	Scope          string     `json:"scope"`
+	CodeHash       []byte     `json:"code_hash"`
+	Attempts       int16      `json:"attempts"`
+	CreatedAt      time.Time  `json:"created_at"`
+	ExpiresAt      time.Time  `json:"expires_at"`
+	SentAt         *time.Time `json:"sent_at"`
+	CompletedAt    *time.Time `json:"completed_at"`
+}
+
 type AdminUser struct {
 	ID              string      `json:"id"`
 	Nama            string      `json:"nama"`

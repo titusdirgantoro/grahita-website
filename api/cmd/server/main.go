@@ -41,6 +41,8 @@ import (
 	catalogpg "github.com/grahita/portal/api/internal/catalog/postgres"
 	"github.com/grahita/portal/api/internal/dashboard"
 	dashboardpg "github.com/grahita/portal/api/internal/dashboard/postgres"
+	"github.com/grahita/portal/api/internal/datareset"
+	dataresetpg "github.com/grahita/portal/api/internal/datareset/postgres"
 	"github.com/grahita/portal/api/internal/deposit"
 	depositpg "github.com/grahita/portal/api/internal/deposit/postgres"
 	"github.com/grahita/portal/api/internal/depositwire"
@@ -439,6 +441,10 @@ func runAPI(ctx context.Context, pool *database.Pool, cfg config.Config, logger 
 	}
 
 	mail := buildMailer(cfg)
+	var resetData *datareset.Service
+	if cfg.SMTPHost != "" {
+		resetData = datareset.NewService(dataresetpg.New(pool), mail, clock.System())
+	}
 	// Tautan atur ulang menunjuk portal asal akun: cabang ke portal cabang,
 	// admin ke portal admin (keduanya same-origin dengan API-nya).
 	resetURL := auth.NewResetURLBuilder(cfg.CustomerBaseURL(), cfg.AdminBaseURL(), cfg.PasswordResetPath)
@@ -578,6 +584,7 @@ func runAPI(ctx context.Context, pool *database.Pool, cfg config.Config, logger 
 		Health:              health{pool: pool, dsn: cfg.DatabaseURL},
 		Auth:                authSvc,
 		Settings:            settingsSvc,
+		DataReset:           resetData,
 		OCRSecrets:          ocrKeys,
 		OCRTester:           payment.NewGeminiReader(payment.GeminiConfig{Timeout: cfg.OCRTimeout}),
 		Catalog:             catalogSvc,

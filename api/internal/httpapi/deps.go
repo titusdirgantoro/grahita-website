@@ -21,6 +21,7 @@ import (
 	"github.com/grahita/portal/api/internal/branch"
 	"github.com/grahita/portal/api/internal/catalog"
 	"github.com/grahita/portal/api/internal/dashboard"
+	"github.com/grahita/portal/api/internal/datareset"
 	"github.com/grahita/portal/api/internal/deposit"
 	"github.com/grahita/portal/api/internal/document"
 	"github.com/grahita/portal/api/internal/masterimport"
@@ -58,6 +59,7 @@ type Deps struct {
 	Health     HealthChecker
 	Auth       *auth.Service
 	Settings   *settings.Service
+	DataReset  *datareset.Service
 	OCRSecrets *ocrsecret.Service
 	OCRTester  interface {
 		TestKey(context.Context, string) error

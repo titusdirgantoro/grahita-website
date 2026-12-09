@@ -1,37 +1,36 @@
-# PRD — Sistem Pemesanan Cabang Grahita Indonesia
+# PRD Sistem Pemesanan Cabang Grahita Indonesia
 
 | | |
 |---|---|
 | **Produk** | Portal Pemesanan Cabang (Customer Portal + Admin Portal) |
-| **Domain** | grahitaindonesia.com |
-| **Versi** | 2.1 (tambahan pembayaran Tempo dan piutang cabang) |
-| **Tanggal** | 8 Oktober 2026 |
-| **Status** | Draft untuk review |
+| **Portal Cabang** | `grahita-branch.tiusclaw.com` |
+| **Portal Admin** | `grahita-admin.tiusclaw.com` |
+| **Rilis acuan** | `grahita-20261206-172033` (migrasi 0034) |
+| **Tanggal** | 6 Desember 2026 |
+| **Status** | Final |
 | **Dokumen terkait** | `SystemDesign.md`, `Architecture.md`, `Database.md` |
 
 ---
 
 ## 1. Ringkasan
 
-Cabang Grahita memesan produk ke Pusat. Saat ini prosesnya manual (chat, email, rekap manual), sehingga penomoran tidak konsisten, verifikasi pembayaran lambat, dan rekap bulanan memakan waktu.
+Cabang membuat pesanan di Customer Portal. Pusat memverifikasi pembayaran, menyetujui pesanan Tempo, dan mengelola data master di Admin Portal. Sistem menerbitkan Invoice PDF, Surat Jalan PDF dan XLSX, serta Surat Tagihan Tempo PDF sesuai tahap transaksi dan mengirimkannya ke penerima yang berhak.
 
-Sistem ini menyediakan satu kanal resmi: cabang membuat pesanan di Customer Portal, Pusat memverifikasi pembayaran dan mengelola master data di Admin Portal, dan sistem menghasilkan Invoice (PDF) serta Surat Jalan (Excel + PDF) secara otomatis beserta pengiriman emailnya.
+PRD ini mendokumentasikan perilaku rilis acuan. Kedua portal menggunakan API Go `/api/v1` pada host masing-masing. Halaman Admin Portal dibuka dari root host admin. Awalan `/api/v1/admin` digunakan untuk API administrasi.
 
-**Desain UI mengacu pada prototype** `customer_v2.html` dan `admin_v2.html` — token warna brand (`--brand-primary #504068`, `--brand-secondary #906088`, `--brand-accent #FFF038`), tipografi Plus Jakarta Sans, ikon Phosphor, dan seluruh pola komponen di dalamnya adalah acuan desain yang mengikat untuk implementasi.
-
-### 1.1 Tujuan terukur
+### 1.1 Target operasional
 
 | Tujuan | Indikator |
 |---|---|
-| Mempercepat verifikasi pembayaran | Median waktu `Submitted → Done` < 4 jam kerja |
+| Mempercepat penanganan pesanan | Target median waktu dari pengiriman sampai keputusan verifikasi atau persetujuan < 4 jam kerja |
 | Menghilangkan penomoran manual | 100% invoice & serial number ter-generate sistem, tanpa duplikat |
 | Mempercepat rekap | Laporan order line per cabang/periode tersedia < 1 menit (ekspor Excel) |
-| Mengurangi kesalahan harga | 0 pesanan memakai harga di luar daftar harga cabang |
+| Mengurangi kesalahan harga | Setiap pesanan memakai tarif efektif cabang saat dikirim. Koreksi harga mengikuti alur revisi invoice. |
 | Keamanan dokumen | Backup harian ke Google Drive berhasil ≥ 99% |
 
-### 1.2 Di luar lingkup (fase ini)
+### 1.2 Di luar cakupan rilis final
 
-Aplikasi mobile native, 2-step verification, integrasi akuntansi/ERP, manajemen stok dan gudang, multi-currency, pembayaran kartu kredit.
+Aplikasi mobile native, verifikasi dua langkah untuk login, sinkronisasi transaksi dengan ERP, manajemen stok dan gudang, multi-currency, pembayaran kartu kredit, dan Virtual Account. Impor data master Impact tercakup sebagai proses administrasi terpisah.
 
 ---
 
@@ -39,44 +38,49 @@ Aplikasi mobile native, 2-step verification, integrasi akuntansi/ERP, manajemen 
 
 | Peran | Portal | Deskripsi |
 |---|---|---|
-| **User Cabang** | Customer Portal | Satu akun per cabang, login dengan email cabang. Membuat pesanan, unggah bukti transfer, mengunduh invoice. |
-| **Manager** | Admin Portal | Operasional harian: verifikasi pembayaran, kelola cabang, katalog, user cabang. |
-| **Superadmin** | Admin Portal | Semua akses Manager + rekening bank, reporting, pengaturan sistem, user admin. |
+| **User Cabang** (`branch`) | Customer Portal | Satu akun per cabang. Mengelola pesanan, pembayaran, dan dokumen cabang sendiri. |
+| **Manager** (`manager`) | Admin Portal | Menangani pesanan lintas cabang, verifikasi pembayaran, tagihan Tempo, katalog, dan akun cabang. |
+| **Superadmin** (`superadmin`) | Admin Portal | Memiliki akses operasional Manager serta akses ke dashboard, master cabang, rekening, laporan lintas cabang, akun admin, pengaturan, dan audit. |
 
 ### 2.1 Matriks hak akses
 
 | Kapabilitas | User Cabang | Manager | Superadmin |
 |---|:--:|:--:|:--:|
-| Lihat katalog + harga cabang sendiri | ✓ | — | — |
-| Buat / submit pesanan | ✓ | — | — |
-| Unduh invoice cabang sendiri | ✓ | — | — |
-| Dashboard admin (jumlah pesanan) | — | ✓ | ✓ |
-| Dashboard admin (nilai rupiah) | — | — | ✓ |
-| Riwayat pemesanan semua cabang | — | ✓ | ✓ |
-| Verifikasi pembayaran | — | ✓ | ✓ |
-| Unggah bukti transfer atas nama cabang | — | ✓ | ✓ |
-| Revisi invoice | — | opsional¹ | ✓ |
-| Master cabang & generate token | — | ✓ | ✓ |
-| Katalog produk & matriks harga | — | ✓ | ✓ |
-| Rekening bank | — | — | ✓ |
-| Reporting & ekspor Excel | — | — | ✓ |
-| User management — user cabang | — | ✓ | ✓ |
-| User management — user admin | — | — | ✓ |
-| Pengaturan sistem | — | — | ✓ |
+| Katalog dengan harga cabang dan pengelolaan draft | Milik cabang sendiri | — | — |
+| Pesanan, bukti transfer, dan invoice | Milik cabang sendiri | Semua cabang melalui Admin Portal | Semua cabang melalui Admin Portal |
+| Saldo dan mutasi Deposit | Milik cabang sendiri² | — | Semua cabang |
+| Pengajuan dan antrean top-up | Mengajukan jika Deposit Cash & Carry aktif | Meninjau antrean dan bukti | Meninjau antrean dan bukti |
+| Reporting order line dan ekspor Excel | Milik cabang sendiri | — | Semua cabang |
+| Tagihan Tempo, dokumen, pelunasan | Milik cabang sendiri² | Semua cabang, termasuk verifikasi dan ekspor piutang | Semua cabang, termasuk verifikasi dan ekspor piutang |
+| Riwayat pesanan, catatan internal, dokumen, dan kirim ulang email | — | ✓ | ✓ |
+| Verifikasi pembayaran, unggah bukti atas nama cabang, dan setujui Tempo | — | ✓ | ✓ |
+| Tandai top-up perlu review atau tolak top-up | — | ✓ | ✓ |
+| Kredit top-up atau kelebihan pembayaran ke Deposit | — | — | ✓ |
+| Revisi invoice | — | Sesuai pengaturan¹ | ✓ |
+| Katalog produk, matriks harga, dan akun cabang | — | ✓ | ✓ |
+| Dashboard admin dan metrik keuangan | — | — | ✓ |
+| Master cabang, penerbitan token registrasi, dan konversi sisa pesanan ke Tempo | — | — | ✓ |
+| Pengelolaan rekening bank dan penugasan per cabang | — | — | ✓ |
+| Riwayat Transfer, koreksi, dan ekspor | — | — | ✓ |
+| Akun admin, pengaturan, pengelolaan tutorial, audit, status cadangan, impor master, dan reset data | — | — | ✓ |
 
-¹ Dikendalikan oleh setting `manager_boleh_revisi` (default: aktif), sesuai toggle di halaman Pengaturan prototype.
+¹ `manager_boleh_revisi` menentukan izin revisi Manager dan aktif secara bawaan. Revisi yang menghasilkan kredit Deposit membutuhkan Superadmin.
+
+² Opsi pembayaran dan riwayat cabang menentukan ketersediaan Deposit dan Tagihan. Rinciannya ada di §3.7 dan §11.
+
+API menentukan identitas dan cabang dari sesi portal. Cakupan cabang berlaku untuk data, dokumen, dan pekerjaan ekspor, termasuk unduhannya. Catatan internal tersedia di Admin Portal. API menegakkan hak akses untuk setiap tindakan, termasuk ketika halaman atau menu menyembunyikan tindakan tersebut.
 
 ---
 
 ## 3. Customer Portal
 
-Navigasi (sidebar desktop / bottom-bar mobile): **Beranda · Katalog · Pesanan · Riwayat invoice · Tutorial · Profil**.
+Portal Cabang menyediakan Beranda, Katalog, Pesanan, Reporting, Tutorial, Profil, dan halaman Riwayat Invoice. Deposit dan Tagihan tampil sesuai opsi pembayaran dan riwayat Tempo cabang.
 
 ### 3.1 Registrasi (token)
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| CP-REG-01 | Admin men-generate token registrasi per cabang; token punya masa berlaku (`token_hari`, default 14 hari). | Must |
+| CP-REG-01 | Superadmin menerbitkan token registrasi per cabang. Masa berlaku mengikuti `token_hari` (default 14 hari). | Must |
 | CP-REG-02 | Halaman daftar langkah 1: input token → validasi (format, ada, belum dipakai, belum kedaluwarsa, cabang aktif). | Must |
 | CP-REG-03 | Langkah 2: Nama Cabang, Nama Kepala Cabang, Email Cabang tampil terisi dan **read-only**. | Must |
 | CP-REG-04 | Field yang diisi user: Nomor telepon, Password, Konfirmasi Password. | Must |
@@ -93,12 +97,12 @@ Navigasi (sidebar desktop / bottom-bar mobile): **Beranda · Katalog · Pesanan 
 | CP-AUT-03 | Lupa password: input email cabang → email berisi link reset. Respons selalu sukses (tidak membocorkan keberadaan email). | Must |
 | CP-AUT-04 | Link reset berlaku `reset_menit` (default 60) dan sekali pakai. | Must |
 | CP-AUT-05 | Rate limit: maks 5 percobaan login gagal / 15 menit per akun + per IP. | Should |
-| CP-AUT-06 | Ganti password dari Profil memakai mekanisme yang sama (verifikasi password lama atau link email). | Must |
-| CP-AUT-07 | Setelah ganti/reset password, seluruh sesi lain di-logout. | Should |
+| CP-AUT-06 | Ganti kata sandi dari Profil memerlukan kata sandi lama. Pengguna yang lupa kata sandi meminta tautan atur ulang lewat email. | Must |
+| CP-AUT-07 | Ganti kata sandi mencabut semua sesi lain. Atur ulang lewat email mencabut semua sesi akun. | Must |
 
 ### 3.3 Beranda
 
-Ringkasan untuk cabang: jumlah pesanan periode berjalan, pesanan menunggu verifikasi, dan draft yang belum dikirim. Shortcut "Buat pesanan" dan daftar 5 pesanan terakhir.
+Beranda menampilkan jumlah dan nilai pesanan bulan berjalan, pesanan selesai atau menunggu verifikasi, draft, dan lima pesanan terakhir. Cabang dapat membuat pesanan dari pintasan Beranda dan melihat ringkasan Tempo bila tersedia.
 
 ### 3.4 Katalog (read-only)
 
@@ -111,20 +115,20 @@ Ringkasan untuk cabang: jumlah pesanan periode berjalan, pesanan menunggu verifi
 
 ### 3.5 Pesanan
 
-**Status:** `Draft` (editable) → `Submitted` (terkunci, menunggu verifikasi) → `Done` (selesai).
+Semua pesanan dimulai sebagai `draft`. Setelah dikirim, pesanan menjadi `submitted` dan isi pesanan terkunci bagi cabang. Transfer dan Deposit selesai setelah verifikasi. Persetujuan Tempo membuka piutang bila masih ada sisa pembayaran (§11).
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | CP-ORD-01 | List pesanan menampilkan nomor, tanggal, jumlah item, total, status, penanda C&C; dapat difilter per status. | Must |
-| CP-ORD-02 | Editor pesanan memakai urutan kolom **No → Serial Number → Nama Instansi → Cabang → Jml Pcs → Produk → Harga/Pcs → Produksi → PI → Expres → Bea SPV → Total Tagihan → Ket**. Nama instansi wajib dan Ket opsional maksimal 250 karakter pada setiap baris; produk yang sama boleh muncul beberapa kali untuk instansi berbeda. Expres adalah pilihan per baris yang secara bawaan mati pada pesanan baru; bila aktif, biaya Expres per pcs ditambahkan. Harga dan komponen dihitung otomatis dengan total live. | Must |
+| CP-ORD-02 | Rincian transaksi memakai kolom bisnis **No → Serial Number → Nama Instansi → Cabang → Jml Pcs → Produk → Harga/Pcs → Produksi → PI → Expres → Bea SPV → Total Tagihan → Ket**. Nama instansi wajib. Ket opsional hingga 250 karakter per baris. Produk yang sama boleh muncul pada beberapa baris. Pilihan layanan per baris adalah Regular (Rp0, bawaan), Express (Rp100.000), dan Super Express (Rp150.000). Sistem menambahkan biaya layanan satu kali per baris dan menghitung ulang total saat draft berubah. | Must |
 | CP-ORD-03 | **Save** → status Draft; draft bisa diubah dan dihapus. | Must |
-| CP-ORD-04 | **Submit** → modal unggah bukti transfer (≥1 file, maks `max_file` file × `max_mb` MB, JPG/PNG/PDF). | Must |
+| CP-ORD-04 | Saat mengirim draft, cabang memilih satu cara bayar yang diizinkan. Transfer di muka membutuhkan minimal satu bukti. Deposit membutuhkan bukti jika ada selisih yang dibayar lewat transfer. Tempo dikirim tanpa bukti transfer dan dapat memakai Deposit sebagai pembayaran awal. Bukti menerima JPG, PNG, atau PDF sesuai batas `max_file` dan `max_mb`. | Must |
 | CP-ORD-05 | Saat submit: nomor invoice dan serial number per order line ter-generate, status → Submitted, pesanan terkunci. | Must |
 | CP-ORD-06 | Tanggal pesanan = tanggal submit (zona waktu Asia/Jakarta). | Must |
 | CP-ORD-07 | Bukti transfer boleh lebih dari satu (pembayaran dicicil/terpisah); nominal dijumlahkan saat verifikasi. | Must |
 | CP-ORD-08 | Detail pesanan menampilkan timeline (dikirim, bukti diunggah, diverifikasi, dokumen dikirim). | Should |
-| CP-ORD-09 | Pesanan Submitted/Done tidak dapat diedit atau dihapus cabang. | Must |
-| CP-ORD-10 | Setelah Done, Invoice PDF dapat diunduh dari detail pesanan dan menu Riwayat invoice. | Must |
+| CP-ORD-09 | Cabang hanya dapat mengubah dan menghapus draft. Pada pesanan terkirim yang memenuhi syarat, cabang dapat melengkapi pembayaran tanpa mengubah isi pesanan. | Must |
+| CP-ORD-10 | Cabang dapat mengunduh Invoice PDF yang sudah terbit. Transfer dan Deposit menerbitkannya setelah verifikasi, sedangkan Tempo menerbitkannya setelah persetujuan. | Must |
 
 ### 3.6 Aturan produk Sertifikat
 
@@ -138,39 +142,43 @@ Ringkasan untuk cabang: jumlah pesanan periode berjalan, pesanan menunggu verifi
 
 ### 3.7 Cash & Carry
 
-Cash & Carry adalah **sistem deposit** (keputusan user 2026-10-18): cabang berflag C&C menyetor deposit lebih dulu, lalu pesanannya dibayar dari saldo deposit itu. Tidak ada lagi utang C&C, jatuh tempo, maupun pengingat jatuh tempo. Kontrak saldo, top-up, dan settlement ada di `design/branch-deposit.md`.
+Cash & Carry adalah opsi pembayaran pesanan dengan saldo Deposit. Saldo yang sama juga mendukung pembayaran awal dan pelunasan Tempo. Sistem menyimpan top-up, kredit, pemakaian, dan pengembalian saldo dalam jurnal cabang.
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| CP-CNC-01 | Cabang C&C ditentukan flag `cash_and_carry` di master cabang (dibaca server, tidak dipilih cabang saat submit). Hanya cabang C&C yang memakai deposit: menu Deposit dan top-up hanya untuk cabang ini. Cabang non-C&C tetap membayar dengan transfer + bukti per pesanan. | Must |
+| CP-CNC-01 | Master cabang menentukan apakah opsi Deposit Cash & Carry tersedia saat mengirim pesanan. Menu Deposit juga tersedia bagi cabang dengan izin atau riwayat Tempo. | Must |
 | CP-CNC-02 | Saat submit, saldo deposit cabang C&C langsung dipotong sebesar `min(saldo, total)` di dalam transaksi submit. Bila saldo cukup, bukti transfer tidak diperlukan; bila kurang, sisanya wajib ditransfer dengan minimal satu bukti. Saldo yang berubah sejak ditampilkan membatalkan submit (tidak ada potongan diam-diam). | Must |
 | CP-CNC-03 | Pesanan C&C diberi penanda jelas di portal cabang dan admin. | Must |
-| CP-CNC-04 | Top-up deposit diunggah cabang C&C dan baru menambah saldo setelah diverifikasi Superadmin. | Must |
+| CP-CNC-04 | Cabang dengan izin Deposit Cash & Carry mengajukan top-up dengan memilih rekening efektif, mengisi nominal, dan mengunggah bukti. Saldo bertambah setelah Superadmin menyetujui top-up. Manager dapat meninjau bukti dan menandai perlu review atau menolak. | Must |
 | CP-CNC-05 | Pesanan C&C tetap Submitted sampai admin memverifikasi rincian pembayarannya (deposit + transfer = total); tidak ada Done otomatis. | Must |
 
-### 3.8 Riwayat invoice, Profil, Tutorial
+Cabang dapat menambah alokasi Deposit untuk pesanan Deposit miliknya yang masih memenuhi syarat. Superadmin dapat menambah atau membalikkan alokasi dari Admin Portal sesuai status pembayaran. Perubahan saldo dicatat di jurnal dan menggunakan pemeriksaan versi saldo.
+
+### 3.8 Riwayat invoice, Profil, Tutorial, Reporting, dan Tagihan
 
 - **Riwayat invoice** — daftar invoice cabang, filter periode, unduh PDF, menampilkan versi revisi bila ada.
 - **Profil** — data cabang read-only (nama, kepala cabang, email, telepon) + tombol ganti password.
-- **Tutorial** — panduan bergambar: cara memesan, cara unggah bukti transfer, aturan sertifikat, aturan C&C. Konten dikelola sebagai halaman statis yang bisa diperbarui tanpa deploy ulang (fase 2).
+- **Tutorial** memandu cabang melalui pemesanan, pembayaran, dan dokumen. Superadmin dapat memperbarui konten tutorial yang disimpan di database tanpa deploy ulang.
+- **Reporting** menampilkan rincian order line dan menyediakan ekspor Excel asinkron. Daftar dan unduhan terbatas pada cabang dari sesi pengguna.
+- **Tagihan** menampilkan piutang, riwayat pelunasan, dan Surat Tagihan versi per periode. Riwayat tetap dapat diakses setelah izin membuat pesanan Tempo dicabut.
 
 ---
 
-## 4. Admin Portal (`/admin`)
+## 4. Admin Portal
 
-Navigasi sesuai prototype: **Menu** (Dashboard, Riwayat pemesanan) · **Data master** (Cabang, Katalog product, Rekening bank*) · **Lainnya** (Reporting*, User management, Pengaturan*) · Profil. (*) hanya Superadmin.
+Manager menggunakan Riwayat pemesanan, Deposit cabang, Tagihan cabang, Katalog product, User management, Dokumentasi, dan Profil sesuai haknya. Superadmin juga mempunyai Dashboard, Cabang, Rekening bank, Riwayat Transfer, Reporting, Pengaturan, dan Audit log.
 
 ### 4.1 Dashboard
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | AP-DSH-01 | Filter global: pilihan cabang (semua / satu cabang) dan periode (hari, minggu, bulan, tahun ini). | Must |
-| AP-DSH-02 | Superadmin melihat metrik dalam rupiah; Manager melihat metrik dalam jumlah pesanan. | Must |
-| AP-DSH-03 | Chip "perlu tindakan": menunggu verifikasi, perlu review, email gagal — dapat diklik ke daftar terfilter dan dapat disembunyikan. | Must |
-| AP-DSH-04 | Grafik: tren 12 bulan berjalan dan tren harian bulan berjalan. | Should |
+| AP-DSH-02 | Dashboard hanya tersedia untuk Superadmin dan menampilkan metrik jumlah pesanan serta nilai rupiah. Manager diarahkan ke Riwayat pemesanan. | Must |
+| AP-DSH-03 | Penanda perlu tindakan mencakup menunggu verifikasi, perlu review, email gagal, dan tunggakan Tempo bila ada. Penanda membuka daftar terkait dan dapat disembunyikan. | Must |
+| AP-DSH-04 | Grafik menampilkan tren bulanan pada tahun berjalan dan tren harian pada bulan berjalan. | Should |
 | AP-DSH-05 | Ringkasan status pembayaran periode terpilih (terverifikasi / menunggu / perlu review). | Should |
 | AP-DSH-06 | Peringkat cabang berdasarkan nilai atau jumlah pesanan. | Could |
-| AP-DSH-07 | Tata letak mengikuti `prototype/admin_v2.html`: sapaan, pembanding periode sebelumnya (kemarin / minggu lalu / bulan lalu / tahun lalu sampai tanggal yang sama), rata-rata nilai & item per pesanan, komposisi Reguler vs Cash and Carry, dan product terlaris dalam qty; filter cabang & periode di topbar (keputusan user 2026-10-17). | Should |
+| AP-DSH-07 | Dashboard menampilkan pembanding periode, rata-rata pesanan, dan ringkasan produk. Filter cabang dan periode berlaku pada metrik yang ditampilkan. | Should |
 
 ### 4.2 Riwayat pemesanan
 
@@ -182,7 +190,7 @@ Navigasi sesuai prototype: **Menu** (Dashboard, Riwayat pemesanan) · **Data mas
 | AP-ORD-04 | Detail pesanan: header, order line + serial number, bukti transfer (dengan zoom), timeline, catatan, dokumen, log verifikasi, riwayat email. | Must |
 | AP-ORD-05 | Admin dapat menambah catatan internal pada pesanan. | Must |
 | AP-ORD-06 | Admin dapat mengunggah bukti transfer baru; sistem menandai pengunggah (admin + nama) dan mencatatnya di timeline. | Must |
-| AP-ORD-07 | Tombol **Verifikasi**: menampilkan total pesanan vs total nominal terbaca + selisih, lalu admin menyetujui (→ Done) atau menandai perlu review dengan alasan (kurang bayar, lebih bayar, bukti tidak terbaca, rekening tidak sesuai). | Must |
+| AP-ORD-07 | Admin memeriksa total pesanan, nominal bukti, dan alokasi Deposit. Admin berwenang dapat menyetujui pembayaran atau menandai perlu review dengan alasan. Pesanan Tempo memakai tindakan persetujuan Tempo tersendiri. | Must |
 | AP-ORD-08 | Admin dapat mengirim ulang email (invoice / surat jalan) yang gagal. | Must |
 | AP-ORD-09 | Admin dapat mengunduh / mencetak Invoice dan Surat Jalan dari detail. | Must |
 
@@ -190,22 +198,22 @@ Navigasi sesuai prototype: **Menu** (Dashboard, Riwayat pemesanan) · **Data mas
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| AP-REV-01 | Admin yang berwenang dapat merevisi pesanan ber-status Done: mengubah qty/harga/baris, dengan alasan wajib. | Must |
+| AP-REV-01 | Admin berwenang dapat merevisi invoice yang sudah terbit pada pesanan selesai atau Tempo yang telah disetujui. Perubahan baris, jumlah, atau harga memerlukan alasan dan mengikuti aturan penyelesaian pembayaran. | Must |
 | AP-REV-02 | Nomor invoice tetap; versi bertambah (`-R1`, `-R2`) dan tercetak pada PDF. | Must |
 | AP-REV-03 | Versi invoice sebelumnya disimpan (tidak ditimpa) dan dapat diunduh untuk audit. | Must |
-| AP-REV-04 | Revisi menghasilkan Invoice PDF dan Surat Jalan PDF/XLSX versi baru dengan nama instansi per baris; email invoice dikirim ulang ke cabang dan admin ber-flag. | Must |
+| AP-REV-04 | Revisi menghasilkan Invoice PDF dan Surat Jalan PDF/XLSX versi baru dengan nama instansi per baris. Sistem mengirim Invoice versi baru ke cabang dan admin penerima Invoice. Nomor Surat Jalan tetap. | Must |
 | AP-REV-05 | Seluruh revisi tercatat di timeline dan audit log (siapa, kapan, alasan, delta nilai). | Must |
 
-### 4.4 Cabang
+### 4.4 Cabang (Superadmin)
 
-Field: Nama Cabang, Nama Kepala Cabang, Email Cabang, Telepon, **Cara pembayaran yang diizinkan** (pilih satu atau lebih dari Transfer di muka / Deposit Cash & Carry / Tempo), **tanggal bayar** 1–28 dan **tahan bila telat** untuk Tempo, **Pajak In / PI** (bool), Aktif (bool), Token registrasi + tombol **Generate token**. Cabang memilih tepat satu cara pembayaran untuk setiap pesanan saat dikirim; pilihan itu disimpan sebagai snapshot pesanan. Deposit tetap dapat ditambah dengan transfer untuk kekurangan saldo.
+Master cabang memuat identitas, kepala cabang, kontak, status aktif, flag Pajak In (PI), rekening yang ditugaskan, dan token registrasi. Superadmin mengizinkan satu atau lebih opsi dari Transfer di muka, Deposit Cash & Carry, dan Tempo. Pengaturan Tempo meliputi tanggal bayar 1–28, tahan bila telat, dan plafon bulanan. Sistem menyimpan pilihan pembayaran serta tanggal bayar Tempo pada pesanan.
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | AP-CAB-01 | CRUD cabang; email cabang unik. | Must |
 | AP-CAB-02 | Generate token menggantikan token lama yang belum terpakai. | Must |
 | AP-CAB-03 | Cabang nonaktif: user tidak bisa login dan tidak muncul di pilihan aktif. | Must |
-| AP-CAB-04 | Cabang tidak dapat dihapus bila sudah punya pesanan — hanya dinonaktifkan. | Must |
+| AP-CAB-04 | Superadmin dapat menonaktifkan cabang yang mempunyai pesanan atau riwayat transaksi. Penghapusan mensyaratkan riwayat transaksi kosong. | Must |
 | AP-CAB-05 | Flag Special dihapus dari aplikasi. Kolom lama `is_special` tetap dorman untuk kompatibilitas migrasi. Flag PI menentukan apakah komponen persentase P1 diterapkan pada harga efektif pesanan cabang. | Must |
 
 ### 4.5 Katalog product & matriks harga
@@ -213,29 +221,31 @@ Field: Nama Cabang, Nama Kepala Cabang, Email Cabang, Telepon, **Cara pembayaran
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | AP-KAT-01 | CRUD produk: nama, jenis (reguler / sertifikat), harga default, urutan tampil, aktif. Produk tidak memiliki field satuan. | Must |
-| AP-KAT-02 | Tab **Matriks harga**: grid Produk × Cabang, pencarian cabang. Setiap sel diisi komponen **HJM, P1 (%), Expres, dan SPV**; tarif master dihitung server = HJM + (HJM × P1) + Expres + SPV dan tidak diketik langsung. Expres dan SPV adalah nominal Rupiah per pcs. P1 hanya masuk harga efektif bila flag PI cabang aktif. | Must |
+| AP-KAT-02 | Matriks harga Produk × Cabang menyimpan HJM, P1 (%), Expres, dan SPV. Server menghitung tarif master dari komponen tersebut. Harga per pcs pesanan baru memakai HJM dan SPV, serta P1 jika flag PI cabang aktif. Biaya layanan memakai tarif tetap per baris dari pilihan Regular, Express, atau Super Express. | Must |
 | AP-KAT-03 | Sel kosong = produk tidak dijual ke cabang itu (tidak tampil di portal cabang). | Must |
 | AP-KAT-04 | Aksi "salin harga" dari satu cabang ke cabang lain / ke semua cabang. | Should |
-| AP-KAT-05 | Perubahan harga, komponen, atau flag PI cabang tidak mengubah pesanan yang sudah dikirim; HJM, rasio PI, PI/Expres/SPV per pcs, pilihan Expres per baris, harga final, dan Ket di-snapshot pada order line saat submit. | Must |
+| AP-KAT-05 | Saat submit, sistem menyimpan snapshot HJM, rasio dan nominal PI, SPV, tingkat dan biaya layanan, harga final, dan Ket. Dokumen serta laporan membaca snapshot pesanan. Transaksi lama tetap memakai komponen yang disimpan pada transaksi tersebut. | Must |
 | AP-KAT-06 | Riwayat perubahan harga tercatat di audit log. | Should |
 
 ### 4.6 Rekening bank (Superadmin)
 
-Field: Bank (BCA / BRI), Nama di rekening, Nomor rekening, Aktif. Rekening aktif ditampilkan di instruksi pembayaran Customer Portal dan dipakai sebagai referensi pencocokan rekening tujuan saat verifikasi AI.
+Superadmin mengelola rekening BCA dan BRI, nama pemilik, status aktif, serta penugasan rekening ke cabang. Bank dan nomor rekening tetap setelah rekening dibuat. Instruksi pembayaran, unggahan bukti, dan verifikasi rekening menggunakan rekening aktif yang ditugaskan kepada cabang terkait. Pembayaran yang memerlukan transfer membutuhkan setidaknya satu rekening efektif. Rincian perubahan rekening dan penilaian ulang bukti ada di [aturan penugasan rekening](design/branch-bank-allowlist.md).
 
 ### 4.7 Reporting (Superadmin)
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| AP-REP-01 | Baris laporan = order line dari seluruh pesanan (bukan per pesanan), termasuk nama instansi per baris pada API dan ekspor Excel. | Must |
+| AP-REP-01 | Laporan memuat satu baris per order line dari pesanan yang sudah dikirim, termasuk nama instansi pada API dan ekspor Excel. | Must |
 | AP-REP-02 | Filter: rentang tanggal, cabang (multi), status, jenis produk, C&C, PI. | Must |
 | AP-REP-03 | Tabel laporan dan sheet utama ekspor memakai urutan: No, Serial Number, Nama Instansi, Cabang, Jml Pcs, Produk, Harga/Pcs, Produksi, PI, Expres, Bea SPV, Total Tagihan, Ket. Metadata tanggal, invoice, status, jenis, C&C, dan flag PI tetap tersedia sebagai filter laporan. | Must |
-| AP-REP-04 | Ekspor Excel (.xlsx) dengan header ter-freeze dan format angka Rupiah; ekspor besar diproses asinkron lalu diunduh. | Must |
+| AP-REP-04 | Sistem memproses ekspor Excel secara asinkron dengan header tetap dan format angka Rupiah. Hasil siap diunduh saat pekerjaan selesai. | Must |
 | AP-REP-05 | Ringkasan bulanan per cabang (rekap) sebagai sheet kedua. | Should |
+
+**Riwayat Transfer** menyediakan daftar bukti transfer lintas cabang, filter cabang dan tanggal transfer, pratinjau bukti, serta ekspor Excel. Superadmin dapat mengoreksi tanggal transfer atau nominal untuk riwayat dan ekspor. Sistem menyimpan nilai sebelumnya dan jejak perubahan. Koreksi ini hanya memengaruhi keluaran Riwayat Transfer.
 
 ### 4.8 User management
 
-- **Tab User Cabang** — daftar akun cabang: nama cabang, kepala cabang, email, telepon, status (aktif / belum registrasi / nonaktif), login terakhir. Aksi: aktif-nonaktifkan, kirim ulang link reset password, lihat/generate token bila belum registrasi.
+- **Tab User Cabang** menampilkan identitas, status registrasi, status aktif, dan login terakhir. Manager dan Superadmin dapat mengubah status akun serta mengirim tautan atur ulang kata sandi. Penerbitan token registrasi dilakukan oleh Superadmin dari master Cabang.
 - **Tab User Admin (Superadmin)** — nama, email, role (Superadmin / Manager), flag **terima email Invoice**, flag **terima email Surat Jalan**, status aktif, status undangan. Aksi: undang admin baru via email, ubah role, nonaktifkan.
 
 | ID | Kebutuhan | Prioritas |
@@ -260,31 +270,45 @@ Field: Bank (BCA / BRI), Nama di rekening, Nomor rekening, Aktif. Rekening aktif
 | `ai.digit_rek` | 4 | Jumlah digit akhir rekening yang dicocokkan |
 | `ai.mundur` | 1 | Toleransi mundur tanggal transfer (hari) |
 
+Pengaturan juga menampilkan status cadangan dan konfigurasi OCR. Superadmin dapat membuka **Reset data** di halaman ini (§4.12).
+
 ### 4.10 Profil admin
 
-Nama, email (read-only), role (read-only), ganti password dengan mekanisme sama seperti customer.
+Admin dapat mengubah nama tampil dan kata sandi dari Profil. Email dan role tampil sebagai informasi akun.
+
+### 4.11 Dokumentasi, audit, dan impor master
+
+- Halaman Dokumentasi menyediakan panduan penggunaan dan dokumentasi teknis untuk Manager dan Superadmin.
+- Audit log tersedia bagi Superadmin untuk menelusuri perubahan menurut entitas, tindakan, aktor, dan tanggal. Tampilan menyamarkan data sensitif seperti token dan kredensial.
+- Superadmin dapat meninjau, menerapkan, dan membatalkan penerapan impor master Impact mengikuti [kontrak impor](design/master-impact-import.md). Setiap penerapan mencatat hasil dan perubahan yang dapat ditelusuri.
+
+### 4.12 Reset data (Superadmin)
+
+Superadmin memilih cakupan di Pengaturan lalu mengonfirmasi penghapusan permanen dengan kode sekali pakai yang dikirim ke email akunnya. Kode terikat pada akun, sesi, dan cakupan, berlaku 10 menit, serta memiliki batas lima percobaan. Server mencatat reset yang berhasil pada audit log.
+
+| Cakupan | Data yang dihapus |
+|---|---|
+| Transaksi | Pesanan, pembayaran, saldo dan mutasi Deposit, piutang dan pelunasan Tempo, dokumen, laporan transaksi, serta antrean transaksi terkait. Data master tetap tersedia. |
+| Master data | Cabang dan akun cabang, token registrasi, produk, tarif, rekening, dan riwayat impor master. Sistem mensyaratkan transaksi terkait sudah kosong. |
+| Master data dan transaksi | Seluruh data pada kedua cakupan. Akun admin, pengaturan, dan audit administrasi tetap tersedia. |
+
+Server hanya menyelesaikan reset jika mendapat akses eksklusif ke data dan pekerjaan terkait sedang tidak berjalan. Jika pemeriksaan gagal, penghapusan dibatalkan tanpa perubahan sebagian. Berkas di penyimpanan dan cadangan mengikuti retensi yang berlaku.
 
 ---
 
 ## 5. Verifikasi bukti transfer
 
-Tiga mode, dapat berjalan berdampingan:
+Pemeriksaan pembayaran menggunakan verifikasi manual dan, bila diaktifkan, penilaian awal AI/OCR. Admin membandingkan total pesanan, nominal bukti, rekening tujuan, dan alokasi Deposit sebelum mengambil keputusan. AI/OCR membaca nominal, tanggal, bank, serta digit akhir rekening tujuan dan menyimpan hasil Cocok, Perlu ditinjau, Gagal dibaca, atau Belum diperiksa.
 
-| Mode | Cara kerja | Status |
-|---|---|---|
-| **Manual** | Admin membandingkan total pesanan dan nominal pada bukti, lalu klik Verifikasi. | Fase 1 — wajib ada |
-| **AI / OCR** | Sistem membaca nominal, tanggal, bank, dan digit akhir rekening tujuan. Hasilnya disimpan sebagai pemeriksaan awal terpisah: Cocok, Perlu ditinjau, Gagal dibaca, atau Belum diperiksa. Pesanan tetap Menunggu verifikasi hingga admin memutuskan. | Fase 2 |
-| **Virtual Account** | Callback bank menandai pembayaran lunas tanpa unggah bukti. | Fase 3 (R&D BCA, BRI TBD) |
+OCR menggunakan **Gemini 2.5 Flash-Lite**. Superadmin mengatur API key dari Pengaturan. Sistem menyimpannya secara terenkripsi dan portal hanya menampilkan status konfigurasi. Uji koneksi harus berhasil sebelum OCR dapat diaktifkan. Jika OCR nonaktif atau pembacaan gagal, admin tetap dapat memverifikasi pembayaran secara manual.
 
-Provider OCR yang dipilih adalah **Gemini 2.5 Flash-Lite**. Superadmin mengisi API key di halaman Pengaturan; nilainya tidak dapat dibaca kembali dari portal dan disimpan terenkripsi di database. Tombol uji koneksi harus berhasil sebelum pemeriksaan AI dapat diaktifkan. Jika AI nonaktif atau pembacaan gagal, admin tetap dapat memverifikasi pembayaran secara manual. Hanya persetujuan admin yang mengubah pesanan Transfer menjadi Selesai dan memicu penerbitan dokumen.
+Aturan penilaian AI
 
-Aturan AI:
 - Multi-bukti → nominal dijumlahkan sebelum dibandingkan.
 - Selisih di luar `tol_kurang`/`tol_lebih` → perlu review (alasan: kurang bayar / lebih bayar).
-- Rekening tujuan tidak cocok dengan rekening aktif → perlu review.
+- Sistem menandai perlu review jika rekening tujuan tidak cocok dengan rekening efektif cabang. Admin dapat menilai ulang tujuan transfer jika penugasan rekening berubah.
 - Tanggal transfer lebih tua dari `tanggal pesanan − ai.mundur` hari → perlu review.
-- Semua hasil (nominal terbaca, keyakinan, alasan) disimpan untuk audit; penilaian AI tidak menjadi persetujuan pembayaran.
-- AI tidak pernah menolak atau menyelesaikan pesanan secara final; keputusan akhir dilakukan admin.
+- Sistem menyimpan nominal terbaca, tingkat keyakinan, dan alasan penilaian. Keputusan pembayaran berada pada admin berwenang.
 
 ---
 
@@ -294,28 +318,32 @@ Aturan AI:
 
 | Dokumen | Format | Dibuat saat | Penerima |
 |---|---|---|---|
-| Invoice | PDF | Status → Done, dan setiap revisi | Unduhan cabang, email cabang, email admin ber-flag Invoice |
-| Surat Jalan | XLSX + PDF | Status → Done | Email admin ber-flag Surat Jalan |
-| Laporan | XLSX | Diminta Superadmin | Unduhan |
+| Invoice | PDF | Transfer atau Deposit selesai, Tempo disetujui, atau versi revisi siap terbit | Unduhan cabang dan admin berwenang. Email cabang dan admin penerima Invoice. |
+| Surat Jalan | XLSX + PDF | Terbit bersama Invoice dan memiliki versi dokumen yang sesuai | Unduhan admin berwenang. Email penerbitan awal ke admin penerima Surat Jalan. |
+| Surat Tagihan Tempo | PDF | Penerbitan periode bulanan dan perubahan yang memerlukan versi baru | Unduhan cabang dan admin berwenang. Email cabang dan admin penerima Invoice. |
+| Laporan order line | XLSX | Ekspor diminta dari Reporting | Unduhan oleh cabang untuk datanya sendiri atau Superadmin untuk cakupan yang dipilih. |
 
-Invoice memuat: logo & identitas PT Grahita Indonesia, nomor invoice (+ versi revisi), tanggal, data cabang, biaya packaging bila ada, total, rekening pembayaran, dan penanda LUNAS (pesanan C&C: "LUNAS — CASH & CARRY"). Rincian order line memakai urutan **No → Serial Number → Nama Instansi → Cabang → Jml Pcs → Produk → Harga/Pcs → Produksi → PI → Expres → Bea SPV → Total Tagihan → Ket**; komponen nol ditampilkan sebagai em dash (`—`).
+Invoice memuat identitas PT Grahita Indonesia, nomor dan versi invoice, tanggal, cabang, rincian order line, biaya packaging bila ada, total, dan informasi pembayaran. Penanda lunas mengikuti status pembayaran. Invoice Tempo dapat menampilkan sisa tagihan dan jatuh tempo.
+
+Surat Jalan PDF dan XLSX berbagi nomor `YYYY-MM-XXX`, dengan urutan global 001–999 menurut bulan penerbitan WIB. Sistem menyimpan nomor dan nama penerima saat nomor diterbitkan pertama kali. Pembuatan ulang dan revisi memakai nomor yang sama. Sistem menolak penerbitan nomor baru setelah urutan bulanan mencapai 999.
 
 ### 6.2 Email
 
 | Template | Penerima | Pemicu |
 |---|---|---|
-| Link reset / ganti password | User cabang / admin | Permintaan reset |
+| Tautan atur ulang kata sandi | User cabang atau admin | Permintaan atur ulang |
 | Undangan admin | Admin baru | Dibuat Superadmin |
-| Invoice | Email cabang | Status Done & setiap revisi |
-| Invoice | Admin ber-flag Invoice | Status Done & setiap revisi |
-| Surat Jalan (XLSX + PDF) | Admin ber-flag Surat Jalan | Status Done |
+| Invoice | Email cabang dan admin ber-flag Invoice | Setelah Invoice terbit, termasuk persetujuan Tempo dan revisi siap terbit |
+| Surat Jalan (XLSX + PDF) | Admin ber-flag Surat Jalan | Penerbitan awal |
+| Surat Tagihan dan pengingat Tempo | Cabang, serta admin ber-flag Invoice untuk Surat Tagihan | Penerbitan Surat Tagihan dan jadwal pengingat (§11) |
+| Kode verifikasi reset data | Email Superadmin peminta | Permintaan kode pada Pengaturan |
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
-| EM-01 | Pengiriman email asinkron melalui outbox dengan retry berjenjang (maks 5 kali). | Must |
+| EM-01 | Pengiriman email transaksi melalui outbox dengan satu percobaan awal dan maksimal lima percobaan ulang secara bawaan. | Must |
 | EM-02 | Status email (antre / terkirim / gagal) tampil di detail pesanan, dengan tombol kirim ulang. | Must |
 | EM-03 | Email gagal muncul sebagai chip "perlu tindakan" di dashboard admin. | Must |
-| EM-04 | Pengiriman memakai akun Gmail Grahita (SMTP/OAuth2) — akun diminta ke Forta. | Must |
+| EM-04 | Konfigurasi produksi memakai SMTP Gmail. Kredensial SMTP dikelola di konfigurasi lingkungan. | Must |
 
 ---
 
@@ -323,85 +351,65 @@ Invoice memuat: logo & identitas PT Grahita Indonesia, nomor invoice (+ versi re
 
 | Kode | Aturan |
 |---|---|
-| BR-01 | 1 cabang = 1 akun. Registrasi hanya lewat token dari admin. |
-| BR-02 | Serial number per order line: `YYYYMMDDXXX`, `XXX` urut 3 digit yang di-reset tiap hari (basis tanggal submit, Asia/Jakarta). |
-| BR-03 | Nomor invoice: `YYYY-MM-XX`, `XX` urut ber-digit `digit_invoice` yang di-reset tiap bulan. Nomor invoice = nomor pesanan. |
+| BR-01 | Satu cabang memiliki satu akun. Registrasi memakai token sekali pakai yang diterbitkan Superadmin. |
+| BR-02 | Serial order line memakai format `YYYYMMDDXXX`, dengan nomor urut minimal tiga digit dan penghitung harian menurut WIB. |
+| BR-03 | Nomor pokok invoice dan nomor pesanan sama. Format `YYYY-MM-XX` memakai minimal `digit_invoice` digit pada nomor urut, dengan penghitung global lintas cabang per bulan WIB. |
 | BR-04 | Tanggal pesanan = tanggal submit (WIB), bukan tanggal pembuatan draft. |
 | BR-05 | Harga order line di-snapshot saat submit dan tidak ikut berubah bila master harga berubah. |
 | BR-06 | Produk Sertifikat: harga 0, otomatis + baris biaya packaging, tidak boleh digabung produk lain, satu invoice tersendiri. |
-| BR-07 | Pesanan Submitted/Done terkunci untuk cabang; perubahan hanya lewat revisi invoice oleh admin. |
-| BR-08 | Pesanan C&C dibayar dari saldo deposit saat submit; bukti transfer hanya untuk sisa yang tidak tertutup saldo. Tidak ada jatuh tempo. |
-| BR-09 | Penomoran hanya diberikan saat submit berhasil; nomor tidak boleh bolong atau dipakai ulang. |
+| BR-07 | Cabang mengubah isi pesanan saat masih draft. Perubahan invoice yang sudah terbit mengikuti alur revisi admin. |
+| BR-08 | Deposit Cash & Carry memakai saldo saat submit dan transfer untuk kekurangannya. Jatuh tempo hanya berlaku pada piutang Tempo. |
+| BR-09 | Sistem memberikan nomor pesanan dan serial baris di transaksi submit yang berhasil. Baris baru hasil revisi mendapat serial baru. Surat Jalan mempunyai penghitung sendiri saat penerbitan. |
 | BR-10 | Semua perhitungan uang dalam Rupiah bulat (tanpa sen). |
-| BR-11 | Semua tanggal bisnis memakai zona waktu Asia/Jakarta; penyimpanan memakai UTC. |
+| BR-11 | Tanggal bisnis mengikuti Asia/Jakarta. Sistem menyimpan stempel waktu dalam UTC. |
 
 ### 7.1 State machine pesanan
 
-```
-          save              submit                verifikasi cocok
-(baru) ──────────► Draft ──────────────► Submitted ─────────────────► Done
-                     │                      │   ▲                       │
-                     │ hapus                │   │ admin unggah bukti /  │ revisi
-                     ▼                      ▼   │ tandai perlu review   ▼
-                  (hilang)            Perlu review ───────────────► Done (versi +1)
-```
-
-`Perlu review` adalah sub-status verifikasi dari `Submitted`, bukan status pesanan tersendiri.
+1. `draft` dapat diubah atau dihapus oleh cabang. Pengiriman yang berhasil mengubahnya menjadi `submitted`.
+2. Pada Transfer dan Deposit, keputusan verifikasi yang sesuai mengubah `submitted` menjadi `done`. Perlu review adalah sub-status verifikasi selama pesanan masih `submitted`.
+3. Persetujuan Tempo memindahkan `submitted` ke `approved_unpaid` bila masih ada piutang, atau langsung ke `done` bila saldo tagihan nol. Pelunasan penuh memindahkan `approved_unpaid` ke `done`.
+4. Pada Transfer dan Deposit yang sudah selesai, revisi dengan total tetap mempertahankan status `done`. Perubahan total membuka kembali verifikasi di `submitted` sampai pembayaran versi baru direkonsiliasi. Revisi Tempo menyesuaikan piutang dan status lunas sesuai §11.
 
 ---
 
-## 8. Pertanyaan terbuka
+## 8. Cadangan dan pemulihan
 
-| No | Pertanyaan | Dampak |
-|---|---|---|
-| 1 | Selesai: flag Special dihapus; termin pembayaran menggunakan cara pembayaran **Tempo** yang memiliki aturan tersendiri pada §11. | Logika harga & invoice |
-| 2 | Selesai: **Pajak In (PI)** mengaktifkan komponen P1 pada harga efektif cabang. Invoice menampilkan nilai PI per order line; tidak ada baris PPN/materai tambahan. | Perhitungan total & layout invoice |
-| 3 | ~~Apakah C&C otomatis Done saat jatuh tempo lewat tanpa bayar?~~ Diputus 2026-10-18: C&C adalah sistem deposit tanpa jatuh tempo; pesanan tetap diverifikasi admin (CP-CNC-05). | State machine |
-| 4 | Apakah cabang boleh membatalkan pesanan Submitted (status Batal)? | State machine & penomoran |
-| 5 | Email Pusat untuk Surat Jalan: cukup via flag per admin, atau ada alamat tetap tambahan? | Konfigurasi email |
-| 6 | Apakah nomor invoice berlanjut lintas cabang (global per bulan) atau per cabang? | Penomoran — asumsi saat ini: global per bulan |
-| 7 | Format Surat Jalan (template Excel resmi Grahita?) | Generator dokumen |
-| 8 | Retensi file bukti transfer dan backup (berapa tahun?) | Storage & biaya |
-| 9 | Perlukah tanda tangan/stempel digital pada Invoice & Surat Jalan? | Generator PDF |
-| 10 | Bank mana yang diprioritaskan untuk Virtual Account (BCA dulu?) dan lewat payment gateway atau host-to-host? | Fase 3 |
+Sistem mendukung cadangan terenkripsi untuk PostgreSQL dan penyimpanan objek. Tujuan cadangan mengikuti konfigurasi lingkungan, termasuk Google Drive melalui rclone. Superadmin melihat status dan kegagalan pekerjaan cadangan dari Pengaturan. Pemulihan dan pengujian cadangan dilakukan di lingkungan uji mengikuti [runbook cadangan](../infra/backup/README.md).
 
 ---
 
 ## 9. Kriteria penerimaan (ringkas)
 
-1. Token kedaluwarsa ditolak; token valid memunculkan data cabang terkunci; akun terbentuk dan bisa login.
-2. Dua cabang dengan harga berbeda melihat harga masing-masing untuk produk yang sama.
-3. Submit 100 pesanan paralel menghasilkan 100 nomor invoice dan serial number unik berurutan tanpa bolong.
-4. Memilih Sertifikat memunculkan baris biaya packaging Rp3.000 otomatis dan menolak pencampuran produk lain.
-5. Cabang C&C bersaldo cukup dapat submit tanpa bukti dan saldonya terpotong tepat sebesar total; saldo kurang mewajibkan bukti untuk sisanya; dua submit yang berebut saldo tidak pernah membuat saldo negatif.
-6. Verifikasi cocok mengubah status ke Done, menghasilkan Invoice PDF + Surat Jalan XLSX/PDF, dan mengirim email sesuai flag penerima.
-7. Email gagal muncul di chip dashboard dan berhasil dikirim ulang.
-8. Revisi invoice menaikkan versi, menyimpan PDF lama, dan mengirim ulang invoice baru.
-9. Manager tidak dapat membuka Rekening bank, Reporting, dan Pengaturan (UI tersembunyi dan API menolak).
-10. Ekspor Excel reporting menghasilkan jumlah baris sama dengan jumlah order line pada filter yang sama.
-11. Backup harian muncul di folder Google Drive dan dapat di-restore pada lingkungan uji.
+1. Token registrasi valid menghasilkan tepat satu akun cabang. Sistem menolak token yang kedaluwarsa atau sudah dipakai.
+2. Dua akun cabang melihat katalog, transaksi, dokumen, dan ekspor milik cabangnya masing-masing. Manager dapat menangani pesanan dan tagihan lintas cabang. Endpoint khusus Superadmin menolak Manager.
+3. Submit paralel menghasilkan nomor invoice dan serial yang unik. Tarif dan pilihan layanan tersimpan pada baris yang dikirim. Pesanan Sertifikat mendapat satu biaya packaging dan hanya memuat produk Sertifikat.
+4. Transfer memakai rekening efektif dan bukti. Deposit penuh memakai saldo, sedangkan Deposit yang kurang membutuhkan transfer sebesar selisih. Pengiriman paralel menjaga saldo nonnegatif.
+5. Cabang yang memakai Tempo dapat menyertakan Deposit sebagai pembayaran awal. Sistem menolak pesanan yang melampaui sisa plafon atau sedang terkena penahanan. Admin menyetujui pesanan dan dokumen terbit. Pelunasan diterapkan ke invoice tertua yang masih memiliki piutang.
+6. Konversi pesanan ke Tempo mempertahankan pembayaran awal yang sah dan membukukan sisa pada periode konversi. Kelebihan pelunasan yang disetujui Superadmin tercatat di jurnal Deposit.
+7. Invoice dan Surat Jalan terbit sesuai jenis pembayaran. Kedua format Surat Jalan memakai nomor yang sama. Revisi menyimpan dokumen versi sebelumnya dan email yang gagal dapat dikirim ulang oleh admin berwenang.
+8. Ekspor Reporting mengikuti filter dan cakupan peminta. Koreksi Riwayat Transfer tampil di hasil ekspor serta riwayat perubahan dengan nilai sebelumnya.
+9. Reset data hanya tersedia untuk Superadmin dengan kode yang sah. Reset transaksi mempertahankan data master dan reset yang gagal tidak menyisakan penghapusan sebagian.
+10. Cadangan harian muncul pada tujuan yang dikonfigurasi dan dapat dipulihkan di lingkungan uji.
 
 ---
 
-## 10. Tahapan rilis
+## 10. Acuan implementasi
 
-| Fase | Isi |
-|---|---|
-| **F1 — MVP (inti)** | Auth & token, master cabang/produk/harga/rekening, pesanan + sertifikat + C&C, unggah bukti, verifikasi manual, Invoice & Surat Jalan, email outbox, riwayat pemesanan, dashboard, user management, pengaturan, backup harian. |
-| **F2 — Otomasi** | Verifikasi AI/OCR, reporting lanjutan + ekspor asinkron, revisi invoice, halaman tutorial dinamis, audit log UI. |
-| **F3 — Pembayaran** | Virtual Account BCA (lalu BRI), rekonsiliasi otomatis, laporan pembayaran. |
+- [Kontrak API](../openapi/openapi.yaml), [arsitektur](Architecture.md), serta [model data](Database.md) menjelaskan struktur teknis kedua portal.
+- [Skenario uji fitur](testing/skenario-e2e-seluruh-fitur.md) dan tes di `api/internal/httpapi` mendukung verifikasi penerimaan. Kriteria di §9 menjelaskan hasil yang diharapkan.
+- Virtual Account tercatat dalam [kajian integrasi](design/f3-29/HASIL.md) dan berada di luar cakupan rilis acuan.
 
 ---
 
-## 11. Pembayaran Tempo dan piutang cabang (keputusan 26 Oktober 2026)
+## 11. Pembayaran Tempo dan piutang cabang
 
-1. **Periode** memakai bulan kalender dari tanggal pesanan **dikirim** menurut WIB. Pesanan yang dikirim 31 Oktober dan disetujui 2 November tetap masuk tagihan Oktober. Surat Tagihan terbit tanggal 1 bulan berikutnya; persetujuan terlambat dan revisi menghasilkan versi baru tanpa menimpa PDF lama.
-2. **Jatuh tempo** setiap invoice adalah tanggal bayar cabang (1–28) di bulan berikutnya, yang disalin ke pesanan saat dikirim. Perubahan tanggal bayar cabang berlaku hanya untuk pesanan yang dikirim sesudah perubahan, termasuk jika masih dalam bulan yang sama. Bila approval terjadi setelah tanggal jatuh tempo asli, invoice memakai tanggal bayar berikutnya setelah approval. Hari libur tidak menggeser jatuh tempo. Status lewat jatuh tempo dimulai keesokan harinya.
-3. **Persetujuan pesanan** Tempo tidak memerlukan bukti transfer. Manager/Superadmin menyetujui pesanan dan status menjadi `approved_unpaid` (Disetujui — belum lunas), lalu Invoice dan Surat Jalan terbit. `done` tetap berarti lunas penuh. Invoice dikirim ke cabang dan admin dengan `notif_invoice`; Surat Jalan hanya ke admin dengan `notif_surat_jalan`. Bila cabang mengizinkan beberapa cara pembayaran, cabang wajib memilih satu saat mengirim pesanan. Pesanan Tempo memakai tagihan, pesanan deposit memakai saldo deposit dengan transfer untuk kekurangannya, dan pesanan transfer memakai bukti transfer.
-4. **Pelunasan** boleh sebagian. Bukti diunggah cabang dengan nominal dan rekening tujuan; Manager/Superadmin memverifikasi atau menolak. Nominal terverifikasi dialokasikan ke invoice tertua menurut tanggal kirim pesanan, lintas periode. Kelebihan bayar harus diputuskan Superadmin dan dicatat sebagai saldo kredit piutang Tempo terpisah dari deposit C&C; saldo itu otomatis memotong invoice berikutnya. Tidak ada batas piutang.
-5. **Revisi** invoice Tempo boleh setelah sebagian/lunas. Koreksi positif menambah tagihan; jika jatuh tempo asli telah lewat, koreksi memakai tanggal bayar berikutnya. Koreksi negatif mengurangi sisa tagihan terlebih dahulu; nilai yang sudah dibayar menjadi saldo kredit Tempo dengan persetujuan Superadmin. Versi koreksi tercatat dan Surat Tagihan diterbitkan ulang sebagai versi baru.
-6. **Pengingat** H-3, H, H+1, H+7 dikirim menurut jatuh tempo. Untuk tanggal bayar 1–3, H-3 terjadi sebelum Surat Tagihan terbit sehingga email H-3 bersifat umum tanpa nominal final; tidak dilewati. Email berikutnya memakai saldo aktual.
-7. **Tahan Tempo** hanya jika toggle cabang aktif dan masih ada tagihan lewat jatuh tempo. Draft tetap boleh dibuat; submit dengan cara bayar Tempo ditolak, sedangkan Transfer di muka dan Deposit tetap dapat dipilih bila cabang mengizinkannya. Bukti pelunasan pending yang nominalnya menutup seluruh tunggakan menunda penahanan paling lama dua hari kerja. Unggahan ulang tidak memperpanjang jendela. Setelah tunggakan lunas, penahanan lepas otomatis. Superadmin dapat mematikan toggle dengan jejak audit.
-8. **Pemantauan** menampilkan total piutang per cabang, tagihan lewat jatuh tempo, umur piutang 0–30/31–60/>60 hari dari tanggal jatuh tempo, dan ekspor XLSX. Surat Tagihan dikirim ke cabang dan admin yang menerima email invoice.
-
-Perubahan ini menggunakan migrasi tambahan dan mengaktifkan mode Tempo bersama alur pelunasan; cabang lama tidak otomatis berubah cara pembayarannya.
+1. **Periode tagihan** mengikuti bulan kalender WIB dari tanggal pesanan dikirim. Pesanan yang dikirim 31 Oktober dan disetujui 2 November tetap masuk periode Oktober. Konversi ke Tempo memakai tanggal konversi. Sistem menerbitkan Surat Tagihan pada tanggal 1 bulan berikutnya. Persetujuan terlambat atau revisi yang mengubah tagihan dapat menerbitkan versi baru, dengan PDF lama tetap tersedia.
+2. **Jatuh tempo** memakai tanggal bayar 1–28 yang tersimpan pada pesanan, pada bulan setelah periode tagihan. Jika persetujuan melewati jatuh tempo semula, sistem memakai tanggal bayar berikutnya setelah persetujuan. Status lewat jatuh tempo mulai keesokan hari. Hari libur tidak menggeser tanggal bayar.
+3. **Pengiriman dan persetujuan**. Cabang dapat membayar sebagian atau seluruh total dengan Deposit saat submit Tempo, sampai batas saldo yang tersedia. Sisa masuk pemeriksaan plafon. Manager atau Superadmin menyetujui setelah rekening efektif cabang tersedia. Invoice dan Surat Jalan terbit saat disetujui. Status menjadi `approved_unpaid` bila ada sisa dan `done` bila saldo tagihan nol.
+4. **Plafon bulanan** ditetapkan per cabang. Nilai 0 berarti tidak dibatasi. Pemakaian bulan berjalan mencakup sisa piutang yang berasal dari bulan itu dan nilai yang belum dibayar dari pesanan Tempo bulan itu yang menunggu persetujuan. Pembayaran awal dari Deposit mengurangi nilai yang memakai plafon. Konversi dan revisi yang menambah piutang juga tunduk pada plafon periode terkait.
+5. **Konversi pesanan** tersedia bagi Superadmin untuk pesanan Transfer atau Deposit yang sudah dikirim dan memenuhi syarat. Sistem mempertahankan alokasi Deposit dan transfer yang sah sebagai pembayaran awal lalu membukukan sisa sebagai piutang Tempo pada periode konversi. Konversi memerlukan alasan, izin Tempo cabang, dan rekening efektif, serta mengikuti plafon dan penahanan Tempo.
+6. **Pelunasan** boleh sebagian atau penuh dengan transfer, Deposit, atau keduanya. Deposit saja langsung dibukukan. Untuk pembayaran gabungan, sistem mencadangkan bagian Deposit sampai admin memutuskan bukti transfer, lalu mengembalikan bagian yang tidak terpakai atau seluruh cadangan bila ditolak. Sistem mengalokasikan pelunasan ke invoice terbuka tertua menurut tanggal pesanan, termasuk lintas periode. Kelebihan transfer yang disetujui Superadmin menambah saldo Deposit cabang. Migrasi 0033 memindahkan saldo kredit Tempo yang masih tersisa ke jurnal Deposit.
+7. **Revisi** dapat dilakukan setelah persetujuan Tempo. Koreksi positif menambah tagihan dan memakai tanggal bayar berikutnya bila jatuh tempo sudah lewat. Koreksi negatif mengurangi sisa tagihan terlebih dahulu. Bagian yang sudah dibayar dapat menjadi kredit Deposit dengan persetujuan Superadmin. Sistem mempertahankan riwayat versi dan menerbitkan Surat Tagihan baru saat rincian tagihan berubah.
+8. **Pengingat** dikirim pada H-3, H, H+1, dan H+7 untuk saldo yang masih terutang. Untuk tanggal bayar 1–3, sistem melewati H-3 dan mulai mengingatkan pada hari H.
+9. **Penahanan Tempo** berlaku saat opsi tahan bila telat aktif dan cabang masih menunggak. Cabang dapat menyimpan draft atau memilih cara bayar lain yang diizinkan. Pelunasan pending yang menutup seluruh tunggakan memberi tenggang maksimal dua hari kerja. Pengajuan ulang tidak memperpanjang tenggang. Penahanan berakhir saat tunggakan lunas atau Superadmin mengubah aturan cabang.
+10. **Pemantauan** menampilkan total piutang, tunggakan, umur piutang 0–30/31–60/>60 hari, status pelunasan, dan PDF Surat Tagihan. Manager dan Superadmin dapat mengekspor piutang. Cabang mengakses tagihan dan riwayatnya sendiri.

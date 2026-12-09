@@ -1693,6 +1693,81 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/Conflict" }
 
+  /api/v1/admin/settings/data-reset/code:
+    post:
+      tags: [admin]
+      operationId: requestDataResetCode
+      summary: Kirim kode reset data ke email Superadmin yang sedang masuk
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scope]
+              additionalProperties: false
+              properties:
+                scope: { type: string, enum: [transactions, master, all] }
+      responses:
+        "201":
+          description: Kode dikirim. Permintaan berlaku 10 menit pada sesi dan cakupan yang sama.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, scope, expires_at]
+                    properties:
+                      id: { type: string, format: uuid }
+                      scope: { type: string, enum: [transactions, master, all] }
+                      expires_at: { type: string, format: date-time }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { description: Permintaan kode baru dibatasi satu kali per menit }
+        "503": { description: Email verifikasi belum bisa dikirim }
+
+  /api/v1/admin/settings/data-reset/confirm:
+    post:
+      tags: [admin]
+      operationId: confirmDataReset
+      summary: Hapus data berdasarkan cakupan yang disetujui melalui email Superadmin
+      description: Master data dapat dihapus terpisah setelah transaksi kosong. Maksimal lima percobaan per kode.
+      parameters:
+        - $ref: "#/components/parameters/CsrfToken"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, code]
+              additionalProperties: false
+              properties:
+                id: { type: string, format: uuid }
+                code: { type: string, writeOnly: true }
+      responses:
+        "200":
+          description: Reset selesai atau permintaan yang sama sudah selesai
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [scope]
+                    properties:
+                      scope: { type: string, enum: [transactions, master, all] }
+        "400": { description: Kode tidak valid, kedaluwarsa, atau batas percobaan tercapai }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Data sedang digunakan atau masih ada transaksi untuk cakupan master }
+
   /api/v1/admin/backup-runs:
     get:
       tags: [admin]

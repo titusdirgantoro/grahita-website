@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Grahita Portal Cabang",
+  "short_name": "Grahita Cabang",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#504068",
+  "background_color": "#f5f1ff",
+  "icons": [
+    { "src": "/app-icons/grahita-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app-icons/grahita-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
