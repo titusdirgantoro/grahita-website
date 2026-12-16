@@ -12,7 +12,7 @@ interface PushAPI {
 }
 
 const subscriptionEndpoint = "/push/subscriptions";
-const workerPath = "/push-worker.js";
+const workerPath = "/push-worker.js?v=1";
 
 function supported() {
   return typeof window !== "undefined" && "serviceWorker" in navigator &&
