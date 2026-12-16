@@ -103,7 +103,7 @@ func dataMap(t *testing.T, body map[string]any) map[string]any {
 
 func TestApiProdukCRUDDanFilter(t *testing.T) {
 	cs := newCatalogServer(t)
-	cookies, csrf := login(t, cs.srv, "budi@example.test")
+	cookies, csrf := login(t, cs.srv, "rina@example.test")
 
 	// Daftar produk admin memuat produk nonaktif juga (PRD AP-KAT-01).
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodGet, cs.srv.URL+"/api/v1/admin/products", "", cookies, "")
@@ -224,7 +224,7 @@ func TestApiProdukTolakAkunCabang(t *testing.T) {
 
 func TestApiMatriksHargaBatchDanFilter(t *testing.T) {
 	cs := newCatalogServer(t)
-	cookies, csrf := login(t, cs.srv, "budi@example.test")
+	cookies, csrf := login(t, cs.srv, "rina@example.test")
 
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodGet, cs.srv.URL+"/api/v1/admin/prices", "", cookies, "")
 	if status != http.StatusOK {
@@ -317,7 +317,7 @@ func TestApiMatriksHargaBatchDanFilter(t *testing.T) {
 
 func TestApiSalinHargaAntarCabang(t *testing.T) {
 	cs := newCatalogServer(t)
-	cookies, csrf := login(t, cs.srv, "budi@example.test")
+	cookies, csrf := login(t, cs.srv, "rina@example.test")
 
 	// Salin harga cabang A ke seluruh cabang lain (br-b & br-c). Matriks br-c
 	// sebelumnya kosong, jadi aksi ini juga membuktikan cabang tanpa harga
@@ -385,9 +385,9 @@ func TestApiKatalogCabangHanyaHargaSendiri(t *testing.T) {
 
 	// Setelah harga cabang A diubah, katalog cabang A ikut berubah — tetapi
 	// pesanan yang sudah ada tidak tersentuh (diuji di level PostgreSQL).
-	cookiesMgr, csrfMgr := login(t, cs.srv, "budi@example.test")
+	cookiesSA, csrfSA := login(t, cs.srv, "rina@example.test")
 	status, _, _ = apiReq(t, http.DefaultClient, http.MethodPut, cs.srv.URL+"/api/v1/admin/prices",
-		`{"items":[{"branch_id":"br-a","product_id":"p1","hjm":111000}]}`, cookiesMgr, csrfMgr)
+		`{"items":[{"branch_id":"br-a","product_id":"p1","hjm":111000}]}`, cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("ubah harga harus 200, dapat %d", status)
 	}

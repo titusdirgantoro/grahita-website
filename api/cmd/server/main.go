@@ -69,11 +69,13 @@ import (
 	"github.com/grahita/portal/api/internal/platform/observability"
 	"github.com/grahita/portal/api/internal/platform/pdf"
 	"github.com/grahita/portal/api/internal/platform/storage"
+	"github.com/grahita/portal/api/internal/push"
 	"github.com/grahita/portal/api/internal/receivable"
 	"github.com/grahita/portal/api/internal/registration"
 	registrationpg "github.com/grahita/portal/api/internal/registration/postgres"
 	"github.com/grahita/portal/api/internal/report"
 	reportpg "github.com/grahita/portal/api/internal/report/postgres"
+	"github.com/grahita/portal/api/internal/results"
 	"github.com/grahita/portal/api/internal/seed"
 	"github.com/grahita/portal/api/internal/settings"
 	settingspg "github.com/grahita/portal/api/internal/settings/postgres"
@@ -285,7 +287,9 @@ func run(ctx context.Context, mode string, cfg config.Config, logger *slog.Logge
 
 		client, err := worker.New(pool, cfg, notif, bk, selesai, reportSvc,
 			worker.DenganPencatatJob(metrik), worker.DenganPembacaBukti(ocrSvc),
-			worker.DenganPiutang(receivable.New(pool, nil), store, renderer))
+			worker.DenganPiutang(receivable.New(pool, nil), store, renderer),
+			worker.DenganHasil(results.New(pool, store, cfg.CustomerBaseURL(), cfg.AdminBaseURL())),
+			worker.DenganPush(push.New(pool, cfg.PushPublicKey, cfg.PushPrivateKey, cfg.PushContact)))
 		if err != nil {
 			return err
 		}
@@ -507,9 +511,10 @@ func runAPI(ctx context.Context, pool *database.Pool, cfg config.Config, logger 
 	// pembacaan bukti pada transaksi submit yang sama (F2-26,
 	// SystemDesign.md §4.2).
 	orderRepo := orderpg.New(pool, orderpg.WithJobQueue(jobQueue))
+	resultSvc := results.New(pool, store, cfg.CustomerBaseURL(), cfg.AdminBaseURL())
 	orderSvc := order.NewService(orderRepo, catalogSvc, settingsSvc,
 		order.WithBranchFlags(branchSvc), order.WithPaymentAccounts(bankSvc), order.WithClock(clock.System()),
-		order.WithAISettings(settingsSvc))
+		order.WithAISettings(settingsSvc), order.WithResults(resultSvc))
 
 	// Riwayat & detail pesanan seluruh cabang untuk admin Pusat (F1-15).
 	// Penanda "email gagal" diserahkan domain notification lewat interface,
@@ -589,6 +594,8 @@ func runAPI(ctx context.Context, pool *database.Pool, cfg config.Config, logger 
 		OCRTester:           payment.NewGeminiReader(payment.GeminiConfig{Timeout: cfg.OCRTimeout}),
 		Catalog:             catalogSvc,
 		Orders:              orderSvc,
+		Results:             resultSvc,
+		Push:                push.New(pool, cfg.PushPublicKey, cfg.PushPrivateKey, cfg.PushContact),
 		AdminOrders:         adminOrderSvc,
 		Revise:              reviseSvc,
 		Dashboard:           dashboardSvc,

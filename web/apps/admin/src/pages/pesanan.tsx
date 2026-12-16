@@ -370,13 +370,12 @@ const PILIHAN_ALASAN = ["kurang_bayar", "lebih_bayar", "tidak_terbaca", "rekenin
 type KeputusanVerifikasi = "cocok" | "perlu_review";
 
 /**
- * bolehVerifikasi meniru peta kapabilitas server (api/internal/auth/actor.go):
- * `admin.verify` dimiliki Manager maupun Superadmin. Portal admin memang hanya
+ * bolehVerifikasi mengikuti kapabilitas Superadmin di server. Portal admin memang hanya
  * dihuni kedua peran itu, tetapi penjaga ini tetap ada supaya tombol verifikasi
  * tidak pernah muncul untuk peran yang tidak berhak — API tetap otoritas akhir.
  */
 export function bolehVerifikasi(peran: Role): boolean {
-  return peran === "manager" || peran === "superadmin";
+  return peran === "superadmin";
 }
 
 /**
@@ -881,7 +880,6 @@ export function PesananDetailAdminPage() {
   );
   const bayar = pembayaran && "committed_deposit" in pembayaran ? pembayaran : null;
   const pembayaranManajer = pembayaran && "deposit_approved" in pembayaran ? pembayaran : null;
-  const settlementManajer = manajer && Boolean(pembayaranManajer?.needs_settlement);
   const [tab, setTab] = useState<OrderTab>("rincian");
   useEffect(() => { setTab("rincian"); }, [id]);
   const [split, setSplit] = useState<Record<string, SplitBukti>>({});
@@ -1137,41 +1135,6 @@ export function PesananDetailAdminPage() {
       return;
     }
     const terbaca = parseNominal(nominalVerif);
-    if (keputusanVerif === "cocok" && settlementManajer) {
-      const proofSplits = proofDestinations.map((tujuan) => {
-        const nominal = parseNominal(split[tujuan.payment_proof_id]?.approved ?? "");
-        return { ...tujuan, approved_nominal: nominal, applied_to_order: nominal };
-      });
-      if (proofSplits.some((bukti) => bukti.approved_nominal === null || bukti.approved_nominal <= 0)) {
-        setGalatVerif("Isi nominal transfer yang terbaca pada setiap bukti.");
-        return;
-      }
-      kunciVerif.current ??= buatIdempotencyKey();
-      setSibukVerif(true);
-      setGalatVerif(null);
-      try {
-        await api.post(`/admin/orders/${id}/verify`, {
-          hasil: "cocok",
-          expected_order_version: data?.versi,
-          proof_splits: proofSplits,
-          catatan: catatanVerif.trim(),
-        }, { idempotencyKey: kunciVerif.current });
-        kunciVerif.current = null;
-        setVerifBuka(false);
-        muatUlang();
-        muatBayar();
-        tampilkan("Pembayaran diverifikasi. Invoice dan surat jalan sedang dibuat.");
-      } catch (err) {
-        setGalatVerif(pesanVerifikasi(err));
-        if (err instanceof ApiClientError && err.status === 409) {
-          muatUlang();
-          muatBayar();
-        }
-      } finally {
-        setSibukVerif(false);
-      }
-      return;
-    }
     if (keputusanVerif === "cocok" && pakaiRincian) {
       if (!bayar) {
         setGalatVerif("Rincian pembayaran belum termuat. Coba lagi.");
@@ -1239,7 +1202,7 @@ export function PesananDetailAdminPage() {
     } finally {
       setSibukVerif(false);
     }
-  }, [id, data?.versi, keputusanVerif, alasanVerif, nominalVerif, catatanVerif, bukti, tujuanBukti, rekeningOrder, rekeningDefaultVerif, pakaiRincian, settlementManajer, bayar, split, muatUlang, muatBayar, muatRekeningOrder, tampilkan]);
+  }, [id, data?.versi, keputusanVerif, alasanVerif, nominalVerif, catatanVerif, bukti, tujuanBukti, rekeningOrder, rekeningDefaultVerif, pakaiRincian, bayar, split, muatUlang, muatBayar, muatRekeningOrder, tampilkan]);
 
   /** Produk yang benar-benar dijual ke cabang pesanan ini (matriks harga cabang). */
   const produkRevisi = useMemo(() => {
@@ -1909,7 +1872,7 @@ export function PesananDetailAdminPage() {
               disabled={
                 sibukVerif ||
                 (keputusanVerif === "cocok" &&
-                  ((pakaiRincian || settlementManajer)
+                  (pakaiRincian
                     ? (bukti?.length ?? 0) > 0 && !semuaTujuanTerpilih
                     : !semuaTujuanTerpilih || (rekeningOrder?.accounts?.length ?? 0) === 0))
               }
@@ -1934,7 +1897,7 @@ export function PesananDetailAdminPage() {
             {rupiah.format(data.total)}
           </strong>
         </div>
-        {(bukti?.length ?? 0) === 0 && (wajibRincian || settlementManajer) ? (
+        {(bukti?.length ?? 0) === 0 && wajibRincian ? (
           <Notice tone="info">Pesanan dibayar dari saldo deposit cabang; tidak ada bukti transfer untuk dipetakan.</Notice>
         ) : (bukti?.length ?? 0) === 0 ? (
           <Notice tone="danger">Pesanan belum mempunyai bukti pembayaran untuk dipetakan.</Notice>
@@ -1981,20 +1944,6 @@ export function PesananDetailAdminPage() {
             </tbody>
           </Table>
         )}
-        {keputusanVerif === "cocok" && settlementManajer ? (
-          <section aria-label="Nominal bukti transfer">
-            {(bukti ?? []).map((b, indeks) => (
-              <Field key={b.id} label={`Nominal transfer · ${b.nama_file}`} htmlFor={`nominal-transfer-${indeks}`}>
-                <Input
-                  id={`nominal-transfer-${indeks}`}
-                  inputMode="numeric"
-                  value={split[b.id]?.approved ?? ""}
-                  onChange={(e) => setSplit((lama) => ({ ...lama, [b.id]: { approved: e.target.value, applied: "" } }))}
-                />
-              </Field>
-            ))}
-          </section>
-        ) : null}
         {keputusanVerif === "cocok" && !manajer && bayar ? (
           pakaiRincian ? (
             <RincianSettlement
@@ -2026,7 +1975,6 @@ export function PesananDetailAdminPage() {
             <option value="perlu_review">Tandai perlu review</option>
           </Select>
         </Field>
-        {!(keputusanVerif === "cocok" && settlementManajer) ? <>
         <Field
           label="Nominal di bukti transfer"
           htmlFor="verif-nominal"
@@ -2050,7 +1998,6 @@ export function PesananDetailAdminPage() {
             {nominalTerbaca === null ? "—" : rupiah.format(selisihVerif)}
           </span>
         </div>
-        </> : null}
         {keputusanVerif === "perlu_review" ? (
           <Field label="Alasan review" htmlFor="verif-alasan">
             <Select id="verif-alasan" value={alasanVerif} onChange={(e) => setAlasanVerif(e.target.value)}>
@@ -2161,7 +2108,7 @@ export function PesananDetailAdminPage() {
                       </Field>
                       <Field label="Harga satuan (Rp)" htmlFor={`${fieldID}-harga`}>
                         <Input id={`${fieldID}-harga`} aria-label={`Harga satuan (Rp) ${b.nama}`}
-                          inputMode="numeric" value={b.harga} disabled={sibukRevisi} readOnly={data.is_sertifikat}
+                          inputMode="numeric" value={b.harga} disabled={sibukRevisi} readOnly={data.is_sertifikat || peran !== "superadmin"}
                           onChange={(e) => ubahBaris(b.kunci, { harga: e.target.value })} />
                       </Field>
                       <Field label="Keterangan (opsional)" htmlFor={`${fieldID}-ket`} className={revisi.itemNote}>

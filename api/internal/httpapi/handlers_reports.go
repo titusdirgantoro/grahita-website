@@ -20,25 +20,27 @@ func reportsUnavailable() error {
 // exportLaporanRequest adalah body POST /api/v1/admin/reports/export:
 // filter yang sama dengan GET (PRD §4.7 AP-REP-02) dalam bentuk JSON.
 type exportLaporanRequest struct {
-	Dari   string   `json:"dari" validate:"omitempty,datetime=2006-01-02"`
-	Sampai string   `json:"sampai" validate:"omitempty,datetime=2006-01-02"`
-	Cabang []string `json:"cabang"`
-	Status string   `json:"status"`
-	Jenis  string   `json:"jenis"`
-	Cnc    *bool    `json:"cnc"`
-	Pi     *bool    `json:"pi"`
+	CategoryID string   `json:"category_id" validate:"omitempty,uuid"`
+	Dari       string   `json:"dari" validate:"omitempty,datetime=2006-01-02"`
+	Sampai     string   `json:"sampai" validate:"omitempty,datetime=2006-01-02"`
+	Cabang     []string `json:"cabang"`
+	Status     string   `json:"status"`
+	Jenis      string   `json:"jenis"`
+	Cnc        *bool    `json:"cnc"`
+	Pi         *bool    `json:"pi"`
 }
 
 // Filter mengubah body menjadi filter domain.
 func (r exportLaporanRequest) Filter() report.Filter {
 	return report.Filter{
-		Dari:   r.Dari,
-		Sampai: r.Sampai,
-		Cabang: r.Cabang,
-		Status: r.Status,
-		Jenis:  r.Jenis,
-		Cnc:    r.Cnc,
-		Pi:     r.Pi,
+		CategoryID: r.CategoryID,
+		Dari:       r.Dari,
+		Sampai:     r.Sampai,
+		Cabang:     r.Cabang,
+		Status:     r.Status,
+		Jenis:      r.Jenis,
+		Cnc:        r.Cnc,
+		Pi:         r.Pi,
 	}
 }
 
@@ -117,11 +119,12 @@ func (a *API) adminReportExportDownload(w http.ResponseWriter, r *http.Request) 
 func filterLaporanQuery(r *http.Request) (report.Filter, error) {
 	q := r.URL.Query()
 	f := report.Filter{
-		Dari:   q.Get("dari"),
-		Sampai: q.Get("sampai"),
-		Cabang: cabangParam(q["cabang"]),
-		Status: q.Get("status"),
-		Jenis:  q.Get("jenis"),
+		CategoryID: q.Get("category_id"),
+		Dari:       q.Get("dari"),
+		Sampai:     q.Get("sampai"),
+		Cabang:     cabangParam(q["cabang"]),
+		Status:     q.Get("status"),
+		Jenis:      q.Get("jenis"),
 	}
 	var err error
 	if f.Cnc, err = boolParam(q.Get("cnc"), "cnc"); err != nil {
@@ -153,4 +156,20 @@ func cabangParam(nilai []string) []string {
 		}
 	}
 	return out
+}
+
+func (a *API) reportLedger(w http.ResponseWriter, r *http.Request) error {
+	if a.d.Reports == nil {
+		return reportsUnavailable()
+	}
+	f, err := filterLaporanQuery(r)
+	if err != nil {
+		return err
+	}
+	page, err := a.d.Reports.Ledger(r.Context(), auth.ActorFrom(r.Context()), f)
+	if err != nil {
+		return mapDomainErr(err)
+	}
+	httpx.OK(w, data(page))
+	return nil
 }

@@ -23,6 +23,7 @@ describe("Reporting admin", () => {
       panggilan.push({ url, method, body: String(init?.body ?? "") });
       if (url.endsWith("/auth/me")) return json({ user: { id: "a1", kind: "admin", role: "superadmin", nama: "Admin", email: "admin@example.test" } });
       if (url.endsWith("/admin/branches")) return json([{ id: "b1", nama: "Bandung" }]);
+      if (url.endsWith("/product-categories")) return json([{ id: "cat-1", nama: "Klasikal" }]);
       if (url.includes("/admin/reports/order-lines")) return json({
         items: [
           { tanggal: "2026-10-27", nomor: "2026-10-001", versi: 0, cabang: "Bandung", line_no: 1, produk: "Bio Magnetik", nama_instansi: "TK A", serial_number: "20261027001", qty: 2, harga_dasar: 90000, produksi: 180000, pi: 10000, express: 2000, bea_spv: 8000, subtotal: 200000, neraca_saldo: 200000, keterangan: "Prioritas", status: "done" },
@@ -42,7 +43,7 @@ describe("Reporting admin", () => {
     const tabel = screen.getByRole("table");
     expect(within(tabel).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual([
       "No", "Tanggal Pemesanan", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs",
-      "Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Neraca Saldo",
+      "Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Akumulasi penjualan",
     ]);
     expect(within(tabel).getByText("20261027001")).toBeDefined();
     expect(within(tabel).getByText("Prioritas")).toBeDefined();
@@ -52,6 +53,7 @@ describe("Reporting admin", () => {
       "Rp180.000", "Rp10.000", "Rp2.000", "Rp8.000", "Rp200.000", "Prioritas", "Rp200.000",
     ]);
     fireEvent.change(screen.getByLabelText("Cabang"), { target: { value: "b1" } });
+    fireEvent.change(screen.getByLabelText("Kategori produk"), { target: { value: "cat-1" } });
     fireEvent.click(screen.getByRole("button", { name: "Terapkan filter" }));
     await waitFor(() => expect(panggilan.some((p) => p.url.includes("cabang=b1"))).toBe(true));
 
@@ -59,6 +61,7 @@ describe("Reporting admin", () => {
     await waitFor(() => expect(panggilan.some((p) => p.method === "POST" && p.url.endsWith("/admin/reports/export"))).toBe(true));
     const ekspor = panggilan.find((p) => p.method === "POST" && p.url.endsWith("/admin/reports/export"));
     expect(JSON.parse(ekspor?.body ?? "{}").cabang).toEqual(["b1"]);
+    expect(JSON.parse(ekspor?.body ?? "{}").category_id).toBe("cat-1");
     fireEvent.click(await screen.findByRole("button", { name: "Unduh Excel" }));
     await waitFor(() => expect(window.open).toHaveBeenCalledWith("https://example.test/laporan.xlsx", "_blank", "noopener,noreferrer"));
   });
@@ -71,6 +74,7 @@ describe("Reporting admin", () => {
       panggilan.push(`${init?.method ?? "GET"} ${url}`);
       if (url.endsWith("/auth/me")) return json({ user: { id: "a1", kind: "admin", role: "superadmin", nama: "Admin", email: "admin@example.test" } });
       if (url.endsWith("/admin/branches")) return json([]);
+      if (url.endsWith("/product-categories")) return json([]);
       if (url.includes("/admin/reports/order-lines")) return json({ items: [], total: 0, total_subtotal: 0, halaman: 1, per_halaman: 25 });
       if (url.endsWith("/admin/reports/export") && init?.method === "POST") {
         return json({ id: "job-antre", status: "queued", jumlah_baris: 0 });
@@ -109,6 +113,7 @@ describe("Reporting admin", () => {
       const url = String(input);
       if (url.endsWith("/auth/me")) return json({ user: { id: "a1", kind: "admin", role: "superadmin", nama: "Admin", email: "admin@example.test" } });
       if (url.endsWith("/admin/branches")) return json([]);
+      if (url.endsWith("/product-categories")) return json([]);
       if (url.includes("/admin/reports/order-lines")) return json({ items: [], total: 0, total_subtotal: 0, halaman: 1, per_halaman: 25 });
       if (url.endsWith("/admin/reports/export") && init?.method === "POST") {
         jumlahPost++;

@@ -134,8 +134,8 @@ export class ApiClient {
   }
 
   /** delete menghapus sumber daya. */
-  delete<T>(path: string, options: RequestOptions = {}): Promise<T> {
-    return this.request<T>("DELETE", path, undefined, options);
+  delete<T>(path: string, { body, ...options }: RequestOptions & { body?: unknown } = {}): Promise<T> {
+    return this.request<T>("DELETE", path, body, options);
   }
 
   private async request<T>(

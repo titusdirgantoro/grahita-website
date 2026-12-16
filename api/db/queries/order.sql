@@ -99,9 +99,9 @@ DELETE FROM order_lines WHERE order_id = $1;
 -- name: InsertOrderLineProduct :exec
 -- subtotal TIDAK diisi: kolomnya GENERATED ALWAYS (qty * harga_satuan + service_fee).
 -- harga_satuan sudah diambil server dari branch_prices cabang sesi.
-INSERT INTO order_lines (order_id, line_no, jenis, product_id, nama_snapshot, nama_instansi, keterangan,
+INSERT INTO order_lines (result_group_id, order_id, line_no, jenis, product_id, nama_snapshot, nama_instansi, keterangan,
                          qty, harga_satuan, harga_dasar, pi_ratio, pi_per_pcs, express_per_pcs, spv_per_pcs, use_express, service_level, service_fee)
-VALUES (sqlc.arg(order_id), sqlc.arg(line_no), 'product', sqlc.arg(product_id),
+VALUES (sqlc.narg(result_group_id)::uuid, sqlc.arg(order_id), sqlc.arg(line_no), 'product', sqlc.arg(product_id),
         sqlc.arg(nama_snapshot), sqlc.arg(nama_instansi), sqlc.arg(keterangan),
         sqlc.arg(qty), sqlc.arg(harga_satuan), sqlc.arg(harga_dasar),
         (sqlc.arg(pi_ratio)::text)::numeric, sqlc.arg(pi_per_pcs),
@@ -117,7 +117,7 @@ INSERT INTO order_lines (order_id, line_no, jenis, product_id, nama_snapshot, qt
 VALUES ($1, $2, 'packaging', NULL, $3, 1, $4, $4);
 
 -- name: ListOrderLines :many
-SELECT id, line_no, jenis::text AS jenis, product_id, nama_snapshot, nama_instansi, keterangan,
+SELECT id, result_group_id, line_no, jenis::text AS jenis, product_id, nama_snapshot, nama_instansi, keterangan,
        qty, harga_satuan,
        CASE WHEN harga_dasar=0 AND harga_satuan>0 AND pi_per_pcs=0 AND express_per_pcs=0 AND spv_per_pcs=0
             THEN harga_satuan ELSE harga_dasar END::bigint AS harga_dasar,

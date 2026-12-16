@@ -69,6 +69,8 @@ const maxPriceBatch = 1000
 
 // Product adalah produk pada katalog (PRD §4.5 AP-KAT-01).
 type Product struct {
+	CategoryID   string `json:"category_id,omitempty"`
+	KeepPrice    bool   `json:"-"`
 	ID           string `json:"id"`
 	Kode         string `json:"kode,omitempty"`
 	Nama         string `json:"nama"`
@@ -240,6 +242,7 @@ func auditSel(branchID string, c *PriceCell, t *TarifSel) map[string]any {
 // ProductFilter adalah penyaring daftar produk admin. Field nil/kosong berarti
 // tidak disaring.
 type ProductFilter struct {
+	CategoryID string
 	// Q mencari pada nama dan kode (ILIKE).
 	Q string
 	// Jenis membatasi ke "reguler" atau "sertifikat".
@@ -255,6 +258,7 @@ type PriceFilter struct {
 
 // NewProduct adalah permintaan pembuatan produk.
 type NewProduct struct {
+	CategoryID   string
 	Kode         string
 	Nama         string
 	Jenis        string
@@ -267,6 +271,7 @@ type NewProduct struct {
 
 // ProductPatch adalah perubahan sebagian produk. Field nil berarti tidak diubah.
 type ProductPatch struct {
+	CategoryID   *string
 	Kode         *string
 	Nama         *string
 	Jenis        *string
@@ -342,7 +347,7 @@ type Repository interface {
 	CreateProduct(ctx context.Context, in Product, rec audit.Entry) (Product, error)
 	UpdateProduct(ctx context.Context, in Product, rec audit.Entry) (Product, error)
 	DeleteProduct(ctx context.Context, id string, rec audit.Entry) error
-	ProductKodeTaken(ctx context.Context, kode, exceptID string) (bool, error)
+	ProductKodeTaken(ctx context.Context, kode, categoryID, exceptID string) (bool, error)
 	ProductUsed(ctx context.Context, id string) (bool, error)
 
 	// Matriks harga per cabang.
@@ -456,7 +461,11 @@ func (s *Service) CreateProduct(ctx context.Context, actor auth.Actor, in NewPro
 	if !actor.Can(auth.CapAdminCatalog) {
 		return Product{}, ErrForbidden
 	}
+	if !actor.Can(auth.CapAdminPricing) && in.HargaDefault != 0 {
+		return Product{}, ErrForbidden
+	}
 	next := normProduct(Product{
+		CategoryID:   in.CategoryID,
 		Kode:         in.Kode,
 		Nama:         in.Nama,
 		Jenis:        in.Jenis,
@@ -471,7 +480,7 @@ func (s *Service) CreateProduct(ctx context.Context, actor auth.Actor, in NewPro
 	if err := validateProduct(next); err != nil {
 		return Product{}, err
 	}
-	if err := s.ensureKodeFree(ctx, next.Kode, ""); err != nil {
+	if err := s.ensureKodeFree(ctx, next.Kode, next.CategoryID, ""); err != nil {
 		return Product{}, err
 	}
 	rec := audit.NewEntry(ctx, actor, audit.EntityProduct, "", audit.ActionCreate, nil, next)
@@ -495,6 +504,16 @@ func (s *Service) UpdateProduct(ctx context.Context, actor auth.Actor, id string
 		return Product{}, err
 	}
 	next := cur
+	if !actor.Can(auth.CapAdminPricing) {
+		if p.HargaDefault != nil && *p.HargaDefault != cur.HargaDefault ||
+			p.Jenis != nil && strings.ToLower(strings.TrimSpace(*p.Jenis)) != cur.Jenis {
+			return Product{}, ErrForbidden
+		}
+		next.KeepPrice = true
+	}
+	if p.CategoryID != nil {
+		next.CategoryID = strings.TrimSpace(*p.CategoryID)
+	}
 	if p.Kode != nil {
 		next.Kode = strings.TrimSpace(*p.Kode)
 	}
@@ -521,8 +540,8 @@ func (s *Service) UpdateProduct(ctx context.Context, actor auth.Actor, id string
 	if err := validateProduct(next); err != nil {
 		return Product{}, err
 	}
-	if next.Kode != cur.Kode {
-		if err := s.ensureKodeFree(ctx, next.Kode, id); err != nil {
+	if next.Kode != cur.Kode || next.CategoryID != cur.CategoryID {
+		if err := s.ensureKodeFree(ctx, next.Kode, next.CategoryID, id); err != nil {
 			return Product{}, err
 		}
 	}
@@ -553,7 +572,7 @@ func (s *Service) UpdateProduct(ctx context.Context, actor auth.Actor, id string
 // sudah dipakai hanya boleh dinonaktifkan (PRD AP-KAT-01, order_lines
 // .product_id ON DELETE RESTRICT).
 func (s *Service) DeleteProduct(ctx context.Context, actor auth.Actor, id string) error {
-	if !actor.Can(auth.CapAdminCatalog) {
+	if !actor.Can(auth.CapAdminPricing) {
 		return ErrForbidden
 	}
 	if id == "" {
@@ -594,7 +613,7 @@ func (s *Service) Prices(ctx context.Context, actor auth.Actor, f PriceFilter) (
 // diabaikan (tidak ada versi/audit berisik); sel yang dikosongkan membuat
 // produk tidak lagi dijual ke cabang itu.
 func (s *Service) SetPrices(ctx context.Context, actor auth.Actor, items []PriceInput) (PriceResult, error) {
-	if !actor.Can(auth.CapAdminCatalog) {
+	if !actor.Can(auth.CapAdminPricing) {
 		return PriceResult{}, ErrForbidden
 	}
 	if len(items) == 0 {
@@ -686,7 +705,7 @@ func (s *Service) SetPrices(ctx context.Context, actor auth.Actor, items []Price
 // memiliki master cabang); service memastikan cabang sumber punya isi dan
 // menyiapkan satu entri audit per cabang tujuan.
 func (s *Service) CopyPrices(ctx context.Context, actor auth.Actor, in CopyInput) (CopyResult, error) {
-	if !actor.Can(auth.CapAdminCatalog) {
+	if !actor.Can(auth.CapAdminPricing) {
 		return CopyResult{}, ErrForbidden
 	}
 	from := strings.TrimSpace(in.FromBranchID)
@@ -758,11 +777,11 @@ func (s *Service) CopyPrices(ctx context.Context, actor auth.Actor, in CopyInput
 
 // ensureKodeFree menolak kode produk yang sudah dipakai produk lain. Kode
 // kosong boleh berulang (kolom kode nullable).
-func (s *Service) ensureKodeFree(ctx context.Context, kode, exceptID string) error {
+func (s *Service) ensureKodeFree(ctx context.Context, kode, categoryID, exceptID string) error {
 	if kode == "" {
 		return nil
 	}
-	taken, err := s.repo.ProductKodeTaken(ctx, kode, exceptID)
+	taken, err := s.repo.ProductKodeTaken(ctx, kode, categoryID, exceptID)
 	if err != nil {
 		return err
 	}
@@ -774,6 +793,7 @@ func (s *Service) ensureKodeFree(ctx context.Context, kode, exceptID string) err
 
 // normProduct menyeragamkan masukan produk.
 func normProduct(p Product) Product {
+	p.CategoryID = strings.TrimSpace(p.CategoryID)
 	p.Kode = strings.TrimSpace(p.Kode)
 	p.Nama = strings.TrimSpace(p.Nama)
 	p.Jenis = strings.ToLower(strings.TrimSpace(p.Jenis))

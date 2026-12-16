@@ -68,6 +68,7 @@ var emailPattern = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
 // registrasi yang berlaku — nilai asli tokennya sendiri tidak pernah
 // dikembalikan dari sini (hanya sekali saat generate).
 type Branch struct {
+	Kode                      string     `json:"kode"`
 	ID                        string     `json:"id"`
 	Nama                      string     `json:"nama"`
 	NamaKepala                string     `json:"nama_kepala"`
@@ -100,6 +101,7 @@ type Filter struct {
 
 // NewBranch adalah permintaan pembuatan cabang.
 type NewBranch struct {
+	Kode              string
 	Nama              string
 	NamaKepala        string
 	Email             string
@@ -118,6 +120,7 @@ type NewBranch struct {
 
 // Patch adalah perubahan sebagian cabang. Field nil berarti tidak diubah.
 type Patch struct {
+	Kode              *string
 	Nama              *string
 	NamaKepala        *string
 	Email             *string
@@ -236,6 +239,7 @@ func (s *Service) Create(ctx context.Context, actor auth.Actor, in NewBranch) (B
 		return Branch{}, ErrForbidden
 	}
 	next := Branch{
+		Kode:              strings.ToUpper(strings.TrimSpace(in.Kode)),
 		Nama:              strings.TrimSpace(in.Nama),
 		NamaKepala:        strings.TrimSpace(in.NamaKepala),
 		Email:             NormalizeEmail(in.Email),
@@ -291,6 +295,9 @@ func (s *Service) Update(ctx context.Context, actor auth.Actor, id string, p Pat
 // menjaga logika domain yang sama tanpa membaca state sebelum transaksi.
 func ApplyPatch(cur Branch, p Patch, hasAccount bool) (Branch, error) {
 	next := cur
+	if p.Kode != nil {
+		next.Kode = strings.ToUpper(strings.TrimSpace(*p.Kode))
+	}
 	identityChanged := (p.NamaKepala != nil && *p.NamaKepala != cur.NamaKepala) ||
 		(p.Email != nil && *p.Email != cur.Email)
 	if p.Nama != nil {
@@ -478,6 +485,9 @@ func (s *Service) ensureEmailFree(ctx context.Context, email, exceptID string) e
 
 // validate memeriksa invarian data cabang yang tidak dijaga database.
 func validate(b Branch) error {
+	if len([]rune(b.Kode)) > 40 {
+		return fmt.Errorf("%w: kode cabang maksimal 40 karakter", ErrInvalidData)
+	}
 	switch {
 	case len([]rune(b.Nama)) < 2:
 		return fmt.Errorf("%w: nama cabang minimal 2 karakter", ErrInvalidData)
@@ -518,6 +528,8 @@ func identityStatus(b Branch, registered bool) string {
 }
 
 // NormalizeEmail menyeragamkan email cabang (huruf kecil, tanpa spasi tepi).
+var ErrKodeTaken = errors.New("kode cabang sudah dipakai")
+
 func NormalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }

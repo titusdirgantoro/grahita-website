@@ -111,7 +111,7 @@ const guide = [
     audience: "Cabang · Manager · Superadmin",
     steps: [
       "Cabang memilih Tempo saat pengiriman dan boleh mengisi Deposit awal. Jika dikosongkan, saldo tidak dipotong otomatis. Periksa Sisa yang masuk Tempo dan plafon sebelum mengirim. Plafon mencakup sisa piutang dan pesanan Tempo yang menunggu persetujuan pada bulan yang sama.",
-      "Manager atau Superadmin memilih Setujui (tempo). Jika masih ada sisa, status menjadi Disetujui dan belum lunas. Jika total sudah tertutup, status menjadi Selesai. Invoice dan Surat Jalan dibuat setelah persetujuan. Periode mengikuti tanggal kirim WIB. Jatuh tempo memakai tanggal bayar yang tersimpan dan bergeser bila persetujuan terlambat.",
+      "Superadmin memilih Setujui (tempo). Jika masih ada sisa, status menjadi Disetujui dan belum lunas. Jika total sudah tertutup, status menjadi Selesai. Invoice dan Surat Jalan dibuat setelah persetujuan. Periode mengikuti tanggal kirim WIB. Jatuh tempo memakai tanggal bayar yang tersimpan dan bergeser bila persetujuan terlambat.",
       "Jika pesanan Transfer atau Deposit masih menunggu verifikasi dan ada sisa, Superadmin dapat memilih Jadikan sisa pembayaran sebagai Tempo. Cocokkan dana dan rekening, isi alasan, lalu periksa sisa yang dialihkan. Periode pengalihan mengikuti tanggal tindakan WIB.",
       "Cabang membuka Tagihan untuk memeriksa jatuh tempo dan Surat Tagihan bulanan. Pelunasan dengan Deposit saja dicatat langsung, termasuk pembayaran sebagian. Transfer memerlukan bukti dan verifikasi. Pada Deposit + Transfer, bagian Deposit dicadangkan selama bukti diperiksa.",
       "Admin memverifikasi bukti di Tagihan cabang. Sistem mengalokasikan pembayaran mulai dari invoice terlama. Jika bukti ditolak atau Deposit tidak habis terpakai, sisa cadangan kembali ke saldo. Kelebihan transfer masuk Deposit setelah verifikasi Superadmin.",
@@ -160,10 +160,10 @@ const guide = [
   {
     id: "pengaturan-awal",
     title: "10. Siapkan cabang untuk pertama kali",
-    audience: "Superadmin · Manager untuk matriks harga",
+    audience: "Superadmin · Manager dapat melihat matriks harga",
     steps: [
       "Superadmin mengaktifkan rekening di menu Rekening bank. Di Cabang, buka kartu cabang, pilih Kelola rekening tujuan, centang rekening yang boleh dipakai, lalu klik Simpan assignment. Buka kembali daftar untuk memeriksa status Efektif. Tanpa rekening efektif, instruksi transfer dan unggah bukti cabang diblokir.",
-      "Manager atau Superadmin menetapkan harga di Katalog product → Matriks harga. Klik sel pada perpotongan produk dan cabang. Isi HJM, PI, dan SPV, periksa Tarif per item, lalu simpan. Pastikan produk aktif dan selnya berisi tarif agar produk tersedia di katalog cabang. Sertifikat memakai harga Rp0.",
+      "Superadmin menetapkan harga di Katalog product → Matriks harga. Klik sel pada perpotongan produk dan cabang. Isi HJM, PI, dan SPV, periksa Tarif per item, lalu simpan. Pastikan produk aktif dan selnya berisi tarif agar produk tersedia di katalog cabang. Sertifikat memakai harga Rp0.",
       "Untuk membuat token registrasi, Superadmin menyimpan cabang aktif dengan nama kepala cabang dan email yang benar. Buka Detail cabang → Akun & token registrasi → Buat token. Salin token sebelum menutup dialog dan kirim lewat jalur resmi. Cabang menggunakan token sekali sebelum kedaluwarsa. Membuat token baru membatalkan token sebelumnya.",
       "Superadmin mengundang admin lewat User management → User admin → Undang admin. Isi nama dan email, pilih Role, atur penerima salinan invoice atau Surat Jalan, lalu klik Kirim undangan. Penerima membuka tautan di email untuk membuat kata sandi.",
     ],

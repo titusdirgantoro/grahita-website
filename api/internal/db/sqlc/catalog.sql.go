@@ -54,22 +54,25 @@ func (q *Queries) CreatePrimaryVariant(ctx context.Context, id string) (string, 
 }
 
 const createProduct = `-- name: CreateProduct :one
-INSERT INTO products (kode, nama, jenis, deskripsi, harga_default, urutan, is_active)
+INSERT INTO products (category_id, kode, category_code, nama, jenis, deskripsi, harga_default, urutan, is_active)
 VALUES (
-    $1,
-    $2,
-    $3::product_kind,
+    $1::uuid,
+    CASE WHEN $1::uuid IS NULL THEN $2::text END,
+    CASE WHEN $1::uuid IS NOT NULL THEN $2::text END,
+    $3,
+    $4::product_kind,
 
-    $4,
     $5,
     $6,
-    $7
+    $7,
+    $8
 )
-RETURNING id, kode, nama, jenis::text AS jenis,
+RETURNING id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
           COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
 `
 
 type CreateProductParams struct {
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Kode         pgtype.Text `json:"kode"`
 	Nama         string      `json:"nama"`
 	Jenis        ProductKind `json:"jenis"`
@@ -81,7 +84,8 @@ type CreateProductParams struct {
 
 type CreateProductRow struct {
 	ID           string      `json:"id"`
-	Kode         pgtype.Text `json:"kode"`
+	Kode         string      `json:"kode"`
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Nama         string      `json:"nama"`
 	Jenis        string      `json:"jenis"`
 	Deskripsi    string      `json:"deskripsi"`
@@ -92,6 +96,7 @@ type CreateProductRow struct {
 
 func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (CreateProductRow, error) {
 	row := q.db.QueryRow(ctx, createProduct,
+		arg.CategoryID,
 		arg.Kode,
 		arg.Nama,
 		arg.Jenis,
@@ -104,6 +109,7 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (C
 	err := row.Scan(
 		&i.ID,
 		&i.Kode,
+		&i.CategoryID,
 		&i.Nama,
 		&i.Jenis,
 		&i.Deskripsi,
@@ -150,7 +156,7 @@ func (q *Queries) DeleteProduct(ctx context.Context, id string) error {
 }
 
 const getProductForAdmin = `-- name: GetProductForAdmin :one
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  WHERE id = $1
@@ -158,7 +164,8 @@ SELECT id, kode, nama, jenis::text AS jenis,
 
 type GetProductForAdminRow struct {
 	ID           string      `json:"id"`
-	Kode         pgtype.Text `json:"kode"`
+	Kode         string      `json:"kode"`
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Nama         string      `json:"nama"`
 	Jenis        string      `json:"jenis"`
 	Deskripsi    string      `json:"deskripsi"`
@@ -173,6 +180,7 @@ func (q *Queries) GetProductForAdmin(ctx context.Context, id string) (GetProduct
 	err := row.Scan(
 		&i.ID,
 		&i.Kode,
+		&i.CategoryID,
 		&i.Nama,
 		&i.Jenis,
 		&i.Deskripsi,
@@ -245,7 +253,7 @@ func (q *Queries) InsertManualTariffVersion(ctx context.Context, arg InsertManua
 }
 
 const listActiveProducts = `-- name: ListActiveProducts :many
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  WHERE is_active
@@ -254,7 +262,8 @@ SELECT id, kode, nama, jenis::text AS jenis,
 
 type ListActiveProductsRow struct {
 	ID           string      `json:"id"`
-	Kode         pgtype.Text `json:"kode"`
+	Kode         string      `json:"kode"`
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Nama         string      `json:"nama"`
 	Jenis        string      `json:"jenis"`
 	Deskripsi    string      `json:"deskripsi"`
@@ -275,6 +284,7 @@ func (q *Queries) ListActiveProducts(ctx context.Context) ([]ListActiveProductsR
 		if err := rows.Scan(
 			&i.ID,
 			&i.Kode,
+			&i.CategoryID,
 			&i.Nama,
 			&i.Jenis,
 			&i.Deskripsi,
@@ -372,7 +382,7 @@ func (q *Queries) ListBranchPrices(ctx context.Context, arg ListBranchPricesPara
 const listProducts = `-- name: ListProducts :many
 
 
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  ORDER BY urutan, nama
@@ -380,7 +390,8 @@ SELECT id, kode, nama, jenis::text AS jenis,
 
 type ListProductsRow struct {
 	ID           string      `json:"id"`
-	Kode         pgtype.Text `json:"kode"`
+	Kode         string      `json:"kode"`
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Nama         string      `json:"nama"`
 	Jenis        string      `json:"jenis"`
 	Deskripsi    string      `json:"deskripsi"`
@@ -406,6 +417,7 @@ func (q *Queries) ListProducts(ctx context.Context) ([]ListProductsRow, error) {
 		if err := rows.Scan(
 			&i.ID,
 			&i.Kode,
+			&i.CategoryID,
 			&i.Nama,
 			&i.Jenis,
 			&i.Deskripsi,
@@ -425,26 +437,29 @@ func (q *Queries) ListProducts(ctx context.Context) ([]ListProductsRow, error) {
 
 const listProductsForAdmin = `-- name: ListProductsForAdmin :many
 
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  WHERE ($1::text IS NULL
         OR nama ILIKE $1::text
-        OR COALESCE(kode, '') ILIKE $1::text)
+        OR (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END) ILIKE $1::text)
    AND ($2::product_kind IS NULL OR jenis = $2::product_kind)
    AND ($3::boolean IS NULL OR is_active = $3::boolean)
+   AND ($4::uuid IS NULL OR category_id = $4::uuid)
  ORDER BY urutan, nama
 `
 
 type ListProductsForAdminParams struct {
-	Q     pgtype.Text     `json:"q"`
-	Jenis NullProductKind `json:"jenis"`
-	Aktif pgtype.Bool     `json:"aktif"`
+	Q                pgtype.Text     `json:"q"`
+	Jenis            NullProductKind `json:"jenis"`
+	Aktif            pgtype.Bool     `json:"aktif"`
+	FilterCategoryID pgtype.UUID     `json:"filter_category_id"`
 }
 
 type ListProductsForAdminRow struct {
 	ID           string      `json:"id"`
-	Kode         pgtype.Text `json:"kode"`
+	Kode         string      `json:"kode"`
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Nama         string      `json:"nama"`
 	Jenis        string      `json:"jenis"`
 	Deskripsi    string      `json:"deskripsi"`
@@ -458,7 +473,12 @@ type ListProductsForAdminRow struct {
 // bisa diaktifkan kembali. Filter opsional: q (pola ILIKE nama/kode, sudah
 // berbentuk '%kata%'), jenis, aktif.
 func (q *Queries) ListProductsForAdmin(ctx context.Context, arg ListProductsForAdminParams) ([]ListProductsForAdminRow, error) {
-	rows, err := q.db.Query(ctx, listProductsForAdmin, arg.Q, arg.Jenis, arg.Aktif)
+	rows, err := q.db.Query(ctx, listProductsForAdmin,
+		arg.Q,
+		arg.Jenis,
+		arg.Aktif,
+		arg.FilterCategoryID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -469,6 +489,7 @@ func (q *Queries) ListProductsForAdmin(ctx context.Context, arg ListProductsForA
 		if err := rows.Scan(
 			&i.ID,
 			&i.Kode,
+			&i.CategoryID,
 			&i.Nama,
 			&i.Jenis,
 			&i.Deskripsi,
@@ -590,6 +611,7 @@ func (q *Queries) PrimaryVariantOfProduct(ctx context.Context, productID string)
 
 const productHasHistory = `-- name: ProductHasHistory :one
 SELECT (EXISTS (SELECT 1 FROM order_lines ol WHERE ol.product_id = $1::uuid)
+     OR EXISTS (SELECT 1 FROM result_groups rg WHERE rg.product_id = $1::uuid)
      OR EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = $1::uuid))::boolean
 `
 
@@ -606,20 +628,23 @@ func (q *Queries) ProductHasHistory(ctx context.Context, productID string) (bool
 const productKodeTaken = `-- name: ProductKodeTaken :one
 SELECT EXISTS (
     SELECT 1 FROM products
-     WHERE kode = $1
-       AND ($2::uuid IS NULL OR id <> $2::uuid)
+     WHERE CASE WHEN $1::uuid IS NULL THEN kode = $2::text
+                ELSE category_id = $1::uuid
+                 AND upper(btrim(category_code)) = upper(btrim($2::text)) END
+       AND ($3::uuid IS NULL OR id <> $3::uuid)
 )::boolean
 `
 
 type ProductKodeTakenParams struct {
-	Kode     pgtype.Text `json:"kode"`
-	ExceptID pgtype.UUID `json:"except_id"`
+	CategoryID pgtype.UUID `json:"category_id"`
+	Kode       string      `json:"kode"`
+	ExceptID   pgtype.UUID `json:"except_id"`
 }
 
 // Kode produk unik (NULL boleh berulang). except_id dipakai saat mengubah
 // produk itu sendiri.
 func (q *Queries) ProductKodeTaken(ctx context.Context, arg ProductKodeTakenParams) (bool, error) {
-	row := q.db.QueryRow(ctx, productKodeTaken, arg.Kode, arg.ExceptID)
+	row := q.db.QueryRow(ctx, productKodeTaken, arg.CategoryID, arg.Kode, arg.ExceptID)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -636,25 +661,29 @@ func (q *Queries) SupersedeTariffVersion(ctx context.Context, id string) error {
 
 const updateProduct = `-- name: UpdateProduct :one
 UPDATE products
-   SET kode          = $1,
-       nama          = $2,
-       jenis         = $3::product_kind,
+   SET category_id   = $1::uuid,
+       kode          = CASE WHEN $1::uuid IS NULL THEN $2::text ELSE kode END,
+       category_code = CASE WHEN $1::uuid IS NOT NULL THEN $2::text END,
+       nama          = $3,
+       jenis         = $4::product_kind,
 
-       deskripsi     = $4,
-       harga_default = $5,
-       urutan        = $6,
-       is_active     = $7,
+       deskripsi     = $5,
+       harga_default = CASE WHEN $6::boolean THEN harga_default ELSE $7::bigint END,
+       urutan        = $8,
+       is_active     = $9,
        updated_at    = now()
- WHERE id = $8
-RETURNING id, kode, nama, jenis::text AS jenis,
+ WHERE id = $10
+RETURNING id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
           COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
 `
 
 type UpdateProductParams struct {
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Kode         pgtype.Text `json:"kode"`
 	Nama         string      `json:"nama"`
 	Jenis        ProductKind `json:"jenis"`
 	Deskripsi    pgtype.Text `json:"deskripsi"`
+	KeepPrice    bool        `json:"keep_price"`
 	HargaDefault int64       `json:"harga_default"`
 	Urutan       int32       `json:"urutan"`
 	IsActive     bool        `json:"is_active"`
@@ -663,7 +692,8 @@ type UpdateProductParams struct {
 
 type UpdateProductRow struct {
 	ID           string      `json:"id"`
-	Kode         pgtype.Text `json:"kode"`
+	Kode         string      `json:"kode"`
+	CategoryID   pgtype.UUID `json:"category_id"`
 	Nama         string      `json:"nama"`
 	Jenis        string      `json:"jenis"`
 	Deskripsi    string      `json:"deskripsi"`
@@ -676,10 +706,12 @@ type UpdateProductRow struct {
 // dipakai sebagai nilai awal saat mengisi matriks harga.
 func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (UpdateProductRow, error) {
 	row := q.db.QueryRow(ctx, updateProduct,
+		arg.CategoryID,
 		arg.Kode,
 		arg.Nama,
 		arg.Jenis,
 		arg.Deskripsi,
+		arg.KeepPrice,
 		arg.HargaDefault,
 		arg.Urutan,
 		arg.IsActive,
@@ -689,6 +721,7 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (U
 	err := row.Scan(
 		&i.ID,
 		&i.Kode,
+		&i.CategoryID,
 		&i.Nama,
 		&i.Jenis,
 		&i.Deskripsi,

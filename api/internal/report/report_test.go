@@ -109,12 +109,12 @@ func TestPerHalamanDibatasi(t *testing.T) {
 	}
 }
 
-func TestReportingMenolakManagerDanAktorAnonim(t *testing.T) {
+func TestReportingMenolakAktorAnonim(t *testing.T) {
 	repo := NewMemory()
 	svc := NewService(repo, storage.NewMemory("/files"))
 	ctx := context.Background()
 
-	for _, aktor := range []auth.Actor{aktorManager(), auth.Anonymous()} {
+	for _, aktor := range []auth.Actor{auth.Anonymous()} {
 		if _, err := svc.List(ctx, aktor, Filter{}); !errors.Is(err, ErrForbidden) {
 			t.Errorf("list oleh %s harus ErrForbidden, dapat %v", aktor.Role, err)
 		}
@@ -431,7 +431,7 @@ func TestIsiBerkasXLSXSesuaiKontrak(t *testing.T) {
 	}
 	cocokJudul := []string{
 		"No", "Tanggal Pemesanan", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs",
-		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Neraca Saldo",
+		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Akumulasi Penjualan",
 	}
 	if len(baris) == 0 || len(baris[0]) != len(cocokJudul) {
 		t.Fatalf("header tidak sesuai: %v", baris)

@@ -114,6 +114,9 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      PUSH_VAPID_PUBLIC_KEY: ${PUSH_VAPID_PUBLIC_KEY:-}
+      PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
+      PUSH_VAPID_CONTACT: ${PUSH_VAPID_CONTACT:-}
       APP_ENV: ${APP_ENV:-local}
       HTTP_ADDR: ":8080"
       DATABASE_URL: postgres://${POSTGRES_USER:-grahita}:${POSTGRES_PASSWORD:-grahita}@postgres:5432/${POSTGRES_DB:-grahita}?sslmode=disable
@@ -171,6 +174,9 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      CUSTOMER_HOST: ${CUSTOMER_HOST:-grahita-branch.tiusapp.com}
+      ADMIN_HOST: ${ADMIN_HOST:-grahita-admin.tiusapp.com}
+      PUBLIC_SCHEME: ${PUBLIC_SCHEME:-https}
       APP_ENV: ${APP_ENV:-local}
       DATABASE_URL: postgres://${POSTGRES_USER:-grahita}:${POSTGRES_PASSWORD:-grahita}@postgres:5432/${POSTGRES_DB:-grahita}?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-debug}
@@ -188,6 +194,9 @@ services:
       S3_USE_PATH_STYLE: "true"
       WORKER_INTERVAL: ${WORKER_INTERVAL:-15s}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+      PUSH_VAPID_PUBLIC_KEY: ${PUSH_VAPID_PUBLIC_KEY:-}
+      PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
+      PUSH_VAPID_CONTACT: ${PUSH_VAPID_CONTACT:-}
       SMTP_TIMEOUT: ${SMTP_TIMEOUT:-30s}
       # Di lokal outbox dipindai lebih sering supaya email Mailpit cepat muncul.
       OUTBOX_INTERVAL: ${OUTBOX_INTERVAL:-10s}

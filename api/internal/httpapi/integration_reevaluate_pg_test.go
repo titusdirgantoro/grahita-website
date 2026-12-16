@@ -152,7 +152,7 @@ func TestPGReevaluateDestinationEksplisitIdempotenDanGuard(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cookies, csrf := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookies, csrf := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	url := f.srv.URL + "/api/v1/admin/orders/" + orderID + "/verification/reevaluate-destination"
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost, url, `{}`, cookies, csrf)
 	if status != http.StatusAccepted {

@@ -34,6 +34,15 @@ describe("Halaman publik admin dari dokumen referensi", () => {
     expect(router.state.location.pathname).toBe("/masuk");
   });
 
+  it("meneruskan ID hasil dari tautan email ke halaman masuk", async () => {
+    guest();
+    const id = "11111111-1111-4111-8111-111111111111";
+    const { router } = open(`/hasil?id=${id}`);
+    expect(await screen.findByText("Masuk ke admin portal")).toBeDefined();
+    expect(router.state.location.pathname).toBe("/masuk");
+    expect(router.state.location.search).toMatchObject({ hasil: id });
+  });
+
   it("memvalidasi isian dan mempertahankan kontrol tampilkan password serta tautan pemulihan", async () => {
     guest(); open("/masuk");
     await screen.findByText("Masuk ke admin portal");

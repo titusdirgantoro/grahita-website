@@ -39,7 +39,7 @@ var kolomLaporan = []struct {
 	{"Bea SPV", 15},
 	{"Total Tagihan", 16},
 	{"Ket", 28},
-	{"Neraca Saldo", 20},
+	{"Akumulasi Penjualan", 20},
 }
 
 // kolomRekap adalah urutan kolom sheet rekap bulanan per cabang (AP-REP-05).
@@ -374,6 +374,9 @@ func (s *Service) tulisXLSX(ctx context.Context, q Query) (hasilXLSX, error) {
 		q.SetelahLineNo = terakhir.LineNo
 	}
 
+	if err := s.writeLedger(ctx, p.f, q); err != nil {
+		return hasilXLSX{}, fmt.Errorf("tulis saldo dan mutasi: %w", err)
+	}
 	rekap, err := p.Selesai()
 	if err != nil {
 		return hasilXLSX{}, err

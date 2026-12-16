@@ -64,10 +64,11 @@ function stubFetch(tambahan?: (url: string, init?: RequestInit) => Response | un
       if (input.endsWith("/auth/me")) {
         return json({
           data: {
-            user: { id: "a1", kind: "admin", role: "manager", nama: "Budi Santoso", email: "budi@example.test" },
+            user: { id: "a1", kind: "admin", role: "superadmin", nama: "Rina Kartika", email: "rina@example.test" },
           },
         });
       }
+      if (input.endsWith("/product-categories")) return json({ data: [] });
       if (input.includes("/admin/products") && (init?.method ?? "GET") === "GET") {
         return json({ data: PRODUK });
       }
@@ -117,7 +118,7 @@ describe("Admin Portal — /katalog (F1-08)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Tambah produk/ }));
     fireEvent.change(await screen.findByLabelText("Nama produk"), { target: { value: "Produk Baru" } });
-    fireEvent.change(screen.getByLabelText("Kode"), { target: { value: "P-99" } });
+    fireEvent.change(screen.getByLabelText("Kode produk"), { target: { value: "P-99" } });
     fireEvent.change(screen.getByLabelText("Harga default"), { target: { value: "12500" } });
     fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
 

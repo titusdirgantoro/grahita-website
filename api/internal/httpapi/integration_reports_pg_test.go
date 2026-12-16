@@ -464,13 +464,17 @@ func TestPGReportLaporanOrderLine(t *testing.T) {
 		{http.MethodGet, "/admin/reports/export/00000000-0000-4000-8000-000000000001", ""},
 		{http.MethodGet, "/admin/reports/export/00000000-0000-4000-8000-000000000001/download", ""},
 	}
-	mgrCookies, mgrCsrf := pgLogin(t, l.srv, "budi@example.test", "rahasia123")
+	mgrCookies, _ := pgLogin(t, l.srv, "budi@example.test", "rahasia123")
+	if status, reply, _ := apiReq(t, http.DefaultClient, http.MethodGet,
+		l.srv.URL+"/api/v1/admin/reports/order-lines", "", mgrCookies, ""); status != http.StatusOK {
+		t.Fatalf("Manager harus bisa membaca Neraca Reporting: %d %v", status, reply)
+	}
 	userCookies, userCsrf := pgLogin(t, l.srv, "a@example.test", "rahasia123")
 	for _, aktor := range []struct {
 		nama    string
 		cookies []*http.Cookie
 		csrf    string
-	}{{"manager", mgrCookies, mgrCsrf}, {"cabang", userCookies, userCsrf}} {
+	}{{"cabang", userCookies, userCsrf}} {
 		for _, e := range akhir {
 			status, body, _ := apiReq(t, http.DefaultClient, e.method,
 				l.srv.URL+"/api/v1"+e.path, e.body, aktor.cookies, aktor.csrf)
@@ -591,7 +595,7 @@ func TestPGReportLaporanOrderLine(t *testing.T) {
 	}
 	headerEkspor := []string{
 		"No", "Tanggal Pemesanan", "Serial Number", "Nama Instansi", "Cabang", "Jml Pcs", "Produk", "Harga/Pcs",
-		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Neraca Saldo",
+		"Produksi", "PI", "Expres", "Bea SPV", "Total Tagihan", "Ket", "Akumulasi Penjualan",
 	}
 	if len(barisEkspor[0]) != len(headerEkspor) {
 		t.Fatalf("jumlah kolom ekspor harus %d, dapat %d: %v", len(headerEkspor), len(barisEkspor[0]), barisEkspor[0])

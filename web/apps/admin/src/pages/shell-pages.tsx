@@ -14,6 +14,7 @@ import {
   Logo,
   Notice,
   PageHead,
+  PushPreferences,
   labelPeran,
 } from "@grahita/ui";
 
@@ -22,6 +23,7 @@ import styles from "./admin-pages.module.css";
 
 export interface Cabang {
   id: string;
+  kode?: string;
   nama: string;
   nama_kepala: string;
   jabatan_kepala?: string;
@@ -164,6 +166,7 @@ export function ProfilAdminPage() {
             }}
           />
         </Card>
+        <PushPreferences api={api} />
       </div>
     </>
   );

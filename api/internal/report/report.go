@@ -105,6 +105,7 @@ var (
 // Filter adalah filter laporan dari klien (query string atau body JSON).
 // Tanggal berbentuk YYYY-MM-DD; Cabang menerima banyak id.
 type Filter struct {
+	CategoryID string   `json:"category_id,omitempty"`
 	Dari       string   `json:"dari,omitempty"`
 	Sampai     string   `json:"sampai,omitempty"`
 	Cabang     []string `json:"cabang,omitempty"`
@@ -118,6 +119,7 @@ type Filter struct {
 
 // Query adalah filter yang sudah dinormalkan dan siap dieksekusi repository.
 type Query struct {
+	CategoryID     string
 	Dari           *time.Time
 	Sampai         *time.Time
 	Cabang         []string
@@ -512,14 +514,18 @@ func (s *Service) storageSiap(ctx context.Context) error {
 // diminta Superadmin (tidak pernah dibaca ulang dari klien saat unduh).
 func (s *Service) query(f Filter) (Filter, Query, error) {
 	norm := Filter{
-		Cabang: normCabang(f.Cabang),
-		Status: strings.ToLower(strings.TrimSpace(f.Status)),
-		Jenis:  strings.ToLower(strings.TrimSpace(f.Jenis)),
-		Cnc:    f.Cnc,
-		Pi:     f.Pi,
+		CategoryID: strings.TrimSpace(f.CategoryID),
+		Cabang:     normCabang(f.Cabang),
+		Status:     strings.ToLower(strings.TrimSpace(f.Status)),
+		Jenis:      strings.ToLower(strings.TrimSpace(f.Jenis)),
+		Cnc:        f.Cnc,
+		Pi:         f.Pi,
 	}
 	if err := normCabangID(norm.Cabang); err != nil {
 		return Filter{}, Query{}, err
+	}
+	if norm.CategoryID != "" && !uuidRe.MatchString(norm.CategoryID) {
+		return Filter{}, Query{}, fmt.Errorf("%w: kategori produk tidak valid", ErrFilterInvalid)
 	}
 	switch norm.Status {
 	case "", "semua":
@@ -572,15 +578,16 @@ func (s *Service) query(f Filter) (Filter, Query, error) {
 	}
 
 	q := Query{
-		Dari:    dari,
-		Sampai:  sampai,
-		Cabang:  norm.Cabang,
-		Status:  norm.Status,
-		Jenis:   norm.Jenis,
-		IsCNC:   f.Cnc,
-		PajakIn: f.Pi,
-		Batch:   per,
-		Offset:  (halaman - 1) * per,
+		CategoryID: norm.CategoryID,
+		Dari:       dari,
+		Sampai:     sampai,
+		Cabang:     norm.Cabang,
+		Status:     norm.Status,
+		Jenis:      norm.Jenis,
+		IsCNC:      f.Cnc,
+		PajakIn:    f.Pi,
+		Batch:      per,
+		Offset:     (halaman - 1) * per,
 	}
 	return norm, q, nil
 }
@@ -626,14 +633,15 @@ func queryDariFilter(f Filter, batch int) (Query, error) {
 		return Query{}, err
 	}
 	return Query{
-		Dari:    dari,
-		Sampai:  sampai,
-		Cabang:  f.Cabang,
-		Status:  f.Status,
-		Jenis:   f.Jenis,
-		IsCNC:   f.Cnc,
-		PajakIn: f.Pi,
-		Batch:   batch,
+		CategoryID: f.CategoryID,
+		Dari:       dari,
+		Sampai:     sampai,
+		Cabang:     f.Cabang,
+		Status:     f.Status,
+		Jenis:      f.Jenis,
+		IsCNC:      f.Cnc,
+		PajakIn:    f.Pi,
+		Batch:      batch,
 	}, nil
 }
 

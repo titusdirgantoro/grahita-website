@@ -98,3 +98,9 @@ export { CustomerShell, type CustomerShellProps, type CustomerShellAccount } fro
 export { AdminShell, type AdminShellProps, type AdminShellAccount } from "./shell/AdminShell";
 
 export { Reporting } from "./reporting/Reporting";
+
+export {
+  ResultFiles, ResultPagination, ResultRows,
+  type ProductCategory, type ResultGroup, type ResultFile,
+} from "./results/Results";
+export { PushPreferences, RestorePush } from "./push/PushPreferences";

@@ -212,7 +212,7 @@ function stubPesanan(opsi?: {
 
       if (url.endsWith("/auth/me")) {
         return json({
-          data: { user: { id: "a1", kind: "admin", role: opsi?.role ?? "manager", nama: "Budi", email: "budi@example.test" } },
+          data: { user: { id: "a1", kind: "admin", role: opsi?.role ?? "superadmin", nama: "Rina", email: "rina@example.test" } },
         });
       }
       if (init?.method === "POST") {
@@ -769,27 +769,12 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
     });
   });
 
-  it("Manager mengirim nominal bukti tanpa nominal atau ID alokasi Deposit", async () => {
-    const { posts } = stubPesanan({ pembayaran: { deposit_approved: false, needs_settlement: true } });
+  it("Manager tidak bisa memverifikasi pembayaran pesanan", async () => {
+    const { posts } = stubPesanan({ role: "manager", pembayaran: { deposit_approved: false, needs_settlement: true } });
     render(<RouterProvider router={buatRouter(`/pesanan/${DETAIL_ID}`)} />);
     await screen.findByText("Bio Magnetik");
-    fireEvent.click(screen.getByRole("button", { name: "Verifikasi" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(dialog.querySelector('[data-uji="rincian-settlement"]')).toBeNull();
-    const nominal = await within(dialog).findByLabelText(/Nominal transfer/);
-    fireEvent.change(nominal, { target: { value: "150000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Setujui & selesaikan" }));
-    await waitFor(() => expect(posts.some((p) => p.url === URL_VERIFY)).toBe(true));
-    const kirim = posts.find((p) => p.url === URL_VERIFY);
-    expect(kirim?.body).toMatchObject({
-      hasil: "cocok",
-      expected_order_version: 0,
-      proof_splits: [
-        { payment_proof_id: "p1", bank_account_id: "ba-1", approved_nominal: 150000, applied_to_order: 150000 },
-      ],
-    });
-    expect(kirim?.body).not.toHaveProperty("deposit_allocation_ids");
-    expect(kirim?.headers["Idempotency-Key"]).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Verifikasi" })).toBeNull();
+    expect(posts.some((p) => p.url === URL_VERIFY)).toBe(false);
   });
 
   it("Superadmin dapat memisahkan lebih bayar ke saldo Deposit", async () => {
@@ -833,6 +818,7 @@ describe("Verifikasi pembayaran manual admin (F1-18, PRD §4.2 AP-ORD-07)", () =
 
   it("Manager hanya melihat status Deposit disetujui untuk pembayaran yang selesai", async () => {
     stubPesanan({
+      role: "manager",
       detail: { ...DETAIL_UJI, status: "done", verif_status: "cocok" },
       pembayaran: { deposit_approved: true, needs_settlement: false },
     });
@@ -1246,6 +1232,7 @@ describe("Revisi invoice pesanan Done (F2-25, PRD §4.3 AP-REV-01..05)", () => {
 
   it("403 (Manager saat manager_boleh_revisi nonaktif) dijelaskan; tidak berujung sukses", async () => {
     const { posts } = stubPesanan({
+      role: "manager",
       detail: DETAIL_DONE_UJI,
       revise: [
         {

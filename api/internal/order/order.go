@@ -142,6 +142,7 @@ const TanggalLayout = "2006-01-02"
 // Jenis "packaging" dipakai untuk baris biaya packaging pesanan Sertifikat:
 // qty 1, tanpa product_id, dan tanpa serial number (PRD CP-SER-02).
 type Line struct {
+	ResultID     string `json:"result_id,omitempty"`
 	LineNo       int    `json:"line_no"`
 	Jenis        string `json:"jenis"`
 	ProductID    string `json:"product_id,omitempty"`
@@ -201,6 +202,7 @@ type Order struct {
 // LineInput adalah satu baris yang dikirim editor.
 // Harga satuan, subtotal, dan total tidak pernah diterima dari klien.
 type LineInput struct {
+	ResultID     string
 	ProductID    string
 	Qty          int
 	NamaInstansi string
@@ -266,12 +268,13 @@ type Repository interface {
 
 // Service adalah logika bisnis pesanan cabang.
 type Service struct {
-	repo  Repository
-	cat   Catalog
-	cfg   Config
-	flags BranchFlags
-	banks PaymentAccountSource
-	clk   clock.Clock
+	repo    Repository
+	results ResultSource
+	cat     Catalog
+	cfg     Config
+	flags   BranchFlags
+	banks   PaymentAccountSource
+	clk     clock.Clock
 	// ai membaca setelan AI (PRD §4.9). Boleh nil: tanpa sumber setelan,
 	// submit tidak pernah menitipkan pekerjaan pembacaan bukti (F2-26).
 	ai AISettingsSource
@@ -336,6 +339,10 @@ func (s *Service) CreateDraft(ctx context.Context, actor auth.Actor, in DraftInp
 	if err != nil {
 		return Order{}, err
 	}
+	in.Lines, err = s.resolveResults(ctx, branchID, "", in.Lines, false)
+	if err != nil {
+		return Order{}, err
+	}
 	catatan, lines, err := s.buildLines(ctx, branchID, in)
 	if err != nil {
 		return Order{}, err
@@ -362,6 +369,17 @@ func (s *Service) UpdateDraft(ctx context.Context, actor auth.Actor, id string, 
 	// branchID dipakai lagi di klausa WHERE repository supaya status draft
 	// diperiksa ulang di database.
 	branchID, err := branchActor(actor)
+	if err != nil {
+		return Order{}, err
+	}
+	legacy := false
+	for _, line := range cur.Lines {
+		if line.Jenis == JenisProduct && line.ResultID == "" {
+			legacy = true
+			break
+		}
+	}
+	in.Lines, err = s.resolveResults(ctx, branchID, cur.ID, in.Lines, legacy)
 	if err != nil {
 		return Order{}, err
 	}
@@ -499,6 +517,7 @@ func (s *Service) buildLines(ctx context.Context, branchID string, in DraftInput
 		}
 		lines = append(lines, Line{
 			LineNo:       i + 1,
+			ResultID:     baris.ResultID,
 			Jenis:        JenisProduct,
 			ProductID:    pid,
 			Nama:         p.Nama,

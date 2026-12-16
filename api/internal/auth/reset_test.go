@@ -408,8 +408,8 @@ func TestMatriksOtorisasiRekeningDanReporting(t *testing.T) {
 	manager := Actor{UserID: "a1", Kind: KindAdmin, Role: RoleManager}
 	superadmin := Actor{UserID: "a2", Kind: KindAdmin, Role: RoleSuperadmin}
 
-	// Manager dilarang bank/report/settings/admin user (PRD §2.1).
-	for _, cap := range []Capability{CapAdminBank, CapAdminReports, CapAdminSettings, CapAdminUsersAdmin} {
+	// Manager dilarang bank/harga/settings/admin user (PRD §2.1).
+	for _, cap := range []Capability{CapAdminBank, CapAdminPricing, CapAdminSettings, CapAdminUsersAdmin} {
 		if manager.Can(cap) {
 			t.Errorf("manager tidak boleh punya kapabilitas %s", cap)
 		}

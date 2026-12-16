@@ -25,18 +25,21 @@ SELECT count(*)::bigint            AS jumlah_baris,
         OR o.branch_id = ANY($3::uuid[]))
    AND ($4::text = '' OR o.status::text = $4::text)
    AND ($5::text  = '' OR l.jenis::text  = $5::text)
-   AND ($6::bool     IS NULL OR o.is_cnc     = $6::bool)
-   AND ($7::bool   IS NULL OR b.pajak_in   = $7::bool)
+   AND ($6::uuid IS NULL OR EXISTS (
+        SELECT 1 FROM products p WHERE p.id=l.product_id AND p.category_id=$6::uuid))
+   AND ($7::bool     IS NULL OR o.is_cnc     = $7::bool)
+   AND ($8::bool   IS NULL OR b.pajak_in   = $8::bool)
 `
 
 type CountReportOrderLinesParams struct {
-	Dari      string      `json:"dari"`
-	Sampai    string      `json:"sampai"`
-	CabangIds []string    `json:"cabang_ids"`
-	Status    string      `json:"status"`
-	Jenis     string      `json:"jenis"`
-	IsCnc     pgtype.Bool `json:"is_cnc"`
-	PajakIn   pgtype.Bool `json:"pajak_in"`
+	Dari       string      `json:"dari"`
+	Sampai     string      `json:"sampai"`
+	CabangIds  []string    `json:"cabang_ids"`
+	Status     string      `json:"status"`
+	Jenis      string      `json:"jenis"`
+	CategoryID pgtype.UUID `json:"category_id"`
+	IsCnc      pgtype.Bool `json:"is_cnc"`
+	PajakIn    pgtype.Bool `json:"pajak_in"`
 }
 
 type CountReportOrderLinesRow struct {
@@ -54,6 +57,7 @@ func (q *Queries) CountReportOrderLines(ctx context.Context, arg CountReportOrde
 		arg.CabangIds,
 		arg.Status,
 		arg.Jenis,
+		arg.CategoryID,
 		arg.IsCnc,
 		arg.PajakIn,
 	)
@@ -212,13 +216,15 @@ SELECT o.tanggal,
         OR o.branch_id = ANY($3::uuid[]))
    AND ($4::text = '' OR o.status::text = $4::text)
    AND ($5::text  = '' OR l.jenis::text  = $5::text)
-   AND ($6::bool     IS NULL OR o.is_cnc     = $6::bool)
-   AND ($7::bool   IS NULL OR b.pajak_in   = $7::bool)
-   AND ($8::text = ''
+   AND ($6::uuid IS NULL OR EXISTS (
+        SELECT 1 FROM products p WHERE p.id=l.product_id AND p.category_id=$6::uuid))
+   AND ($7::bool     IS NULL OR o.is_cnc     = $7::bool)
+   AND ($8::bool   IS NULL OR b.pajak_in   = $8::bool)
+   AND ($9::text = ''
         OR (o.tanggal, COALESCE(o.nomor, ''), l.line_no)
-           > ($8::date, $9::text, $10::int))
+           > ($9::date, $10::text, $11::int))
  ORDER BY o.tanggal, o.nomor, l.line_no
- LIMIT $12::int OFFSET $11::int
+ LIMIT $13::int OFFSET $12::int
 `
 
 type ListReportOrderLinesParams struct {
@@ -227,6 +233,7 @@ type ListReportOrderLinesParams struct {
 	CabangIds      []string    `json:"cabang_ids"`
 	Status         string      `json:"status"`
 	Jenis          string      `json:"jenis"`
+	CategoryID     pgtype.UUID `json:"category_id"`
 	IsCnc          pgtype.Bool `json:"is_cnc"`
 	PajakIn        pgtype.Bool `json:"pajak_in"`
 	SetelahTanggal string      `json:"setelah_tanggal"`
@@ -299,6 +306,7 @@ func (q *Queries) ListReportOrderLines(ctx context.Context, arg ListReportOrderL
 		arg.CabangIds,
 		arg.Status,
 		arg.Jenis,
+		arg.CategoryID,
 		arg.IsCnc,
 		arg.PajakIn,
 		arg.SetelahTanggal,

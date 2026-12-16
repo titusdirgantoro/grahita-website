@@ -24,9 +24,10 @@ func ordersUnavailable() error {
 // dihitung server. Field lain apa pun (mis. "harga" atau "total") ditolak
 // dekoder JSON, jadi angka dari klien tidak pernah sampai ke domain.
 type draftLineRequest struct {
-	ProductID    string `json:"product_id" validate:"required"`
-	Qty          int    `json:"qty" validate:"required,gt=0"`
-	NamaInstansi string `json:"nama_instansi" validate:"required,max=160"`
+	ResultID     string `json:"result_id" validate:"omitempty,uuid"`
+	ProductID    string `json:"product_id" validate:"required_without=ResultID"`
+	Qty          int    `json:"qty" validate:"required_without=ResultID,omitempty,gt=0"`
+	NamaInstansi string `json:"nama_instansi" validate:"required_without=ResultID,max=160"`
 	Keterangan   string `json:"keterangan" validate:"omitempty,max=250"`
 	UseExpress   bool   `json:"use_express"`
 	ServiceLevel string `json:"service_level"`
@@ -36,14 +37,14 @@ type draftLineRequest struct {
 type draftRequest struct {
 	ExpectedUpdatedAt time.Time          `json:"expected_updated_at"`
 	Catatan           string             `json:"catatan" validate:"omitempty,max=500"`
-	Lines             []draftLineRequest `json:"lines" validate:"required,min=1,max=100,dive"`
+	Lines             []draftLineRequest `json:"lines" validate:"max=100,dive"`
 }
 
 // draftInput mengubah body menjadi masukan domain.
 func (r draftRequest) draftInput() order.DraftInput {
 	lines := make([]order.LineInput, 0, len(r.Lines))
 	for _, l := range r.Lines {
-		lines = append(lines, order.LineInput{ProductID: strings.TrimSpace(l.ProductID), Qty: l.Qty, NamaInstansi: l.NamaInstansi, Keterangan: l.Keterangan, UseExpress: l.UseExpress, ServiceLevel: l.ServiceLevel})
+		lines = append(lines, order.LineInput{ResultID: l.ResultID, ProductID: strings.TrimSpace(l.ProductID), Qty: l.Qty, NamaInstansi: l.NamaInstansi, Keterangan: l.Keterangan, UseExpress: l.UseExpress, ServiceLevel: l.ServiceLevel})
 	}
 	return order.DraftInput{Catatan: r.Catatan, Lines: lines, ExpectedUpdatedAt: r.ExpectedUpdatedAt}
 }

@@ -204,16 +204,17 @@ func (q *Queries) InsertOrderLinePackaging(ctx context.Context, arg InsertOrderL
 }
 
 const insertOrderLineProduct = `-- name: InsertOrderLineProduct :exec
-INSERT INTO order_lines (order_id, line_no, jenis, product_id, nama_snapshot, nama_instansi, keterangan,
+INSERT INTO order_lines (result_group_id, order_id, line_no, jenis, product_id, nama_snapshot, nama_instansi, keterangan,
                          qty, harga_satuan, harga_dasar, pi_ratio, pi_per_pcs, express_per_pcs, spv_per_pcs, use_express, service_level, service_fee)
-VALUES ($1, $2, 'product', $3,
-        $4, $5, $6,
-        $7, $8, $9,
-        ($10::text)::numeric, $11,
-        $12, $13, $14, $15, $16)
+VALUES ($1::uuid, $2, $3, 'product', $4,
+        $5, $6, $7,
+        $8, $9, $10,
+        ($11::text)::numeric, $12,
+        $13, $14, $15, $16, $17)
 `
 
 type InsertOrderLineProductParams struct {
+	ResultGroupID pgtype.UUID `json:"result_group_id"`
 	OrderID       string      `json:"order_id"`
 	LineNo        int32       `json:"line_no"`
 	ProductID     pgtype.UUID `json:"product_id"`
@@ -236,6 +237,7 @@ type InsertOrderLineProductParams struct {
 // harga_satuan sudah diambil server dari branch_prices cabang sesi.
 func (q *Queries) InsertOrderLineProduct(ctx context.Context, arg InsertOrderLineProductParams) error {
 	_, err := q.db.Exec(ctx, insertOrderLineProduct,
+		arg.ResultGroupID,
 		arg.OrderID,
 		arg.LineNo,
 		arg.ProductID,
@@ -257,7 +259,7 @@ func (q *Queries) InsertOrderLineProduct(ctx context.Context, arg InsertOrderLin
 }
 
 const listOrderLines = `-- name: ListOrderLines :many
-SELECT id, line_no, jenis::text AS jenis, product_id, nama_snapshot, nama_instansi, keterangan,
+SELECT id, result_group_id, line_no, jenis::text AS jenis, product_id, nama_snapshot, nama_instansi, keterangan,
        qty, harga_satuan,
        CASE WHEN harga_dasar=0 AND harga_satuan>0 AND pi_per_pcs=0 AND express_per_pcs=0 AND spv_per_pcs=0
             THEN harga_satuan ELSE harga_dasar END::bigint AS harga_dasar,
@@ -275,6 +277,7 @@ SELECT id, line_no, jenis::text AS jenis, product_id, nama_snapshot, nama_instan
 
 type ListOrderLinesRow struct {
 	ID            string      `json:"id"`
+	ResultGroupID pgtype.UUID `json:"result_group_id"`
 	LineNo        int32       `json:"line_no"`
 	Jenis         string      `json:"jenis"`
 	ProductID     pgtype.UUID `json:"product_id"`
@@ -310,6 +313,7 @@ func (q *Queries) ListOrderLines(ctx context.Context, orderID string) ([]ListOrd
 		var i ListOrderLinesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.ResultGroupID,
 			&i.LineNo,
 			&i.Jenis,
 			&i.ProductID,

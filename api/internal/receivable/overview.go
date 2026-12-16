@@ -37,7 +37,7 @@ type Overview struct {
 }
 
 func (s *Service) Overview(ctx context.Context, actor auth.Actor) (Overview, error) {
-	if !actor.IsBranch() && !actor.Can(auth.CapAdminVerify) {
+	if !actor.IsBranch() && !actor.Can(auth.CapAdminOrders) {
 		return Overview{}, ErrForbidden
 	}
 	var branch any

@@ -14,6 +14,7 @@ import (
 
 // createBranchRequest adalah body POST /api/v1/admin/branches (PRD §4.4).
 type createBranchRequest struct {
+	Kode              string `json:"kode"`
 	Nama              string `json:"nama" validate:"required,min=2,max=120"`
 	NamaKepala        string `json:"nama_kepala" validate:"omitempty,min=2,max=120"`
 	Email             string `json:"email" validate:"omitempty,email,max=254"`
@@ -33,6 +34,7 @@ type createBranchRequest struct {
 // updateBranchRequest adalah body PUT /api/v1/admin/branches/{id}.
 // Semua field opsional: yang dikirim saja yang diubah.
 type updateBranchRequest struct {
+	Kode              *string `json:"kode"`
 	Nama              *string `json:"nama"`
 	NamaKepala        *string `json:"nama_kepala"`
 	Email             *string `json:"email"`
@@ -110,6 +112,7 @@ func (a *API) adminBranchCreate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	b, err := a.d.Branches.Create(r.Context(), auth.ActorFrom(r.Context()), branch.NewBranch{
+		Kode:              req.Kode,
 		Nama:              req.Nama,
 		NamaKepala:        req.NamaKepala,
 		Email:             req.Email,
@@ -143,6 +146,7 @@ func (a *API) adminBranchUpdate(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	b, err := a.d.Branches.Update(r.Context(), auth.ActorFrom(r.Context()), chi.URLParam(r, "id"), branch.Patch{
+		Kode:              req.Kode,
 		Nama:              req.Nama,
 		NamaKepala:        req.NamaKepala,
 		Email:             req.Email,

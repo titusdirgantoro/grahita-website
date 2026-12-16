@@ -30,7 +30,7 @@ func (v *verifierPalsu) MarkVerified(_ context.Context, req MarkVerifiedRequest)
 }
 
 func adminSah() auth.Actor {
-	return auth.Actor{UserID: "11111111-1111-4111-8111-111111111111", Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	return auth.Actor{UserID: "11111111-1111-4111-8111-111111111111", Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Budi"}
 }
 
 const orderUUID = "0199a1b2-0000-7000-8000-000000000001"
@@ -42,6 +42,7 @@ func TestMarkVerifiedMenolakAktorYangTidakBerhak(t *testing.T) {
 	kasus := map[string]auth.Actor{
 		"cabang":    {UserID: "22222222-2222-4222-8222-222222222222", Kind: auth.KindBranch, Role: auth.RoleBranch, BranchID: "b"},
 		"anonim":    auth.Anonymous(),
+		"manager":   {UserID: "a1", Kind: auth.KindAdmin, Role: auth.RoleManager},
 		"role lain": {UserID: "33333333-3333-4333-8333-333333333333", Kind: auth.KindAdmin, Role: auth.Role("bendahara"), Nama: "X"},
 	}
 	for nama, actor := range kasus {

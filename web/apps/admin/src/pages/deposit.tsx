@@ -296,7 +296,7 @@ export function PanelPembayaranAdmin({
 }) {
   const { tampilkan } = useToast();
   const { pengguna } = useSesi();
-  const bolehKelola = pengguna?.kind === "admin" && ["manager", "superadmin"].includes(pengguna.role);
+  const bolehKelola = pengguna?.kind === "admin" && pengguna.role === "superadmin";
   const [alokasiBuka, setAlokasiBuka] = useState(false);
   const [batal, setBatal] = useState<AlokasiDeposit | null>(null);
   const [nominal, setNominal] = useState("");

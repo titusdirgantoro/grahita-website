@@ -157,7 +157,7 @@ func TestPGRevisiTempoMempertahankanKomponenHarga(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := tempoSubmitted(t, f, "2026-10-20", 100000)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := receivable.New(f.pool, f.jobs).Approve(ctx, manager, id); err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ VALUES('P-SER-TEMPO-0','Sertifikat Tempo Nol','sertifikat',0,99) RETURNING id::t
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("kirim Sertifikat Tempo Rp0: %d %+v", resp.StatusCode, submitted)
 	}
-	adminCookies, adminCSRF := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	adminCookies, adminCSRF := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	statusHTTP, approved, _ := apiReq(t, http.DefaultClient, http.MethodPost,
 		f.srv.URL+"/api/v1/admin/orders/"+id+"/approve-tempo", `{}`, adminCookies, adminCSRF)
 	if statusHTTP != http.StatusOK {
@@ -257,7 +257,7 @@ func TestPGPesananHistorisTetapTerbacaSesudahProdukNonaktif(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestPGApproveTempoGuardStatusRekeningDanKlikGanda(t *testing.T) {
 	if _, err := f.pool.Exec(ctx, `DELETE FROM branch_bank_accounts WHERE branch_id=$1`, f.branchA); err != nil {
 		t.Fatal(err)
 	}
-	managerCookies, managerCSRF := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	managerCookies, managerCSRF := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	approveURL := func(id string) string { return f.srv.URL + "/api/v1/admin/orders/" + id + "/approve-tempo" }
 	assertKosong := func(id string) {
 		t.Helper()
@@ -449,7 +449,7 @@ func TestPGApproveTempoGuardStatusRekeningDanKlikGanda(t *testing.T) {
 	// tepat satu sukses dan satu konflik.
 	dobel := tempoSubmitted(t, f, "2026-10-23", 120000)
 	svc := receivable.New(f.pool, f.jobs)
-	actor := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	actor := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	mulai := make(chan struct{})
 	hasil := make(chan error, 2)
 	var wg sync.WaitGroup
@@ -597,7 +597,7 @@ func TestPGApproveTempoSebelumPadaDanSesudahJatuhTempo(t *testing.T) {
 				t.Fatal(err)
 			}
 			id := tempoSubmitted(t, f, "2026-10-15", 100000)
-			cookies, csrf := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+			cookies, csrf := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 			status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost,
 				f.srv.URL+"/api/v1/admin/orders/"+id+"/approve-tempo", `{}`, cookies, csrf)
 			if status != http.StatusOK || dataMap(t, body)["tempo_due_date"] != tc.wantDue {
@@ -705,7 +705,7 @@ func TestPGTagihanHistorisSesudahIzinTempoDicabut(t *testing.T) {
 		t.Fatal("pesanan Tempo yang dikirim harus tampak dalam riwayat")
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
 		t.Fatalf("approve Tempo: %v", err)
 	}
@@ -755,7 +755,7 @@ func TestPGPiutangCabangAdminDanEksporSelaras(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	first := tempoSubmitted(t, f, "2026-08-10", 100000)
 	second := tempoSubmitted(t, f, "2026-09-10", 200000)
@@ -876,7 +876,7 @@ func TestPGOverviewPiutangTigaBucketDanPendingSelaras(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	orders := []struct {
 		id     string
@@ -972,7 +972,7 @@ func TestPGStatusTagihanBerubahPadaBatasHariWIB(t *testing.T) {
 	}
 	id := tempoSubmitted(t, f, today.Format("2006-01-02"), 80000)
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
 		t.Fatal(err)
@@ -1020,7 +1020,7 @@ func TestPGKeputusanPelunasanTempoBersamaanHanyaSekali(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	id := tempoSubmitted(t, f, "2026-10-21", 90000)
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
@@ -1086,7 +1086,7 @@ func TestPGTempoApprovalFIFOdanKreditDeposit(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	superadmin := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	first := tempoSubmitted(t, f, "2026-08-10", 100000)
@@ -1239,7 +1239,7 @@ func TestPGTempoApprovalFIFOdanKreditDeposit(t *testing.T) {
 	if err != nil || id == "" {
 		t.Fatalf("terbit tagihan: %q %v", id, err)
 	}
-	if _, err := f.pool.Exec(ctx, `UPDATE admin_users SET notif_invoice=(id=$1) WHERE id IN ($1,$2)`, f.adminSA, f.adminMgr); err != nil {
+	if _, err := f.pool.Exec(ctx, `UPDATE admin_users SET notif_tagihan_tempo=(id=$1) WHERE id IN ($1,$2)`, f.adminSA, f.adminMgr); err != nil {
 		t.Fatal(err)
 	}
 	if err := svc.RenderStatement(ctx, f.objek, rendererUji{}, id); err != nil {
@@ -1274,7 +1274,7 @@ func TestPGRevisiTempoSetelahBayarSebagianMenghasilkanKredit(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	id := tempoSubmitted(t, f, "2026-10-20", 100000)
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
@@ -1378,7 +1378,7 @@ func TestPGTempoGraceJumatDuaHariKerjaTanpaPerpanjangan(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := tempoSubmitted(t, f, "2026-09-20", 100000)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	svc := receivable.New(f.pool, f.jobs, receivable.WithClock(clk))
 	clk.Set(time.Date(2026, time.October, 1, 3, 0, 0, 0, time.UTC))
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
@@ -1447,7 +1447,7 @@ func TestPGSuratTagihanPulihSesudahWorkerBerhentiSaatUnggah(t *testing.T) {
 	}
 	svc := receivable.New(f.pool, f.jobs)
 	id := tempoSubmitted(t, f, "2026-09-20", 100000)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
 		t.Fatal(err)
 	}
@@ -1513,7 +1513,7 @@ func TestPGDokumenPulihSesudahWorkerBerhentiSaatUnggah(t *testing.T) {
 	}
 	id := tempoSubmitted(t, f, "2026-10-20", 100000)
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
 		t.Fatal(err)
 	}
@@ -1605,7 +1605,7 @@ func TestPGTempoSubmitSnapshotDanTahanPesanan(t *testing.T) {
 		t.Fatalf("perubahan tanggal bayar belum berlaku: %d", payDay)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	mgr := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	mgr := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := svc.Approve(ctx, mgr, first); err != nil {
 		t.Fatal(err)
 	}
@@ -1686,7 +1686,7 @@ func TestPGHoldTempoDihitungUlangSesudahTolakDanBayarSebagian(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	id := tempoSubmitted(t, f, "2026-10-22", 100000)
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
@@ -1771,7 +1771,7 @@ func TestPGPilihanPembayaranCampuranDanTahanHanyaTempo(t *testing.T) {
 		t.Fatalf("snapshot Tempo: %v %v %v", tempo, cnc, err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	mgr := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	mgr := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := svc.Approve(ctx, mgr, first); err != nil {
 		t.Fatal(err)
 	}
@@ -1851,9 +1851,9 @@ func TestPGTempoDailyMenerbitkanSuratTanggalSatuTepatSekali(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	id := tempoSubmitted(t, f, "2099-10-20", 110000)
-	if _, err := f.pool.Exec(ctx, `UPDATE admin_users SET notif_invoice=(id=$1) WHERE id IN ($1,$2)`, f.adminSA, f.adminMgr); err != nil {
+	if _, err := f.pool.Exec(ctx, `UPDATE admin_users SET notif_tagihan_tempo=(id=$1) WHERE id IN ($1,$2)`, f.adminSA, f.adminMgr); err != nil {
 		t.Fatal(err)
 	}
 	if due, err := svc.Approve(ctx, manager, id); err != nil || due != "2099-11-05" {
@@ -1944,13 +1944,13 @@ func TestPGTempoDailyMemversikanPersetujuanLamaDanKoreksi(t *testing.T) {
 	if _, err := f.pool.Exec(ctx, `UPDATE branches SET is_tempo=true,allow_transfer=false,tanggal_bayar=5 WHERE id=$1`, f.branchA); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.pool.Exec(ctx, `UPDATE admin_users SET notif_invoice=(id=$1) WHERE id IN ($1,$2)`, f.adminSA, f.adminMgr); err != nil {
+	if _, err := f.pool.Exec(ctx, `UPDATE admin_users SET notif_tagihan_tempo=(id=$1) WHERE id IN ($1,$2)`, f.adminSA, f.adminMgr); err != nil {
 		t.Fatal(err)
 	}
 	wib := time.FixedZone("WIB", 7*3600)
 	jam := clock.Fixed(time.Date(2099, 10, 25, 9, 0, 0, 0, wib))
 	svc := receivable.New(f.pool, f.jobs, receivable.WithClock(jam))
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	pertama := tempoSubmitted(t, f, "2099-10-20", 100000)
 	if _, err := svc.Approve(ctx, manager, pertama); err != nil {
 		t.Fatalf("persetujuan pertama: %v", err)
@@ -2077,7 +2077,7 @@ func TestPGPengingatHMinus3TanggalAwalBulanDilewati(t *testing.T) {
 	if count != 0 {
 		t.Fatalf("pengingat H-3 tanggal bayar 1 harus dilewati: count=%d", count)
 	}
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if due, err := svc.Approve(ctx, manager, id); err != nil || due != "2099-11-01" {
 		t.Fatalf("approve sebelum jatuh tempo: %s %v", due, err)
 	}
@@ -2136,7 +2136,7 @@ func TestPGPengingatTempoTanggalBayarDuaTigaDanLima(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	for i, payDay := range []int{2, 3, 5} {
 		id := tempoSubmitted(t, f, time.Date(2099, 10, 11+i, 0, 0, 0, 0, time.UTC).Format("2006-01-02"), 100000)
 		if _, err := f.pool.Exec(ctx, `UPDATE orders SET tanggal_bayar_snapshot=$2 WHERE id=$1`, id, payDay); err != nil {
@@ -2209,7 +2209,7 @@ func TestPGPengingatTempoMengikutiKoreksiDanBerhentiSesudahLunas(t *testing.T) {
 	}
 	id := tempoSubmitted(t, f, "2099-10-20", 100000)
 	svc := receivable.New(f.pool, f.jobs)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	branch := auth.Actor{UserID: f.userA, Kind: auth.KindBranch, BranchID: f.branchA, Nama: "Cabang A"}
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
 		t.Fatal(err)
@@ -2286,7 +2286,7 @@ func TestPGSuratTagihanCabangLainTidakBocor(t *testing.T) {
 	}
 	svc := receivable.New(f.pool, f.jobs)
 	id := tempoSubmitted(t, f, "2026-10-20", 100000)
-	manager := auth.Actor{UserID: f.adminMgr, Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi"}
+	manager := auth.Actor{UserID: f.adminSA, Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Rina"}
 	if _, err := svc.Approve(ctx, manager, id); err != nil {
 		t.Fatal(err)
 	}

@@ -51,6 +51,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	auditpg "github.com/grahita/portal/api/internal/audit/postgres"
+	"github.com/grahita/portal/api/internal/auth"
 	"github.com/grahita/portal/api/internal/catalog"
 	"github.com/grahita/portal/api/internal/db/sqlc"
 	depositpg "github.com/grahita/portal/api/internal/deposit/postgres"
@@ -469,6 +470,7 @@ func (r *Repo) susunBarisFinal(ctx context.Context, q *sqlc.Queries, row sqlc.Lo
 	// seluruh baris divalidasi supaya nomor tidak terpakai bila revisi batal.
 	hasil := make([]baru, 0, len(req.Lines))
 	var butuhSerial int
+	var hargaCabang map[string]sqlc.ListProductsForBranchRow
 	for i, in := range req.Lines {
 		var b baru
 		if in.LineNo > 0 {
@@ -499,6 +501,9 @@ func (r *Repo) susunBarisFinal(ctx context.Context, q *sqlc.Queries, row sqlc.Lo
 				b.keterangan = *in.Keterangan
 			}
 			if in.HargaSatuan != l.HargaSatuan {
+				if !req.Actor.Can(auth.CapAdminPricing) {
+					return nil, order.ErrForbidden
+				}
 				b.hargaDasar, b.piRatio, b.piPerPcs, b.expressPerPcs, b.spvPerPcs = in.HargaSatuan, "0", 0, 0, 0
 			}
 		} else {
@@ -526,6 +531,24 @@ func (r *Repo) susunBarisFinal(ctx context.Context, q *sqlc.Queries, row sqlc.Lo
 				hargaDasar:   in.HargaSatuan,
 				piRatio:      "0",
 				serviceLevel: "regular",
+			}
+			if !req.Actor.Can(auth.CapAdminPricing) {
+				if hargaCabang == nil {
+					prices, err := q.ListProductsForBranch(ctx, row.BranchID)
+					if err != nil {
+						return nil, err
+					}
+					hargaCabang = make(map[string]sqlc.ListProductsForBranchRow, len(prices))
+					for _, price := range prices {
+						hargaCabang[price.ID] = price
+					}
+				}
+				price, sold := hargaCabang[in.ProductID]
+				if !sold || in.HargaSatuan != price.Harga-price.ExpressPerPcs {
+					return nil, order.ErrForbidden
+				}
+				b.harga = price.Harga - price.ExpressPerPcs
+				b.hargaDasar, b.piRatio, b.piPerPcs, b.spvPerPcs = price.HargaDasar, price.P1Ratio, price.PiPerPcs, price.SpvPerPcs
 			}
 			if in.Keterangan != nil {
 				b.keterangan = *in.Keterangan

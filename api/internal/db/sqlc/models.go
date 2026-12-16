@@ -332,6 +332,8 @@ const (
 	EmailKindReminderCnc     EmailKind = "reminder_cnc"
 	EmailKindTempoStatement  EmailKind = "tempo_statement"
 	EmailKindTempoReminder   EmailKind = "tempo_reminder"
+	EmailKindHasilResmi      EmailKind = "hasil_resmi"
+	EmailKindHasilReminder   EmailKind = "hasil_reminder"
 )
 
 func (e *EmailKind) Scan(src interface{}) error {
@@ -859,19 +861,21 @@ type AdminDataResetRequest struct {
 }
 
 type AdminUser struct {
-	ID              string      `json:"id"`
-	Nama            string      `json:"nama"`
-	Email           string      `json:"email"`
-	PasswordHash    pgtype.Text `json:"password_hash"`
-	Role            AdminRole   `json:"role"`
-	NotifInvoice    bool        `json:"notif_invoice"`
-	NotifSuratJalan bool        `json:"notif_surat_jalan"`
-	IsActive        bool        `json:"is_active"`
-	InvitedAt       *time.Time  `json:"invited_at"`
-	ActivatedAt     *time.Time  `json:"activated_at"`
-	LastLoginAt     *time.Time  `json:"last_login_at"`
-	CreatedAt       time.Time   `json:"created_at"`
-	UpdatedAt       time.Time   `json:"updated_at"`
+	ID                string      `json:"id"`
+	Nama              string      `json:"nama"`
+	Email             string      `json:"email"`
+	PasswordHash      pgtype.Text `json:"password_hash"`
+	Role              AdminRole   `json:"role"`
+	NotifInvoice      bool        `json:"notif_invoice"`
+	NotifSuratJalan   bool        `json:"notif_surat_jalan"`
+	IsActive          bool        `json:"is_active"`
+	InvitedAt         *time.Time  `json:"invited_at"`
+	ActivatedAt       *time.Time  `json:"activated_at"`
+	LastLoginAt       *time.Time  `json:"last_login_at"`
+	CreatedAt         time.Time   `json:"created_at"`
+	UpdatedAt         time.Time   `json:"updated_at"`
+	NotifHasil        bool        `json:"notif_hasil"`
+	NotifTagihanTempo bool        `json:"notif_tagihan_tempo"`
 }
 
 type AuditLog struct {
@@ -929,6 +933,7 @@ type Branch struct {
 	TahanBilaTelat       bool                 `json:"tahan_bila_telat"`
 	AllowTransfer        bool                 `json:"allow_transfer"`
 	TempoMonthlyLimit    int64                `json:"tempo_monthly_limit"`
+	Kode                 pgtype.Text          `json:"kode"`
 }
 
 type BranchBankAccount struct {
@@ -1293,6 +1298,7 @@ type OrderLine struct {
 	UseExpress     bool           `json:"use_express"`
 	ServiceLevel   string         `json:"service_level"`
 	ServiceFee     int64          `json:"service_fee"`
+	ResultGroupID  pgtype.UUID    `json:"result_group_id"`
 }
 
 type PasswordResetToken struct {
@@ -1365,6 +1371,13 @@ type Product struct {
 	IsActive     bool        `json:"is_active"`
 	CreatedAt    time.Time   `json:"created_at"`
 	UpdatedAt    time.Time   `json:"updated_at"`
+	CategoryID   pgtype.UUID `json:"category_id"`
+	CategoryCode pgtype.Text `json:"category_code"`
+}
+
+type ProductCategory struct {
+	ID   string `json:"id"`
+	Nama string `json:"nama"`
 }
 
 type ProductVariant struct {
@@ -1376,6 +1389,26 @@ type ProductVariant struct {
 	IsActive              bool        `json:"is_active"`
 	CreatedAt             time.Time   `json:"created_at"`
 	UpdatedAt             time.Time   `json:"updated_at"`
+}
+
+type PushQueue struct {
+	ID             string    `json:"id"`
+	SubscriptionID string    `json:"subscription_id"`
+	EventKey       string    `json:"event_key"`
+	Title          string    `json:"title"`
+	Body           string    `json:"body"`
+	Path           string    `json:"path"`
+	CreatedAt      time.Time `json:"created_at"`
+	NextTryAt      time.Time `json:"next_try_at"`
+	Attempts       int32     `json:"attempts"`
+}
+
+type PushSubscription struct {
+	ID        string `json:"id"`
+	Endpoint  string `json:"endpoint"`
+	SessionID string `json:"session_id"`
+	AuthKey   string `json:"auth_key"`
+	PublicKey string `json:"public_key"`
 }
 
 type RegistrationToken struct {
@@ -1407,6 +1440,52 @@ type ReportJob struct {
 	FinishedAt      *time.Time      `json:"finished_at"`
 	UpdatedAt       time.Time       `json:"updated_at"`
 	RequestBranchID pgtype.UUID     `json:"request_branch_id"`
+}
+
+type ResultFile struct {
+	ID         string    `json:"id"`
+	GroupID    string    `json:"group_id"`
+	Nama       string    `json:"nama"`
+	StorageKey string    `json:"storage_key"`
+	SizeBytes  int64     `json:"size_bytes"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type ResultGroup struct {
+	ID            string      `json:"id"`
+	ImportID      string      `json:"import_id"`
+	BranchID      string      `json:"branch_id"`
+	ProductID     string      `json:"product_id"`
+	Label         string      `json:"label"`
+	Qty           int32       `json:"qty"`
+	OrderID       pgtype.UUID `json:"order_id"`
+	LatestEmailID pgtype.UUID `json:"latest_email_id"`
+}
+
+type ResultImport struct {
+	ID         string    `json:"id"`
+	FileHash   []byte    `json:"file_hash"`
+	FileName   string    `json:"file_name"`
+	CategoryID string    `json:"category_id"`
+	ReadyAt    time.Time `json:"ready_at"`
+	Deadline   time.Time `json:"deadline"`
+}
+
+type ResultReminder struct {
+	ImportID   string `json:"import_id"`
+	BranchID   string `json:"branch_id"`
+	DaysBefore int16  `json:"days_before"`
+}
+
+type ResultRow struct {
+	ImportID   string `json:"import_id"`
+	RowNumber  int32  `json:"row_number"`
+	GroupID    string `json:"group_id"`
+	Nama       string `json:"nama"`
+	Instansi   string `json:"instansi"`
+	KodeHasil  string `json:"kode_hasil"`
+	KodeCabang string `json:"kode_cabang"`
+	SourceNo   string `json:"source_no"`
 }
 
 type Session struct {

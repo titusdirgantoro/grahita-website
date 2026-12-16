@@ -58,6 +58,8 @@ const (
 	JenisReminderCNC    = "reminder_cnc"
 	JenisTempoStatement = "tempo_statement"
 	JenisTempoReminder  = "tempo_reminder"
+	JenisHasilResmi     = "hasil_resmi"
+	JenisHasilReminder  = "hasil_reminder"
 )
 
 // Status email (enum email_status, Database.md §3).
@@ -551,7 +553,7 @@ func validJenis(jenis string) bool {
 	switch jenis {
 	case JenisResetPassword, JenisUndanganAdmin, JenisInvoiceCabang,
 		JenisInvoiceAdmin, JenisSuratJalanAdmin, JenisReminderCNC,
-		JenisTempoStatement, JenisTempoReminder:
+		JenisTempoStatement, JenisTempoReminder, JenisHasilResmi, JenisHasilReminder:
 		return true
 	}
 	return false

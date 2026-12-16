@@ -40,7 +40,7 @@ func (r *Repo) ListProducts(ctx context.Context) ([]catalog.Product, error) {
 	out := make([]catalog.Product, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, catalog.Product{
-			ID: row.ID, Kode: pgtypes.TextOr(row.Kode), Nama: row.Nama, Jenis: row.Jenis,
+			ID: row.ID, Kode: row.Kode, Nama: row.Nama, Jenis: row.Jenis,
 			Deskripsi: row.Deskripsi, HargaDefault: row.HargaDefault,
 			Urutan: int(row.Urutan), IsActive: row.IsActive,
 		})
@@ -57,7 +57,7 @@ func (r *Repo) ListActiveProducts(ctx context.Context) ([]catalog.Product, error
 	out := make([]catalog.Product, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, catalog.Product{
-			ID: row.ID, Kode: pgtypes.TextOr(row.Kode), Nama: row.Nama, Jenis: row.Jenis,
+			ID: row.ID, Kode: row.Kode, Nama: row.Nama, Jenis: row.Jenis,
 			Deskripsi: row.Deskripsi, HargaDefault: row.HargaDefault,
 			Urutan: int(row.Urutan), IsActive: row.IsActive,
 		})
@@ -103,7 +103,7 @@ func (r *Repo) GetBranch(ctx context.Context, id string) (catalog.Branch, error)
 
 // ListProductsForAdmin memuat produk untuk halaman katalog admin.
 func (r *Repo) ListProductsForAdmin(ctx context.Context, f catalog.ProductFilter) ([]catalog.Product, error) {
-	arg := sqlc.ListProductsForAdminParams{Aktif: pgtypes.BoolPtr(f.Active)}
+	arg := sqlc.ListProductsForAdminParams{Aktif: pgtypes.BoolPtr(f.Active), FilterCategoryID: pgtypes.UUID(f.CategoryID)}
 	if f.Q != "" {
 		arg.Q = pgtypes.Text("%" + f.Q + "%")
 	}
@@ -117,7 +117,7 @@ func (r *Repo) ListProductsForAdmin(ctx context.Context, f catalog.ProductFilter
 	out := make([]catalog.Product, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, productFromAdmin(
-			row.ID, pgtypes.TextOr(row.Kode), row.Nama, row.Jenis,
+			row.ID, row.Kode, pgtypes.UUIDString(row.CategoryID), row.Nama, row.Jenis,
 			row.Deskripsi, row.HargaDefault, int(row.Urutan), row.IsActive))
 	}
 	return out, nil
@@ -133,7 +133,7 @@ func (r *Repo) GetProduct(ctx context.Context, id string) (catalog.Product, erro
 		return catalog.Product{}, fmt.Errorf("query GetProductForAdmin: %w", err)
 	}
 	return productFromAdmin(
-		row.ID, pgtypes.TextOr(row.Kode), row.Nama, row.Jenis,
+		row.ID, row.Kode, pgtypes.UUIDString(row.CategoryID), row.Nama, row.Jenis,
 		row.Deskripsi, row.HargaDefault, int(row.Urutan), row.IsActive), nil
 }
 
@@ -146,6 +146,7 @@ func (r *Repo) CreateProduct(ctx context.Context, in catalog.Product, rec audit.
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	row, err := r.q.WithTx(tx).CreateProduct(ctx, sqlc.CreateProductParams{
+		CategoryID:   pgtypes.UUID(in.CategoryID),
 		Kode:         pgtypes.Text(in.Kode),
 		Nama:         in.Nama,
 		Jenis:        sqlc.ProductKind(in.Jenis),
@@ -158,10 +159,14 @@ func (r *Repo) CreateProduct(ctx context.Context, in catalog.Product, rec audit.
 		if isUniqueViolation(err) {
 			return catalog.Product{}, catalog.ErrKodeTaken
 		}
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.ConstraintName == "products_category_id_fkey" {
+			return catalog.Product{}, fmt.Errorf("%w: kategori produk tidak ditemukan", catalog.ErrInvalidData)
+		}
 		return catalog.Product{}, fmt.Errorf("query CreateProduct: %w", err)
 	}
 	saved := productFromAdmin(
-		row.ID, pgtypes.TextOr(row.Kode), row.Nama, row.Jenis,
+		row.ID, row.Kode, pgtypes.UUIDString(row.CategoryID), row.Nama, row.Jenis,
 		row.Deskripsi, row.HargaDefault, int(row.Urutan), row.IsActive)
 	rec.EntityID = saved.ID
 	rec.After = saved
@@ -183,6 +188,8 @@ func (r *Repo) UpdateProduct(ctx context.Context, in catalog.Product, rec audit.
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	row, err := r.q.WithTx(tx).UpdateProduct(ctx, sqlc.UpdateProductParams{
+		CategoryID:   pgtypes.UUID(in.CategoryID),
+		KeepPrice:    in.KeepPrice,
 		Kode:         pgtypes.Text(in.Kode),
 		Nama:         in.Nama,
 		Jenis:        sqlc.ProductKind(in.Jenis),
@@ -199,10 +206,14 @@ func (r *Repo) UpdateProduct(ctx context.Context, in catalog.Product, rec audit.
 		if isUniqueViolation(err) {
 			return catalog.Product{}, catalog.ErrKodeTaken
 		}
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.ConstraintName == "products_category_id_fkey" {
+			return catalog.Product{}, fmt.Errorf("%w: kategori produk tidak ditemukan", catalog.ErrInvalidData)
+		}
 		return catalog.Product{}, fmt.Errorf("query UpdateProduct: %w", err)
 	}
 	saved := productFromAdmin(
-		row.ID, pgtypes.TextOr(row.Kode), row.Nama, row.Jenis,
+		row.ID, row.Kode, pgtypes.UUIDString(row.CategoryID), row.Nama, row.Jenis,
 		row.Deskripsi, row.HargaDefault, int(row.Urutan), row.IsActive)
 	if err := auditpg.Insert(ctx, tx, rec); err != nil {
 		return catalog.Product{}, err
@@ -239,10 +250,11 @@ func (r *Repo) DeleteProduct(ctx context.Context, id string, rec audit.Entry) er
 }
 
 // ProductKodeTaken melaporkan apakah kode sudah dipakai produk lain.
-func (r *Repo) ProductKodeTaken(ctx context.Context, kode, exceptID string) (bool, error) {
+func (r *Repo) ProductKodeTaken(ctx context.Context, kode, categoryID, exceptID string) (bool, error) {
 	ada, err := r.q.ProductKodeTaken(ctx, sqlc.ProductKodeTakenParams{
-		Kode:     pgtypes.Text(kode),
-		ExceptID: pgtypes.UUID(exceptID),
+		CategoryID: pgtypes.UUID(categoryID),
+		Kode:       kode,
+		ExceptID:   pgtypes.UUID(exceptID),
 	})
 	if err != nil {
 		return false, fmt.Errorf("query ProductKodeTaken: %w", err)
@@ -452,9 +464,9 @@ func (r *Repo) CopyPrices(ctx context.Context, fromBranchID string, toBranchIDs 
 }
 
 // productFromAdmin menyusun Product dari kolom hasil query admin.
-func productFromAdmin(id, kode, nama, jenis, deskripsi string, harga int64, urutan int, aktif bool) catalog.Product {
+func productFromAdmin(id, kode, categoryID, nama, jenis, deskripsi string, harga int64, urutan int, aktif bool) catalog.Product {
 	return catalog.Product{
-		ID: id, Kode: kode, Nama: nama, Jenis: jenis,
+		ID: id, Kode: kode, CategoryID: categoryID, Nama: nama, Jenis: jenis,
 		Deskripsi: deskripsi, HargaDefault: harga, Urutan: urutan, IsActive: aktif,
 	}
 }

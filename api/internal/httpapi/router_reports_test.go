@@ -91,10 +91,9 @@ func jakartaDate(t *testing.T, v string) time.Time {
 	return parsed
 }
 
-// TestApiReportsOtorisasiSuperadmin memastikan seluruh endpoint laporan
-// menolak akun tanpa kapabilitas (PRD §2.1: Manager ditolak, bukan hanya
-// menunya disembunyikan) dan tetap 401 tanpa sesi.
-func TestApiReportsOtorisasiSuperadmin(t *testing.T) {
+// TestApiReportsOtorisasiAdmin memastikan seluruh endpoint laporan
+// menolak cabang dari rute admin dan tetap 401 tanpa sesi.
+func TestApiReportsOtorisasiAdmin(t *testing.T) {
 	rs := newReportServer(t)
 	base := rs.srv.URL + "/api/v1"
 
@@ -123,19 +122,28 @@ func TestApiReportsOtorisasiSuperadmin(t *testing.T) {
 		assertErrorShape(t, body, "CSRF_INVALID")
 	}
 
-	// Cabang & Manager: 403 di SEMUA endpoint laporan.
+	// Rute laporan admin menolak akun cabang.
 	cabangCookies, cabangCsrf := login(t, rs.srv, "a@example.test")
 	mgrCookies, mgrCsrf := login(t, rs.srv, "budi@example.test")
 	for _, aktor := range []struct {
 		nama    string
 		cookies []*http.Cookie
 		csrf    string
-	}{{"cabang", cabangCookies, cabangCsrf}, {"manager", mgrCookies, mgrCsrf}} {
+	}{{"cabang", cabangCookies, cabangCsrf}} {
 		for _, e := range endpoints {
 			status, body, _ := apiReq(t, http.DefaultClient, e.method, base+e.path, e.body, aktor.cookies, aktor.csrf)
 			if status != http.StatusForbidden {
 				t.Errorf("%s %s %s harus 403, dapat %d (%v)", aktor.nama, e.method, e.path, status, body)
 			}
+		}
+	}
+
+	// Manager mendapat akses yang sama untuk daftar dan ekspor laporan.
+	for _, e := range endpoints[:2] {
+		want := map[string]int{http.MethodGet: http.StatusOK, http.MethodPost: http.StatusAccepted}
+		status, body, _ := apiReq(t, http.DefaultClient, e.method, base+e.path, e.body, mgrCookies, mgrCsrf)
+		if status != want[e.method] {
+			t.Fatalf("manager %s %s harus %d, dapat %d (%v)", e.method, e.path, want[e.method], status, body)
 		}
 	}
 

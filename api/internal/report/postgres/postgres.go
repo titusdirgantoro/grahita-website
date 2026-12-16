@@ -81,13 +81,14 @@ func (r *Repo) ListLines(ctx context.Context, q report.Query) ([]report.Line, er
 func (r *Repo) CountLines(ctx context.Context, q report.Query) (int64, int64, error) {
 	p := paramLines(q)
 	row, err := r.q.CountReportOrderLines(ctx, sqlc.CountReportOrderLinesParams{
-		Dari:      p.Dari,
-		Sampai:    p.Sampai,
-		CabangIds: p.CabangIds,
-		Status:    p.Status,
-		Jenis:     p.Jenis,
-		IsCnc:     p.IsCnc,
-		PajakIn:   p.PajakIn,
+		CategoryID: p.CategoryID,
+		Dari:       p.Dari,
+		Sampai:     p.Sampai,
+		CabangIds:  p.CabangIds,
+		Status:     p.Status,
+		Jenis:      p.Jenis,
+		IsCnc:      p.IsCnc,
+		PajakIn:    p.PajakIn,
 	})
 	if err != nil {
 		return 0, 0, fmt.Errorf("query CountReportOrderLines: %w", err)
@@ -194,6 +195,7 @@ func paramLines(q report.Query) sqlc.ListReportOrderLinesParams {
 		cabang = []string{}
 	}
 	return sqlc.ListReportOrderLinesParams{
+		CategoryID:     pgtypes.UUID(q.CategoryID),
 		Dari:           tanggalParam(q.Dari),
 		Sampai:         tanggalParam(q.Sampai),
 		CabangIds:      cabang,

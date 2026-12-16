@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { ApiClientError, api } from "@grahita/api-client";
+import { EmailRecipients } from "./penerima-email";
 import {
   Badge,
   Button,
@@ -427,6 +428,7 @@ function PengaturanContent() {
       <PageHead title="Pengaturan" sub="Konstanta sistem (Superadmin)" />
       <div className={styles.stack}>
         {ocrStatus?.provider === "gemini" ? <TetapanGemini status={ocrStatus} refresh={muatStatusOCR} /> : null}
+        <EmailRecipients />
         <Card>
           <CardHead title="Nilai tersimpan" />
           {memuat ? (

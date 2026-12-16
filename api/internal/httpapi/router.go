@@ -86,11 +86,22 @@ func NewRouter(d Deps) http.Handler {
 			r.Use(a.requireAuth)
 
 			r.Get("/auth/me", a.adapt(a.me))
+			if d.Push != nil {
+				r.Get("/push/key", a.adapt(a.pushPublicKey))
+				r.Post("/push/subscriptions", a.adapt(a.pushSubscribe))
+				r.Delete("/push/subscriptions", a.adapt(a.pushUnsubscribe))
+			}
 			// Profil sendiri (PRD §4.10): hanya nama tampilan admin yang bisa
 			// diubah pemiliknya; email/role read-only.
 			r.Put("/auth/me", a.adapt(a.meUpdate))
 			r.Post("/auth/password/change", a.adapt(a.changePassword))
 			r.Get("/catalog", a.adapt(a.catalog))
+			if d.Results != nil {
+				r.Get("/product-categories", a.adapt(a.categories))
+				r.Get("/results", a.adapt(a.resultList))
+				r.Get("/results/{id}/files", a.adapt(a.resultFiles))
+				r.Get("/result-files/{id}/download", a.adapt(a.resultDownload))
+			}
 			r.Get("/me/branch", a.adapt(a.myBranch))
 			// Pesanan cabang (F1-11): draft + editor order line + daftar/detail.
 			// Semua endpoint dibatasi branch_id SESI di layer service, dan
@@ -122,6 +133,7 @@ func NewRouter(d Deps) http.Handler {
 			// dapat difilter periode.
 			r.Get("/invoices", a.adapt(a.invoices))
 			r.Get("/reports/order-lines", a.adapt(a.adminReportOrderLines))
+			r.Get("/reports/ledger", a.adapt(a.reportLedger))
 			r.Post("/reports/export", a.adapt(a.adminReportExport))
 			r.Get("/reports/export/{id}", a.adapt(a.adminReportExportStatus))
 			r.Get("/reports/export/{id}/download", a.adapt(a.adminReportExportDownload))
@@ -152,6 +164,14 @@ func NewRouter(d Deps) http.Handler {
 			r.Get("/tutorial", a.adapt(a.tutorialRead))
 
 			r.Route("/admin", func(r chi.Router) {
+				if d.Results != nil {
+					r.With(a.requireCap(auth.CapAdminSettings)).Post("/results/import", a.adapt(a.resultImport))
+					r.With(a.requireCap(auth.CapAdminOrders)).Post("/results/{id}/files", a.adapt(a.resultUploadPDF))
+					r.With(a.requireCap(auth.CapAdminOrders)).Post("/results/{id}/send", a.adapt(a.resultSend))
+					r.With(a.requireCap(auth.CapAdminPricing)).Post("/product-categories", a.adapt(a.createCategory))
+					r.With(a.requireCap(auth.CapAdminSettings)).Get("/settings/email-recipients", a.adapt(a.resultRecipients))
+					r.With(a.requireCap(auth.CapAdminSettings)).Put("/settings/email-recipients", a.adapt(a.setResultRecipients))
+				}
 				// Dashboard dan metrik keuangan hanya tersedia untuk Superadmin.
 				r.Group(func(r chi.Router) {
 					r.Use(a.requireCap(auth.CapAdminDashboard))
@@ -190,9 +210,9 @@ func NewRouter(d Deps) http.Handler {
 				// dokumen + email) atau tandai perlu review dengan alasan;
 				// idempoten terhadap klik ganda: yang kedua 409.
 				r.Group(func(r chi.Router) {
-					r.Use(a.requireCap(auth.CapAdminVerify))
-					r.Post("/orders/{id}/verify", a.adapt(a.adminOrderVerify))
-					r.Post("/orders/{id}/approve-tempo", a.adapt(a.adminApproveTempo))
+					r.Use(a.requireCap(auth.CapAdminOrders))
+					r.With(a.requireCap(auth.CapAdminVerify)).Post("/orders/{id}/verify", a.adapt(a.adminOrderVerify))
+					r.With(a.requireCap(auth.CapAdminVerify)).Post("/orders/{id}/approve-tempo", a.adapt(a.adminApproveTempo))
 					r.With(a.requireCap(auth.CapAdminBranches)).Post("/orders/{id}/convert-tempo", a.adapt(a.adminConvertTempo))
 					r.Get("/tempo/repayments", a.adapt(a.adminTempoRepayments))
 					r.Get("/tempo/repayments/{id}/proof", a.adapt(a.tempoRepaymentProof))
@@ -200,9 +220,9 @@ func NewRouter(d Deps) http.Handler {
 					r.Get("/tempo/overview", a.adapt(a.tempoOverview))
 					r.Get("/tempo/export", a.adapt(a.adminTempoExport))
 					r.Get("/tempo/statements/{id}/download", a.adapt(a.tempoStatementDownload))
-					r.Post("/tempo/repayments/{id}/decision", a.adapt(a.adminTempoDecision))
+					r.With(a.requireCap(auth.CapAdminVerify)).Post("/tempo/repayments/{id}/decision", a.adapt(a.adminTempoDecision))
 					r.Get("/orders/{id}/bank-accounts", a.adapt(a.adminOrderBankAccounts))
-					r.Post("/orders/{id}/verification/reevaluate-destination", a.adapt(a.adminOrderReevaluateDestination))
+					r.With(a.requireCap(auth.CapAdminVerify)).Post("/orders/{id}/verification/reevaluate-destination", a.adapt(a.adminOrderReevaluateDestination))
 					// Antrean dan pratinjau bukti Deposit. Kredit top-up memerlukan Superadmin.
 					r.Get("/deposit-topups", a.adapt(a.adminDepositTopups))
 					r.Get("/deposit-topups/{id}/proof", a.adapt(a.depositTopupProof))
@@ -318,17 +338,16 @@ func NewRouter(d Deps) http.Handler {
 					r.Get("/branches/{id}/bank-accounts", a.adapt(a.adminBranchBankAccounts))
 					r.Put("/branches/{id}/bank-accounts", a.adapt(a.adminBranchBankAccountsReplace))
 				})
-				// Reporting & ekspor Excel: khusus Superadmin (PRD §2.1, §4.7).
-				// Manager ditolak 403 di sini (dan lagi di layer service), bukan
-				// hanya disembunyikan menunya di UI.
+				// Reporting dan ekspor memakai cakupan yang sama. Riwayat Transfer khusus Superadmin.
 				r.Group(func(r chi.Router) {
 					r.Use(a.requireCap(auth.CapAdminReports))
 					r.Get("/reports/order-lines", a.adapt(a.adminReportOrderLines))
-					r.Get("/transfer-history", a.adapt(a.adminTransferHistory))
-					r.Get("/transfer-history/export", a.adapt(a.adminTransferExport))
-					r.Get("/transfer-history/{id}/preview", a.adapt(a.adminTransferProof))
-					r.Patch("/transfer-history/{id}", a.adapt(a.adminTransferCorrect))
-					r.Get("/transfer-history/{id}/changes", a.adapt(a.adminTransferChanges))
+					r.Get("/reports/ledger", a.adapt(a.reportLedger))
+					r.With(a.requireCap(auth.CapAdminSettings)).Get("/transfer-history", a.adapt(a.adminTransferHistory))
+					r.With(a.requireCap(auth.CapAdminSettings)).Get("/transfer-history/export", a.adapt(a.adminTransferExport))
+					r.With(a.requireCap(auth.CapAdminSettings)).Get("/transfer-history/{id}/preview", a.adapt(a.adminTransferProof))
+					r.With(a.requireCap(auth.CapAdminSettings)).Patch("/transfer-history/{id}", a.adapt(a.adminTransferCorrect))
+					r.With(a.requireCap(auth.CapAdminSettings)).Get("/transfer-history/{id}/changes", a.adapt(a.adminTransferChanges))
 					r.Post("/reports/export", a.adapt(a.adminReportExport))
 					r.Get("/reports/export/{id}", a.adapt(a.adminReportExportStatus))
 					r.Get("/reports/export/{id}/download", a.adapt(a.adminReportExportDownload))

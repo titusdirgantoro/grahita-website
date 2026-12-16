@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/grahita/portal/api/internal/push"
+	"github.com/grahita/portal/api/internal/results"
 )
 
 // TestKontrakOpenAPIIkutRouter menjaga dua arah antara router dan kontrak:
@@ -17,7 +19,10 @@ import (
 // dilayani router. Tanpa uji ini, endpoint baru (atau yang dihapus) bisa
 // membuat dokumentasi diam-diam menyimpang.
 func TestKontrakOpenAPIIkutRouter(t *testing.T) {
-	as := newAuthServer(t, nil)
+	as := newAuthServer(t, func(d *Deps) {
+		d.Results = &results.Service{}
+		d.Push = &push.Service{}
+	})
 
 	chiRouter, ok := as.router.(chi.Routes)
 	if !ok {

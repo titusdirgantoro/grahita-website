@@ -14,16 +14,20 @@ import {
   Notice,
   OrderItems,
   PageHead,
+  ResultPagination,
+  ResultRows,
   Segmented,
   Select,
   SkeletonList,
   Table,
   Textarea,
+  type ResultGroup,
 } from "@grahita/ui";
 
 import { useApi } from "../useApi";
 import { KartuPembayaranPesanan, type RingkasanDeposit } from "./deposit";
 import { InvoicePesanan, RiwayatInvoice } from "./invoice";
+import { BranchResults } from "./hasil";
 import detail from "./order-detail.module.css";
 import styles from "./pesanan.module.css";
 import workspace from "./branch-workspace.module.css";
@@ -54,6 +58,7 @@ export interface ProdukKatalog {
 
 export interface BarisPesanan {
   line_no: number;
+  result_id?: string;
   jenis: string;
   product_id?: string;
   nama: string;
@@ -195,15 +200,18 @@ function galatPesan(err: unknown): string {
  * Daftar datang dari GET /api/v1/orders yang dibatasi branch_id SESI, jadi
  * pesanan cabang lain tidak pernah tampil di sini (PRD CP-ORD-01).
  */
-export function PesananPage({ status, tab, dari, sampai }: { status?: string; tab?: "invoice"; dari?: string; sampai?: string }) {
+export function PesananPage({ status, tab, hasil, dari, sampai }: {
+  status?: string; tab?: "invoice" | "hasil"; hasil?: string; dari?: string; sampai?: string;
+}) {
   const navigate = useNavigate();
-  const lihatInvoice = tab === "invoice";
+  const lihatHasil = Boolean(hasil) || tab === "hasil";
+  const lihatInvoice = !lihatHasil && tab === "invoice";
 
   return (
     <>
       <PageHead
         title="Pesanan"
-        sub={lihatInvoice ? "Cari invoice berdasarkan tanggal atau buka detail pesanannya." : "Lacak status dan total setiap pesanan cabang Anda."}
+        sub={lihatInvoice ? "Cari invoice berdasarkan tanggal atau buka detail pesanannya." : undefined}
         actions={
           <Button className={workspace.control} variant="primary" icon="plus" onClick={() => void navigate({ to: "/pesanan/baru" })}>
             Buat pesanan
@@ -211,14 +219,16 @@ export function PesananPage({ status, tab, dari, sampai }: { status?: string; ta
         }
       />
       <nav className={workspace.sectionNav} aria-label="Tampilan pesanan">
-        <Link to="/pesanan" search={(sekarang) => ({ ...sekarang, tab: undefined })} aria-current={lihatInvoice ? undefined : "page"}>
+        <Link to="/pesanan" search={(sekarang) => ({ ...sekarang, tab: undefined, hasil: undefined })} aria-current={!lihatInvoice && !lihatHasil ? "page" : undefined}>
           Daftar pesanan
         </Link>
-        <Link to="/pesanan" search={(sekarang) => ({ ...sekarang, tab: "invoice" })} aria-current={lihatInvoice ? "page" : undefined}>
+        <Link to="/pesanan" search={{ tab: "hasil" }} aria-current={lihatHasil ? "page" : undefined}>Hasil cabang</Link>
+        <Link to="/pesanan" search={(sekarang) => ({ ...sekarang, tab: "invoice", hasil: undefined })} aria-current={lihatInvoice ? "page" : undefined}>
           Riwayat invoice
         </Link>
       </nav>
-      {lihatInvoice ? <RiwayatInvoice key={`${dari ?? ""}/${sampai ?? ""}`} dari={dari} sampai={sampai} /> : <DaftarPesanan status={status} />}
+      {lihatHasil ? <BranchResults key={hasil ?? ""} initialId={hasil} />
+        : lihatInvoice ? <RiwayatInvoice key={`${dari ?? ""}/${sampai ?? ""}`} dari={dari} sampai={sampai} /> : <DaftarPesanan status={status} />}
     </>
   );
 }
@@ -1053,6 +1063,9 @@ function linePreview(price: number, legacyFee: number, qty: number, level: Servi
 
 interface BarisEditor {
   kunci: number;
+  resultId?: string;
+  kategori?: string;
+  productName?: string;
   productId: string;
   qty: number;
   namaInstansi: string;
@@ -1074,7 +1087,11 @@ export function PesananEditorPage({ id }: { id?: string }) {
   // Draft hanya dimuat saat mengubah pesanan yang sudah ada.
   const pesanan = useApi<Pesanan>(id ? `/orders/${id}` : "/orders", Boolean(id));
 
-  const [baris, setBaris] = useState<BarisEditor[]>([{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", serviceLevel: "regular" }]);
+  const [baris, setBaris] = useState<BarisEditor[]>([]);
+  const [page, setPage] = useState(0);
+  const [hasOverdue, setHasOverdue] = useState(false);
+  const hasil = useApi<ResultGroup[]>(`/results?tersedia=true&limit=26&offset=${page * 25}`);
+  const hasilRows = hasil.data ?? [];
   const [catatan, setCatatan] = useState("");
   const [galat, setGalat] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
@@ -1087,12 +1104,16 @@ export function PesananEditorPage({ id }: { id?: string }) {
     if (!id || !pesanan.data || siap) return;
     const barisAwal = (pesanan.data.lines ?? [])
       .filter((l) => l.jenis === "product" && l.product_id)
-      .map((l, i) => ({ kunci: i + 1, productId: l.product_id as string, qty: l.qty, namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "", serviceLevel: editorService(l) }));
-    setBaris(barisAwal.length > 0 ? barisAwal : [{ kunci: 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", serviceLevel: "regular" }]);
+      .map((l, i) => ({ kunci: i + 1, resultId: l.result_id, productId: l.product_id as string, productName: l.nama, qty: l.qty, namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "", serviceLevel: editorService(l) }));
+    setBaris(barisAwal);
     setCatatan(pesanan.data.catatan ?? "");
     setVersiDraft(pesanan.data.updated_at);
     setSiap(true);
   }, [id, pesanan.data, siap]);
+
+  useEffect(() => {
+    if (page === 0 && !hasil.memuat && hasil.data) setHasOverdue(hasil.data.some((row) => row.lewat_tenggat));
+  }, [page, hasil.memuat, hasil.data]);
 
   const produk = katalog.data ?? [];
   const perId = useMemo(() => new Map(produk.map((p) => [p.id, p])), [produk]);
@@ -1115,17 +1136,30 @@ export function PesananEditorPage({ id }: { id?: string }) {
     }, 0) + biayaPackaging;
 
   const bolehTambah = baris.length < 100;
+  const legacy = Boolean(id && pesanan.data?.lines?.some((line) => line.jenis === "product" && !line.result_id));
+  const selectedResults = new Set(baris.flatMap((b) => b.resultId ? [b.resultId] : []));
+
+  function pilihHasil(row: ResultGroup) {
+    setBaris((lama) => {
+      if (lama.some((b) => b.resultId === row.id)) return lama.filter((b) => b.resultId !== row.id);
+      return [...lama, {
+        kunci: Math.max(0, ...lama.map((b) => b.kunci)) + 1,
+        resultId: row.id, kategori: row.kategori,
+        productId: row.product_id, productName: row.produk, qty: row.qty, namaInstansi: row.nama, keterangan: "", serviceLevel: "regular",
+      }];
+    });
+  }
 
   const ubahBaris = useCallback((kunci: number, patch: Partial<BarisEditor>) => {
     setBaris((lama) => lama.map((b) => (b.kunci === kunci ? { ...b, ...patch } : b)));
   }, []);
 
   const tambahBaris = useCallback(() => {
-    setBaris((lama) => [...lama, { kunci: Math.max(...lama.map((b) => b.kunci)) + 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", serviceLevel: "regular" }]);
+    setBaris((lama) => [...lama, { kunci: Math.max(0, ...lama.map((b) => b.kunci)) + 1, productId: "", qty: 1, namaInstansi: "", keterangan: "", serviceLevel: "regular" }]);
   }, []);
 
   const hapusBaris = useCallback((kunci: number) => {
-    setBaris((lama) => (lama.length === 1 ? lama : lama.filter((b) => b.kunci !== kunci)));
+    setBaris((lama) => lama.filter((b) => b.kunci !== kunci));
   }, []);
 
   async function simpan() {
@@ -1136,8 +1170,8 @@ export function PesananEditorPage({ id }: { id?: string }) {
       return;
     }
     const dipakai = baris.filter((b) => b.productId !== "");
-    if (dipakai.length === 0) {
-      setGalat("Pilih minimal satu produk sebelum menyimpan draft.");
+    if (dipakai.length === 0 && (id || !hasOverdue)) {
+      setGalat("Pilih minimal satu hasil sebelum menyimpan draft.");
       return;
     }
     if (dipakai.some((b) => !(Number(b.qty) >= 1))) {
@@ -1152,7 +1186,10 @@ export function PesananEditorPage({ id }: { id?: string }) {
     try {
       const body = {
         catatan,
-        lines: dipakai.map((b) => ({ product_id: b.productId, qty: Number(b.qty), nama_instansi: b.namaInstansi.trim(), keterangan: b.keterangan.trim(), service_level: b.serviceLevel })),
+        lines: dipakai.map((b) => ({
+          ...(b.resultId ? { result_id: b.resultId } : { product_id: b.productId, qty: Number(b.qty), nama_instansi: b.namaInstansi.trim() }),
+          keterangan: b.keterangan.trim(), service_level: b.serviceLevel,
+        })),
       };
       const hasil = id
         ? await api.put<Pesanan>(`/orders/${id}`, { ...body, expected_updated_at: versiDraft })
@@ -1175,7 +1212,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
         return;
       }
       setBaris((terbaru.lines ?? []).filter((l) => l.jenis === "product" && l.product_id).map((l, i) => ({
-        kunci: i + 1, productId: l.product_id as string, qty: l.qty,
+        kunci: i + 1, resultId: l.result_id, productId: l.product_id as string, productName: l.nama, qty: l.qty,
         namaInstansi: l.nama_instansi ?? "", keterangan: l.keterangan ?? "",
         serviceLevel: editorService(l),
       })));
@@ -1229,8 +1266,25 @@ export function PesananEditorPage({ id }: { id?: string }) {
 
       <div className={styles.stack}>
         <Card>
+          <CardHead title="Pilih hasil siap dipesan" />
+          {!id && hasOverdue ? <Notice tone="info">Hasil yang melewati tenggat akan masuk otomatis ke draft baru yang sesuai.</Notice> : null}
+          {hasil.memuat ? <SkeletonList rows={3} /> : hasil.galat ? (
+            <Notice tone="danger">{hasil.galat} <Button onClick={hasil.muatUlang}>Muat ulang hasil</Button></Notice>
+          ) : !hasilRows.length ? (
+            <EmptyState icon="file-text">Belum ada hasil yang siap dipesan.</EmptyState>
+          ) : (
+            <ResultRows groups={hasilRows.slice(0, 25)} selection={{
+              selected: selectedResults, toggle: pilihHasil,
+              disabled: (row) => menyimpan || memuat || (!selectedResults.has(row.id) && (
+                !bolehTambah || (perId.get(row.product_id)?.jenis === "sertifikat" ? adaReguler : adaSertifikat)
+              )),
+            }} />
+          )}
+          {page > 0 || hasilRows.length > 25 ? <ResultPagination page={page} onChange={setPage} hasNext={hasilRows.length > 25} busy={hasil.memuat} /> : null}
+        </Card>
+        <Card>
           <CardHead title="Item pesanan" tools={cabang.data?.nama && <span className="muted small">{cabang.data.nama}</span>} />
-          <p className={styles.orderHelp}>Satu baris untuk satu instansi dan produk. Nama instansi maksimal 160 karakter. Express {rupiah.format(serviceFee("express"))} dan Super Express {rupiah.format(serviceFee("super_express"))} dikenakan sekali per baris.</p>
+          <p className={styles.orderHelp}>Express {rupiah.format(serviceFee("express"))} dan Super Express {rupiah.format(serviceFee("super_express"))} dikenakan sekali per baris.</p>
           {katalog.galat ? <Notice tone="danger">{katalog.galat}</Notice> : null}
           {adaSertifikat ? (
             <Notice tone="info">
@@ -1246,6 +1300,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
             <SkeletonList rows={2} />
           ) : (
             <>
+              {!baris.length ? <EmptyState icon="receipt">Pilih hasil untuk mengisi item pesanan.</EmptyState> : null}
               <div className={styles.orderLines}>
                 {baris.map((b, i) => {
                   const p = perId.get(b.productId);
@@ -1254,12 +1309,17 @@ export function PesananEditorPage({ id }: { id?: string }) {
                   return (
                     <article className={styles.orderLine} key={b.kunci} aria-labelledby={`baris-${b.kunci}`}>
                       <div className={styles.lineHeader}>
-                        <h3 id={`baris-${b.kunci}`}>Baris {i + 1}</h3>
+                        <h3 id={`baris-${b.kunci}`}>{b.resultId ? b.namaInstansi : `Baris ${i + 1}`}</h3>
                         <Button variant="ghost" icon="trash" iconOnly
-                          aria-label={`Hapus baris ${i + 1}`} disabled={baris.length === 1}
+                          aria-label={b.resultId ? `Hapus hasil ${b.namaInstansi}` : `Hapus baris ${i + 1}`} disabled={menyimpan}
                           onClick={() => hapusBaris(b.kunci)} />
                       </div>
                       <div className={styles.lineFields}>
+                        {b.resultId ? <dl className={styles.lineAmounts}>
+                          <div><dt>Produk</dt><dd>{p?.nama ?? b.productName ?? "Produk hasil"}</dd></div>
+                          {b.kategori ? <div><dt>Kategori</dt><dd>{b.kategori}</dd></div> : null}
+                          <div><dt>Jumlah</dt><dd>{qty} pcs</dd></div>
+                        </dl> : <>
                         <Field label="Nama Instansi" htmlFor={`instansi-${b.kunci}`}>
                           <Input id={`instansi-${b.kunci}`} aria-label={`Nama Instansi baris ${i + 1}`} required
                             value={b.namaInstansi} placeholder="Contoh: TK Al-Fatih"
@@ -1280,6 +1340,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
                             })}
                           </Select>
                         </Field>
+                        </>}
                         <Field label="Layanan" htmlFor={`layanan-${b.kunci}`}
                           hint={biayaLayanan > 0 ? `+${rupiah.format(biayaLayanan)}` : undefined}>
                           <Select id={`layanan-${b.kunci}`} aria-label={`Layanan baris ${i + 1}`} value={b.serviceLevel}
@@ -1287,7 +1348,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
                             {serviceLevels.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                           </Select>
                         </Field>
-                        <Field label="Jumlah pcs" htmlFor={`qty-${b.kunci}`}>
+                        {!b.resultId ? <Field label="Jumlah pcs" htmlFor={`qty-${b.kunci}`}>
                           <div className={styles.stepper}>
                             <Button variant="secondary" icon="minus" iconOnly aria-label={`Kurangi qty baris ${i + 1}`}
                               disabled={qty <= 1} onClick={() => ubahBaris(b.kunci, { qty: Math.max(1, qty - 1) })} />
@@ -1296,7 +1357,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
                             <Button variant="secondary" icon="plus" iconOnly aria-label={`Tambah qty baris ${i + 1}`}
                               onClick={() => ubahBaris(b.kunci, { qty: qty + 1 })} />
                           </div>
-                        </Field>
+                        </Field> : null}
                         <Field className={styles.lineNote} label="Keterangan (opsional)" htmlFor={`ket-${b.kunci}`}>
                           <Input id={`ket-${b.kunci}`} aria-label={`Keterangan baris ${i + 1}`} value={b.keterangan}
                             placeholder="Opsional" onChange={(e) => ubahBaris(b.kunci, { keterangan: Array.from(e.target.value).slice(0, 250).join("") })} />
@@ -1324,9 +1385,9 @@ export function PesananEditorPage({ id }: { id?: string }) {
                 ) : null}
               </div>
               <div className={styles.tools}>
-                <Button className={workspace.control} variant="secondary" icon="plus" disabled={!bolehTambah} onClick={tambahBaris}>
+                {legacy ? <Button className={workspace.control} variant="secondary" icon="plus" disabled={!bolehTambah} onClick={tambahBaris}>
                   Tambah baris
-                </Button>
+                </Button> : null}
                 {adaSertifikat ? (
                   <span className="muted small">Produk reguler dipesan melalui pesanan terpisah.</span>
                 ) : adaReguler ? (
@@ -1380,7 +1441,7 @@ export function PesananEditorPage({ id }: { id?: string }) {
                 className={workspace.control}
                 variant="primary"
                 icon="check-circle"
-                disabled={menyimpan || memuat || konflikDraft || (Boolean(id) && !versiDraft)}
+                disabled={menyimpan || memuat || konflikDraft || (Boolean(id) && !versiDraft) || (!baris.length && (Boolean(id) || !hasOverdue))}
                 onClick={() => void simpan()}
               >
                 {menyimpan ? "Menyimpan…" : "Simpan draft"}

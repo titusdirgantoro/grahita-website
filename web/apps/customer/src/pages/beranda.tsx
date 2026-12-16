@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 import {
   Badge,
@@ -100,6 +100,7 @@ export function BerandaPage() {
   const navigate = useNavigate();
   const { pengguna } = useSesi();
   const { data, memuat, galat } = useApi<Pesanan[]>("/orders");
+  const saldo = useApi<{ available_balance: number }>("/deposit");
   const { data: tempo } = useApi<{hold_active:boolean;overdue:number;total_receivable:number;items:Array<{period_month:string;status:string;remaining:number}>}>("/tempo/overview");
 
   const hariIniStr = hariIni();
@@ -165,6 +166,15 @@ export function BerandaPage() {
             aria-label="Ringkasan periode berjalan"
             tabIndex={0}
           >
+            <Card className={styles.depositCard}>
+              <p className={styles.lbl}>Saldo Deposit</p>
+              {saldo.memuat ? <SkeletonList rows={1} /> : saldo.galat ? (
+                <><p className="muted small">Saldo belum bisa dimuat.</p><Button onClick={saldo.muatUlang}>Muat ulang saldo</Button></>
+              ) : saldo.data ? (
+                <><p className={`${styles.val} tabular`}>{rupiah.format(saldo.data.available_balance)}</p>
+                  <Link to="/deposit" className={styles.depositLink}>Lihat mutasi deposit</Link></>
+              ) : null}
+            </Card>
             <Card>
               <div className={styles.kpi}>
                 <div>

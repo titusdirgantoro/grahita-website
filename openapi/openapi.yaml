@@ -1764,7 +1764,7 @@ paths:
                     required: [scope]
                     properties:
                       scope: { type: string, enum: [transactions, master, all] }
-        "400": { description: Kode tidak valid, kedaluwarsa, atau batas percobaan tercapai }
+        "400": { description: "Kode tidak valid, kedaluwarsa, atau batas percobaan tercapai" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: Data sedang digunakan atau masih ada transaksi untuk cakupan master }
 
@@ -4683,7 +4683,7 @@ paths:
                 file: { type: string, format: binary, description: Bukti wajib jika ada transfer }
       responses:
         "201": { description: Pembayaran Deposit tercatat atau pelunasan dengan transfer menunggu verifikasi }
-        "409": { description: Konflik saldo atau sisa tagihan, bukti duplikat, atau kunci idempotensi dipakai untuk rincian berbeda }
+        "409": { description: "Konflik saldo atau sisa tagihan, bukti duplikat, atau kunci idempotensi dipakai untuk rincian berbeda" }
   /api/v1/tempo/repayments/{id}/proof:
     parameters:
       - name: id
@@ -4871,6 +4871,285 @@ paths:
       responses:
         "200": { description: URL berlaku sepuluh menit }
         "404": { description: Surat Tagihan tidak ditemukan }
+
+  /api/v1/product-categories:
+    get:
+      tags: [customer]
+      operationId: listProductCategories
+      summary: Daftar kategori produk
+      security:
+        - cookieAuth: []
+      responses:
+        "200": { description: Daftar kategori produk }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/product-categories:
+    post:
+      tags: [admin]
+      operationId: createProductCategory
+      summary: Tambah kategori produk
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nama: { type: string, maxLength: 100 }
+      responses:
+        "201": { description: Tambah kategori produk }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/results:
+    get:
+      tags: [customer]
+      operationId: listResultGroups
+      summary: Daftar hasil dalam cakupan akun
+      security:
+        - cookieAuth: []
+      parameters:
+        - in: query
+          name: id
+          schema: { type: string, format: uuid }
+          description: ID kelompok hasil untuk membuka tautan langsung.
+        - in: query
+          name: tersedia
+          schema: { type: boolean }
+          description: Batasi ke kelompok hasil yang belum dipesan dan dapat dipilih.
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200": { description: Daftar hasil dalam cakupan akun }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/results/{id}/files:
+    get:
+      tags: [customer]
+      operationId: listResultFiles
+      summary: Daftar PDF resmi hasil
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Daftar PDF resmi hasil }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/result-files/{id}/download:
+    get:
+      tags: [customer]
+      operationId: downloadResultFile
+      summary: Unduh PDF resmi hasil
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Tautan unduh PDF resmi hasil }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/results/import:
+    post:
+      tags: [admin]
+      operationId: importResultExcel
+      summary: Unggah satu sheet Excel hasil
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                hari: { type: integer, minimum: 0 }
+      responses:
+        "201": { description: Unggah satu sheet Excel hasil }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/results/{id}/files:
+    post:
+      tags: [admin]
+      operationId: uploadResultPDF
+      summary: Unggah PDF hasil resmi
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "201": { description: Unggah PDF hasil resmi }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/results/{id}/send:
+    post:
+      tags: [admin]
+      operationId: sendResultEmail
+      summary: Antrekan email hasil resmi
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Antrekan email hasil resmi }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/settings/email-recipients:
+    get:
+      tags: [admin]
+      operationId: getEmailRecipients
+      summary: Lihat daftar penerima email
+      security:
+        - cookieAuth: []
+      responses:
+        "200": { description: Lihat daftar penerima email }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [admin]
+      operationId: setEmailRecipients
+      summary: Simpan daftar penerima email
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                hasil:
+                  type: array
+                  items: { type: string, format: uuid }
+                invoice:
+                  type: array
+                  items: { type: string, format: uuid }
+                surat_jalan:
+                  type: array
+                  items: { type: string, format: uuid }
+                tagihan_tempo:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        "200": { description: Simpan daftar penerima email }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/reports/ledger:
+    get:
+      tags: [customer]
+      operationId: getBranchLedger
+      summary: Saldo awal dan mutasi cabang
+      security:
+        - cookieAuth: []
+      responses:
+        "200": { description: Saldo awal dan mutasi cabang }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/admin/reports/ledger:
+    get:
+      tags: [admin]
+      operationId: getAdminLedger
+      summary: Saldo awal dan mutasi cabang dalam cakupan laporan
+      security:
+        - cookieAuth: []
+      responses:
+        "200": { description: Saldo awal dan mutasi cabang dalam cakupan laporan }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/push/key:
+    get:
+      tags: [customer]
+      operationId: getPushKey
+      summary: Ambil kunci publik push
+      security:
+        - cookieAuth: []
+      responses:
+        "200": { description: Ambil kunci publik push }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/v1/push/subscriptions:
+    post:
+      tags: [customer]
+      operationId: subscribePush
+      summary: Aktifkan push untuk sesi
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                endpoint: { type: string, format: uri }
+                keys:
+                  type: object
+                  required: [auth, p256dh]
+                  properties:
+                    auth: { type: string }
+                    p256dh: { type: string }
+      responses:
+        "204": { description: Aktifkan push untuk sesi }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    delete:
+      tags: [customer]
+      operationId: unsubscribePush
+      summary: Nonaktifkan push untuk sesi
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                endpoint: { type: string, format: uri }
+      responses:
+        "204": { description: Nonaktifkan push untuk sesi }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
 components:
   securitySchemes:
@@ -5315,6 +5594,7 @@ components:
       type: object
       required: [line_no, jenis, nama, nama_instansi, keterangan, qty, harga_satuan, harga_dasar, produksi, pi, express, bea_spv, subtotal, use_express]
       properties:
+        result_id: { type: string, format: uuid }
         line_no: { type: integer }
         jenis:
           type: string
@@ -5403,9 +5683,12 @@ components:
         service_level atau use_express lama diterima:
         harga satuan, subtotal, dan total dihitung server, dan field lain
         (mis. "harga" atau "total") ditolak `400` oleh dekoder JSON.
-      required: [product_id, qty, nama_instansi]
+      anyOf:
+        - required: [result_id]
+        - required: [product_id, qty, nama_instansi]
       additionalProperties: false
       properties:
+        result_id: { type: string, format: uuid }
         product_id:
           type: string
           format: uuid
@@ -6139,6 +6422,7 @@ components:
       type: object
       required: [id, nama, jenis, harga_default, urutan, is_active]
       properties:
+        category_id: { type: string, format: uuid }
         id: { type: string, format: uuid }
         kode: { type: string }
         nama: { type: string }
@@ -6154,6 +6438,7 @@ components:
       required: [nama]
       additionalProperties: false
       properties:
+        category_id: { type: string, format: uuid }
         kode: { type: string, maxLength: 40 }
         nama: { type: string, minLength: 2, maxLength: 160 }
         jenis: { type: string, enum: [reguler, sertifikat], default: reguler }
@@ -6173,6 +6458,7 @@ components:
       description: Body perubahan produk; hanya field yang dikirim yang diubah.
       additionalProperties: false
       properties:
+        category_id: { type: string, format: uuid }
         kode: { type: string, maxLength: 40 }
         nama: { type: string, minLength: 2, maxLength: 160 }
         jenis: { type: string, enum: [reguler, sertifikat] }
@@ -6499,6 +6785,7 @@ components:
       required: [nama]
       additionalProperties: false
       properties:
+        kode: { type: string, maxLength: 40 }
         nama: { type: string, minLength: 2, maxLength: 120 }
         nama_kepala: { type: string, maxLength: 120, description: Kosong berarti identitas belum lengkap. }
         jabatan_kepala: { type: string, maxLength: 120 }
@@ -6520,6 +6807,7 @@ components:
       description: Body perubahan cabang; hanya field yang dikirim yang diubah.
       additionalProperties: false
       properties:
+        kode: { type: string, maxLength: 40 }
         nama: { type: string, minLength: 2, maxLength: 120 }
         nama_kepala: { type: string, maxLength: 120, description: String kosong menghapus nilai dan membuat identitas incomplete. }
         jabatan_kepala: { type: string, maxLength: 120 }
@@ -6643,6 +6931,7 @@ components:
         kosong berarti tanpa filter. Tanggal memakai tanggal bisnis WIB
         (YYYY-MM-DD).
       properties:
+        category_id: { type: string, format: uuid }
         dari: { type: string, format: date }
         sampai: { type: string, format: date }
         cabang:

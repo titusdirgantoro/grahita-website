@@ -58,7 +58,7 @@ func (r *Repo) List(ctx context.Context, f branch.Filter) ([]branch.Branch, erro
 	out := make([]branch.Branch, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, branch.Branch{
-			ID: row.ID, Nama: row.Nama, NamaKepala: row.NamaKepala, Email: row.Email,
+			ID: row.ID, Kode: row.Kode, Nama: row.Nama, NamaKepala: row.NamaKepala, Email: row.Email,
 			JabatanKepala: row.JabatanKepala, IdentityStatus: row.IdentityStatus,
 			Telepon: row.Telepon, IsCNC: row.IsCnc, IsTempo: row.IsTempo, AllowTransfer: row.AllowTransfer,
 			TanggalBayar: int(row.TanggalBayar.Int16), TempoMonthlyLimit: row.TempoMonthlyLimit, TahanBilaTelat: row.TahanBilaTelat,
@@ -81,7 +81,7 @@ func (r *Repo) Get(ctx context.Context, id string) (branch.Branch, error) {
 		return branch.Branch{}, fmt.Errorf("query GetBranchDetail: %w", err)
 	}
 	return branch.Branch{
-		ID: row.ID, Nama: row.Nama, NamaKepala: row.NamaKepala, Email: row.Email,
+		ID: row.ID, Kode: row.Kode, Nama: row.Nama, NamaKepala: row.NamaKepala, Email: row.Email,
 		JabatanKepala: row.JabatanKepala, IdentityStatus: row.IdentityStatus,
 		Telepon: row.Telepon, IsCNC: row.IsCnc, IsTempo: row.IsTempo, AllowTransfer: row.AllowTransfer,
 		TanggalBayar: int(row.TanggalBayar.Int16), TempoMonthlyLimit: row.TempoMonthlyLimit, TahanBilaTelat: row.TahanBilaTelat,
@@ -101,6 +101,7 @@ func (r *Repo) Create(ctx context.Context, in branch.Branch, rec audit.Entry) (s
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	id, err := r.q.WithTx(tx).CreateBranchDetail(ctx, sqlc.CreateBranchDetailParams{
+		Kode:              pgtypes.Text(in.Kode),
 		Nama:              in.Nama,
 		NamaKepala:        pgtypes.Text(in.NamaKepala),
 		Email:             pgtypes.Text(in.Email),
@@ -117,6 +118,9 @@ func (r *Repo) Create(ctx context.Context, in branch.Branch, rec audit.Entry) (s
 		IsActive:          in.IsActive,
 	})
 	if err != nil {
+		if isBranchCodeConflict(err) {
+			return "", branch.ErrKodeTaken
+		}
 		if isUniqueViolation(err) {
 			return "", branch.ErrEmailTaken
 		}
@@ -167,12 +171,12 @@ func (r *Repo) Update(ctx context.Context, id string, p branch.Patch, actor auth
 	var cur branch.Branch
 	var namaKepala, email, jabatanKepala *string
 	var day *int16
-	err = tx.QueryRow(ctx, `SELECT id, nama, nama_kepala, email::text, jabatan_kepala,
+	err = tx.QueryRow(ctx, `SELECT id, COALESCE(kode, ''), nama, nama_kepala, email::text, jabatan_kepala,
 	       COALESCE(telepon, ''), is_cnc, is_tempo, allow_transfer, tanggal_bayar, tempo_monthly_limit, tahan_bila_telat,
        pajak_in, is_active,
        identity_status::text
   FROM branches WHERE id = $1 FOR UPDATE`, id).Scan(
-		&cur.ID, &cur.Nama, &namaKepala, &email, &jabatanKepala, &cur.Telepon,
+		&cur.ID, &cur.Kode, &cur.Nama, &namaKepala, &email, &jabatanKepala, &cur.Telepon,
 		&cur.IsCNC, &cur.IsTempo, &cur.AllowTransfer, &day, &cur.TempoMonthlyLimit, &cur.TahanBilaTelat,
 		&cur.PajakIn, &cur.IsActive, &cur.IdentityStatus,
 	)
@@ -218,6 +222,7 @@ func (r *Repo) Update(ctx context.Context, id string, p branch.Patch, actor auth
 
 	q := r.q.WithTx(tx)
 	if err := q.UpdateBranchDetail(ctx, sqlc.UpdateBranchDetailParams{
+		Kode:              pgtypes.Text(next.Kode),
 		Nama:              next.Nama,
 		NamaKepala:        pgtypes.Text(next.NamaKepala),
 		Email:             pgtypes.Text(next.Email),
@@ -234,6 +239,9 @@ func (r *Repo) Update(ctx context.Context, id string, p branch.Patch, actor auth
 		IsActive:          next.IsActive,
 		ID:                next.ID,
 	}); err != nil {
+		if isBranchCodeConflict(err) {
+			return branch.Branch{}, branch.ErrKodeTaken
+		}
 		if isUniqueViolation(err) {
 			return branch.Branch{}, branch.ErrEmailTaken
 		}
@@ -447,6 +455,11 @@ func (r *Repo) AdminEmailTaken(ctx context.Context, email string) (bool, error) 
 		return false, fmt.Errorf("query AdminEmailTaken: %w", err)
 	}
 	return ada, nil
+}
+
+func isBranchCodeConflict(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.ConstraintName == "branches_kode_unique"
 }
 
 func isUniqueViolation(err error) bool {

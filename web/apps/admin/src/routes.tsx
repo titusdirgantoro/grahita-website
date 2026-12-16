@@ -10,7 +10,8 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 
-import { AdminShell, Button, SkeletonList, type ShellLinkProps } from "@grahita/ui";
+import { AdminShell, Button, RestorePush, SkeletonList, type ShellLinkProps } from "@grahita/ui";
+import { api } from "@grahita/api-client";
 
 import { SessionProvider, useSesi } from "./session";
 import { OrderSearch } from "./pages/order-search";
@@ -30,6 +31,8 @@ import {
 } from "./pages/pesanan";
 import { CabangPage } from "./pages/cabang";
 import { KatalogPage } from "./pages/katalog";
+import { ProductCategoriesPage } from "./pages/kategori-produk";
+import { HasilAdminPage } from "./pages/hasil";
 import { RekeningPage } from "./pages/rekening";
 import { DepositAdminPage } from "./pages/deposit";
 import { TagihanAdminPage } from "./pages/tagihan";
@@ -69,12 +72,19 @@ function ShellLayout() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   // Guard the committed page, not a destination still loading (e.g. /lupa).
   const matchedPathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? "/" });
+  const hasil = useRouterState({ select: (s) => {
+    const match = s.matches.at(-1);
+    if (match?.pathname === "/hasil" && "id" in match.search) return teksMungkin(match.search.id);
+    return undefined;
+  } });
 
-  const dibatasi = status === "masuk" && Boolean(pengguna) && peran === "manager" && ["/", "/cabang", "/reporting", "/riwayat-transfer"].includes(matchedPathname);
+  const dibatasi = status === "masuk" && Boolean(pengguna) && peran === "manager" && ["/", "/cabang", "/riwayat-transfer"].includes(matchedPathname);
   useEffect(() => {
     if (dibatasi) void navigate({ to: "/pesanan", replace: true });
-    if (status === "belum" && matchedPathname !== "/") void navigate({ to: "/masuk", replace: true });
-  }, [status, navigate, matchedPathname, dibatasi]);
+    if (status === "belum" && matchedPathname !== "/") {
+      void navigate({ to: "/masuk", search: { hasil }, replace: true });
+    }
+  }, [status, navigate, matchedPathname, dibatasi, hasil]);
 
   if (status === "memuat") {
     return (
@@ -119,6 +129,7 @@ function ShellLayout() {
         />
       }
     >
+      <RestorePush api={api} userId={pengguna.id} />
       <Outlet />
     </AdminShell>
   );
@@ -132,7 +143,13 @@ const rootRoute = createRootRoute({
   ),
 });
 
-const masukRoute = createRoute({ getParentRoute: () => rootRoute, path: "/masuk", component: HalamanMasuk });
+const masukRoute = createRoute({
+  getParentRoute: () => rootRoute, path: "/masuk",
+  validateSearch: (search: Record<string, unknown>): { hasil?: string } => ({ hasil: teksMungkin(search.hasil) }),
+  component: function LoginRoute() {
+    return <HalamanMasuk hasil={masukRoute.useSearch().hasil} />;
+  },
+});
 /**
  * /lupa adalah jalur pemulihan akun admin: minta tautan (tanpa query) atau
  * membuat kata sandi baru dari tautan email (`?token=…`). Rutenya harus ada di
@@ -219,7 +236,23 @@ const cabangRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { tambah?: boolean } => ({ tambah: boolMungkin(search.tambah) }),
   component: CabangPage,
 });
-const katalogRoute = createRoute({ getParentRoute: () => shellRoute, path: "/katalog", component: KatalogPage });
+const katalogRoute = createRoute({
+  getParentRoute: () => shellRoute, path: "/katalog",
+  validateSearch: (search: Record<string, unknown>): { category_id?: string } => ({ category_id: teksMungkin(search.category_id) }),
+  component: function KatalogRoute() {
+    const { category_id } = katalogRoute.useSearch();
+    return <KatalogPage key={category_id ?? ""} categoryId={category_id} />;
+  },
+});
+const kategoriRoute = createRoute({ getParentRoute: () => shellRoute, path: "/kategori-produk", component: ProductCategoriesPage });
+const hasilRoute = createRoute({
+  getParentRoute: () => shellRoute, path: "/hasil",
+  validateSearch: (search: Record<string, unknown>): { id?: string } => ({ id: teksMungkin(search.id) }),
+  component: function HasilRoute() {
+    const { id } = hasilRoute.useSearch();
+    return <HasilAdminPage key={id ?? ""} initialId={id} />;
+  },
+});
 const depositRoute = createRoute({ getParentRoute: () => shellRoute, path: "/deposit", component: DepositAdminPage });
 const tagihanRoute = createRoute({ getParentRoute: () => shellRoute, path: "/tagihan", component: TagihanAdminPage });
 const rekeningRoute = createRoute({ getParentRoute: () => shellRoute, path: "/rekening", component: RekeningPage });
@@ -268,6 +301,8 @@ const routeTree = rootRoute.addChildren([
     tagihanRoute,
     cabangRoute,
     katalogRoute,
+    kategoriRoute,
+    hasilRoute,
     rekeningRoute,
     reportingRoute,
     transferHistoryRoute,

@@ -313,11 +313,12 @@ SELECT p.id::text            AS product_id,
   FROM orders o
   JOIN order_lines l ON l.order_id = o.id AND l.jenis = 'product'
   JOIN products p ON p.id = l.product_id
- WHERE ($1::uuid IS NULL OR o.branch_id = $1::uuid)
+ WHERE (o.status = 'done' OR (o.status = 'approved_unpaid' AND o.is_tempo))
+   AND ($1::uuid IS NULL OR o.branch_id = $1::uuid)
    AND COALESCE(o.tanggal, (o.created_at AT TIME ZONE 'Asia/Jakarta')::date) >= $2::date
    AND COALESCE(o.tanggal, (o.created_at AT TIME ZONE 'Asia/Jakarta')::date) <= $3::date
  GROUP BY p.id, p.nama
- ORDER BY qty DESC, p.nama ASC
+ ORDER BY qty DESC, p.nama ASC, p.id ASC
  LIMIT $4::int
 `
 

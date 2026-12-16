@@ -46,12 +46,13 @@ const (
 	CapAdminVerify         Capability = "admin.verify"          // verifikasi pembayaran
 	CapAdminRevise         Capability = "admin.revise"          // revisi invoice
 	CapAdminBranches       Capability = "admin.branches"        // master cabang + token
-	CapAdminCatalog        Capability = "admin.catalog"         // produk + matriks harga
-	CapAdminBank           Capability = "admin.bank"            // rekening bank
-	CapAdminReports        Capability = "admin.reports"         // reporting + ekspor
-	CapAdminUsersBranch    Capability = "admin.users.branch"    // kelola akun cabang
-	CapAdminUsersAdmin     Capability = "admin.users.admin"     // kelola akun admin
-	CapAdminSettings       Capability = "admin.settings"        // pengaturan sistem
+	CapAdminPricing        Capability = "admin.pricing"
+	CapAdminCatalog        Capability = "admin.catalog"      // produk + matriks harga
+	CapAdminBank           Capability = "admin.bank"         // rekening bank
+	CapAdminReports        Capability = "admin.reports"      // reporting + ekspor
+	CapAdminUsersBranch    Capability = "admin.users.branch" // kelola akun cabang
+	CapAdminUsersAdmin     Capability = "admin.users.admin"  // kelola akun admin
+	CapAdminSettings       Capability = "admin.settings"     // pengaturan sistem
 	// CapAdminTutorial hanya dimiliki Superadmin: konten halaman tutorial
 	// portal cabang (F2-27, PRD §3.8) — Manager dan akun cabang tidak boleh
 	// mengubahnya.
@@ -74,7 +75,7 @@ var capabilities = map[Role]map[Capability]bool{
 	},
 	RoleManager: {
 		CapAdminOrders:      true,
-		CapAdminVerify:      true,
+		CapAdminReports:     true,
 		CapAdminRevise:      true, // tetap dibatasi setting manager_boleh_revisi di service
 		CapAdminCatalog:     true,
 		CapAdminUsersBranch: true,
@@ -88,6 +89,7 @@ var capabilities = map[Role]map[Capability]bool{
 		CapAdminRevise:         true,
 		CapAdminBranches:       true,
 		CapAdminCatalog:        true,
+		CapAdminPricing:        true,
 		CapAdminBank:           true,
 		CapAdminReports:        true,
 		CapAdminUsersBranch:    true,

@@ -431,7 +431,7 @@ func (s *Service) AdminOverview(ctx context.Context, actor auth.Actor) ([]Branch
 
 // AdminTopups mengembalikan antrean top-up untuk admin.
 func (s *Service) AdminTopups(ctx context.Context, actor auth.Actor, f TopupFilter) ([]Topup, int, error) {
-	if err := requireAdmin(actor, auth.CapAdminVerify); err != nil {
+	if err := requireAdmin(actor, auth.CapAdminOrders); err != nil {
 		return nil, 0, err
 	}
 	if f.BranchID != "" && !validUUID(f.BranchID) {
@@ -490,7 +490,7 @@ func (s *Service) TopupProof(ctx context.Context, actor auth.Actor, topupID stri
 		if _, err := branchOf(actor); err != nil {
 			return Topup{}, err
 		}
-	} else if err := requireAdmin(actor, auth.CapAdminVerify); err != nil {
+	} else if err := requireAdmin(actor, auth.CapAdminOrders); err != nil {
 		return Topup{}, err
 	}
 	t, err := s.repo.Topup(ctx, topupID)
@@ -523,7 +523,7 @@ type DecisionResult struct {
 // menciptakan kredit (admin.deposit_credit, Superadmin). Hasil OCR tidak pernah
 // menjadi otoritas; rekening tujuan divalidasi ulang terhadap D2.
 func (s *Service) DecideTopup(ctx context.Context, actor auth.Actor, topupID string, in DecisionRequest) (DecisionResult, error) {
-	if err := requireAdmin(actor, auth.CapAdminVerify); err != nil {
+	if err := requireAdmin(actor, auth.CapAdminOrders); err != nil {
 		return DecisionResult{}, err
 	}
 	if !validUUID(topupID) {

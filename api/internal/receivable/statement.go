@@ -45,7 +45,7 @@ type statementLine struct {
 // Statements includes every immutable PDF version. The latest version shows
 // current payment status; older versions retain their issue-time amounts.
 func (s *Service) Statements(ctx context.Context, actor auth.Actor) ([]Statement, error) {
-	if !actor.IsBranch() && !actor.Can(auth.CapAdminVerify) {
+	if !actor.IsBranch() && !actor.Can(auth.CapAdminOrders) {
 		return nil, ErrForbidden
 	}
 	var branch any
@@ -105,7 +105,7 @@ func (s *Service) Statements(ctx context.Context, actor auth.Actor) ([]Statement
 
 // StatementURL issues only a signed read URL after checking session ownership.
 func (s *Service) StatementURL(ctx context.Context, actor auth.Actor, store storage.Store, id string) (string, error) {
-	if !actor.IsBranch() && !actor.Can(auth.CapAdminVerify) {
+	if !actor.IsBranch() && !actor.Can(auth.CapAdminOrders) {
 		return "", ErrForbidden
 	}
 	if !uuidPattern.MatchString(id) {
@@ -276,7 +276,7 @@ body{font-family:Arial,sans-serif;font-size:12px;color:#172b3d;padding:24px}h1{f
 			return err
 		}
 	}
-	adminRows, err := tx.Query(ctx, `SELECT email::text FROM admin_users WHERE is_active AND notif_invoice ORDER BY email`)
+	adminRows, err := tx.Query(ctx, `SELECT email::text FROM admin_users WHERE is_active AND notif_tagihan_tempo ORDER BY email`)
 	if err != nil {
 		return err
 	}

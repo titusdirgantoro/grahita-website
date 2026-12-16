@@ -404,3 +404,54 @@
   margin-inline: auto;
   object-fit: contain;
 }
+
+.categoryList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.categoryList > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 48px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.categoryList > li:last-child {
+  border-bottom: 0;
+}
+
+.categoryList a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.recipientTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.recipientTags button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .touchForm :is(button, input, select),
+  .touchButton {
+    min-height: 44px;
+  }
+}

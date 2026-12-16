@@ -42,6 +42,10 @@ func DefaultSubject(jenis string) string {
 		return "Pengingat pembayaran pesanan Deposit"
 	case JenisTempoStatement:
 		return "Surat Tagihan Tempo — Grahita Indonesia"
+	case JenisHasilResmi:
+		return "Hasil resmi pesanan Grahita"
+	case JenisHasilReminder:
+		return "Pengingat pemesanan hasil Grahita"
 	case JenisTempoReminder:
 		return "Pengingat jatuh tempo tagihan — Grahita Indonesia"
 	default:
@@ -98,6 +102,17 @@ func renderTemplate(nama string, payload map[string]any) (string, string, error)
 		body := "Surat Tagihan " + str(payload, "periode") + " versi " + str(payload, "versi") +
 			" untuk " + str(payload, "cabang") + ". Rincian jatuh tempo tercantum per invoice pada PDF terlampir."
 		return body, "<p>" + esc(body) + "</p>", nil
+	case JenisHasilResmi, JenisHasilReminder:
+		portal := "Portal Cabang"
+		if str(payload, "admin_portal") == "true" {
+			portal = "Portal Admin"
+		}
+		body := "Hasil resmi tersedia di " + portal + "."
+		if nama == JenisHasilReminder {
+			body = "Ada hasil yang belum dipesan. Tenggat pemesanan " + str(payload, "tenggat") + "."
+		}
+		link := str(payload, "url")
+		return body + "\n" + link, "<p>" + esc(body) + "</p><p><a href=\"" + esc(link) + "\">Buka " + esc(portal) + "</a></p>", nil
 	case JenisTempoReminder:
 		body := "Pengingat tagihan Tempo jatuh tempo " + str(payload, "due_date") + "."
 		if str(payload, "generic") != "true" {

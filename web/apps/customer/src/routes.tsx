@@ -11,7 +11,8 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 
-import { CustomerShell, SkeletonList, type ShellLinkProps } from "@grahita/ui";
+import { CustomerShell, RestorePush, SkeletonList, type ShellLinkProps } from "@grahita/ui";
+import { api } from "@grahita/api-client";
 
 import { SessionProvider, useSesi } from "./session";
 import { LandingPage } from "./pages/public/LandingPage";
@@ -48,6 +49,7 @@ function ShellLayout() {
   const { status, pengguna } = useSesi();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.searchStr });
   const matchedPathname = useRouterState({ select: (s) => s.matches.at(-1)?.pathname ?? "/" });
   useBranchTheme(!!pengguna);
   // Hak membuat pesanan dan akses ke tagihan lama dibaca terpisah dari server.
@@ -55,8 +57,11 @@ function ShellLayout() {
   const nav = useMemo(() => navCabang(cabang?.is_cnc === true, cabang?.is_tempo === true, cabang?.has_tempo_history === true), [cabang]);
 
   useEffect(() => {
-    if (status === "belum" && matchedPathname !== "/") void navigate({ to: "/masuk", replace: true });
-  }, [status, navigate, matchedPathname]);
+    if (status === "belum" && matchedPathname !== "/") {
+      const hasil = matchedPathname === "/pesanan" ? new URLSearchParams(search).get("hasil") ?? undefined : undefined;
+      void navigate({ to: "/masuk", search: { hasil }, replace: true });
+    }
+  }, [status, navigate, matchedPathname, search]);
 
   if (status === "memuat") {
     return (
@@ -74,6 +79,7 @@ function ShellLayout() {
       account={{ nama: pengguna.nama, email: pengguna.email }}
       Link={RouterLink}
     >
+      <RestorePush api={api} userId={pengguna.id} />
       <Outlet />
     </CustomerShell>
   );
@@ -94,12 +100,13 @@ const rootRoute = createRootRoute({
 const masRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/masuk",
-  validateSearch: (search: Record<string, unknown>): { daftar?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { daftar?: string; hasil?: string } => ({
     daftar: search.daftar === "sukses" ? "sukses" : undefined,
+    hasil: typeof search.hasil === "string" ? search.hasil : undefined,
   }),
   component: function HalamanMasukRoute() {
-    const { daftar } = masRoute.useSearch();
-    return <HalamanMasuk terdaftar={daftar === "sukses"} />;
+    const { daftar, hasil } = masRoute.useSearch();
+    return <HalamanMasuk terdaftar={daftar === "sukses"} hasil={hasil} />;
   },
 });
 const daftarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/daftar", component: HalamanDaftar });
@@ -135,9 +142,10 @@ const katalogRoute = createRoute({ getParentRoute: () => shellRoute, path: "/kat
 const pesananRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/pesanan",
-  validateSearch: (search: Record<string, unknown>): { status?: string; tab?: "invoice"; dari?: string; sampai?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { status?: string; tab?: "invoice" | "hasil"; hasil?: string; dari?: string; sampai?: string } => ({
     status: typeof search.status === "string" ? search.status : undefined,
-    tab: search.tab === "invoice" ? "invoice" : undefined,
+    tab: search.tab === "invoice" || search.tab === "hasil" ? search.tab : undefined,
+    hasil: typeof search.hasil === "string" ? search.hasil : undefined,
     ...periodeInvoice(search),
   }),
   component: function PesananRoute() {

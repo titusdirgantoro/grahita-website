@@ -52,7 +52,7 @@ var ErrDepositAmount = errors.New("nominal Deposit melebihi saldo tersedia atau 
 var ErrPaymentReplay = errors.New("permintaan sudah dipakai untuk rincian pembayaran lain")
 
 func (s *Service) ProofURL(ctx context.Context, actor auth.Actor, store storage.Store, id string) (string, error) {
-	if !actor.IsBranch() && !actor.Can(auth.CapAdminVerify) {
+	if !actor.IsBranch() && !actor.Can(auth.CapAdminOrders) {
 		return "", ErrForbidden
 	}
 	if !uuidPattern.MatchString(id) {
@@ -264,7 +264,7 @@ func existingRepayment(ctx context.Context, tx pgx.Tx, branchID string, in Uploa
 
 // List shows a branch its own repayments, or the verification queue to admin.
 func (s *Service) List(ctx context.Context, actor auth.Actor, onlyPending bool) ([]Repayment, error) {
-	if !actor.IsBranch() && !actor.Can(auth.CapAdminVerify) {
+	if !actor.IsBranch() && !actor.Can(auth.CapAdminOrders) {
 		return nil, ErrForbidden
 	}
 	query := `SELECT r.id::text,r.branch_id::text,r.declared_amount,r.verified_amount,r.deposit_amount,r.deposit_applied,r.status,r.submitted_at,

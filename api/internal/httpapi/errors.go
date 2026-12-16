@@ -205,6 +205,8 @@ func mapDomainErr(err error) error {
 	case errors.Is(err, order.ErrRevisionIdempotencyReused):
 		return apierr.Conflict("IDEMPOTENCY_KEY_REUSED",
 			"Idempotency-Key sudah dipakai untuk permintaan revisi lain.")
+	case errors.Is(err, order.ErrResultUnavailable):
+		return apierr.Conflict("RESULT_UNAVAILABLE", "Hasil sudah dipakai atau tidak tersedia untuk pesanan ini.")
 	case errors.Is(err, order.ErrInvalidData):
 		return apierr.Validation("Data pesanan tidak valid.",
 			map[string]string{"pesanan": err.Error()})
@@ -264,6 +266,8 @@ func mapDomainErr(err error) error {
 		return apierr.Forbidden("Anda tidak memiliki akses ke master cabang.")
 	case errors.Is(err, branch.ErrNotFound):
 		return apierr.NotFound("Cabang yang diminta tidak ditemukan.")
+	case errors.Is(err, branch.ErrKodeTaken):
+		return apierr.Conflict("BRANCH_CODE_TAKEN", "Kode cabang sudah dipakai.")
 	case errors.Is(err, branch.ErrEmailTaken):
 		return apierr.Conflict("EMAIL_TAKEN", "Email tersebut sudah dipakai cabang atau akun admin lain.")
 	case errors.Is(err, branch.ErrHasOrders):

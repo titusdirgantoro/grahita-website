@@ -15,6 +15,7 @@ import {
   Logo,
   Notice,
   PageHead,
+  PushPreferences,
   Skeleton,
   SkeletonList,
 } from "@grahita/ui";
@@ -209,6 +210,7 @@ export function ProfilPage() {
           ) : null}
         </Card>
 
+        <PushPreferences api={api} />
         <Card>
           <CardHead title="Ganti password" />
           <ChangePasswordForm

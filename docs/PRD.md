@@ -39,7 +39,7 @@ Aplikasi mobile native, verifikasi dua langkah untuk login, sinkronisasi transak
 | Peran | Portal | Deskripsi |
 |---|---|---|
 | **User Cabang** (`branch`) | Customer Portal | Satu akun per cabang. Mengelola pesanan, pembayaran, dan dokumen cabang sendiri. |
-| **Manager** (`manager`) | Admin Portal | Menangani pesanan lintas cabang, verifikasi pembayaran, tagihan Tempo, katalog, dan akun cabang. |
+| **Manager** (`manager`) | Admin Portal | Menangani pesanan lintas cabang, mengirim hasil resmi, melihat tagihan Tempo dan katalog, mengakses Reporting dan ekspor, serta mengelola akun cabang. |
 | **Superadmin** (`superadmin`) | Admin Portal | Memiliki akses operasional Manager serta akses ke dashboard, master cabang, rekening, laporan lintas cabang, akun admin, pengaturan, dan audit. |
 
 ### 2.1 Matriks hak akses
@@ -50,14 +50,17 @@ Aplikasi mobile native, verifikasi dua langkah untuk login, sinkronisasi transak
 | Pesanan, bukti transfer, dan invoice | Milik cabang sendiri | Semua cabang melalui Admin Portal | Semua cabang melalui Admin Portal |
 | Saldo dan mutasi Deposit | Milik cabang sendiri² | — | Semua cabang |
 | Pengajuan dan antrean top-up | Mengajukan jika Deposit Cash & Carry aktif | Meninjau antrean dan bukti | Meninjau antrean dan bukti |
-| Reporting order line dan ekspor Excel | Milik cabang sendiri | — | Semua cabang |
-| Tagihan Tempo, dokumen, pelunasan | Milik cabang sendiri² | Semua cabang, termasuk verifikasi dan ekspor piutang | Semua cabang, termasuk verifikasi dan ekspor piutang |
+| Reporting order line, Neraca Saldo, dan ekspor Excel | Milik cabang sendiri | Semua cabang | Semua cabang |
+| Tagihan Tempo, dokumen, pelunasan | Milik cabang sendiri² | Melihat seluruh cabang | Semua cabang, termasuk verifikasi dan ekspor piutang |
 | Riwayat pesanan, catatan internal, dokumen, dan kirim ulang email | — | ✓ | ✓ |
-| Verifikasi pembayaran, unggah bukti atas nama cabang, dan setujui Tempo | — | ✓ | ✓ |
+| Unggah bukti transfer atas nama cabang | — | ✓ | ✓ |
+| Verifikasi pembayaran pesanan, persetujuan Tempo, dan keputusan pelunasan Tempo | — | — | ✓ |
 | Tandai top-up perlu review atau tolak top-up | — | ✓ | ✓ |
 | Kredit top-up atau kelebihan pembayaran ke Deposit | — | — | ✓ |
 | Revisi invoice | — | Sesuai pengaturan¹ | ✓ |
-| Katalog produk, matriks harga, dan akun cabang | — | ✓ | ✓ |
+| Katalog produk, matriks harga, dan akun cabang | — | Kelola atribut produk dan akun cabang, lihat harga | ✓ |
+| Ubah harga produk, harga per cabang, dan harga invoice | — | — | ✓ |
+| Upload Hasil, PDF, dan email resmi | Pilih hasil dan buka PDF cabang sendiri | Unggah PDF dan kirim hasil | Impor Excel, unggah PDF, dan kirim hasil |
 | Dashboard admin dan metrik keuangan | — | — | ✓ |
 | Master cabang, penerbitan token registrasi, dan konversi sisa pesanan ke Tempo | — | — | ✓ |
 | Pengelolaan rekening bank dan penugasan per cabang | — | — | ✓ |
@@ -102,7 +105,7 @@ Portal Cabang menyediakan Beranda, Katalog, Pesanan, Reporting, Tutorial, Profil
 
 ### 3.3 Beranda
 
-Beranda menampilkan jumlah dan nilai pesanan bulan berjalan, pesanan selesai atau menunggu verifikasi, draft, dan lima pesanan terakhir. Cabang dapat membuat pesanan dari pintasan Beranda dan melihat ringkasan Tempo bila tersedia.
+Beranda menampilkan Saldo Deposit di kiri atas, jumlah dan nilai pesanan bulan berjalan, pesanan selesai atau menunggu verifikasi, draft, dan lima pesanan terakhir. Cabang dapat membuka mutasi Deposit, membuat pesanan dari pintasan Beranda, dan melihat ringkasan Tempo bila tersedia.
 
 ### 3.4 Katalog (read-only)
 
@@ -166,7 +169,7 @@ Cabang dapat menambah alokasi Deposit untuk pesanan Deposit miliknya yang masih 
 
 ## 4. Admin Portal
 
-Manager menggunakan Riwayat pemesanan, Deposit cabang, Tagihan cabang, Katalog product, User management, Dokumentasi, dan Profil sesuai haknya. Superadmin juga mempunyai Dashboard, Cabang, Rekening bank, Riwayat Transfer, Reporting, Pengaturan, dan Audit log.
+Manager menggunakan Riwayat pemesanan, Upload Hasil, Deposit cabang, Tagihan cabang, Katalog product, Kategori produk, Reporting, User management, Dokumentasi, dan Profil sesuai haknya. Superadmin juga mempunyai Dashboard, Cabang, Rekening bank, Riwayat Transfer, Pengaturan, dan Audit log.
 
 ### 4.1 Dashboard
 
@@ -231,15 +234,17 @@ Master cabang memuat identitas, kepala cabang, kontak, status aktif, flag Pajak 
 
 Superadmin mengelola rekening BCA dan BRI, nama pemilik, status aktif, serta penugasan rekening ke cabang. Bank dan nomor rekening tetap setelah rekening dibuat. Instruksi pembayaran, unggahan bukti, dan verifikasi rekening menggunakan rekening aktif yang ditugaskan kepada cabang terkait. Pembayaran yang memerlukan transfer membutuhkan setidaknya satu rekening efektif. Rincian perubahan rekening dan penilaian ulang bukti ada di [aturan penugasan rekening](design/branch-bank-allowlist.md).
 
-### 4.7 Reporting (Superadmin)
+### 4.7 Reporting
 
 | ID | Kebutuhan | Prioritas |
 |---|---|---|
 | AP-REP-01 | Laporan memuat satu baris per order line dari pesanan yang sudah dikirim, termasuk nama instansi pada API dan ekspor Excel. | Must |
-| AP-REP-02 | Filter: rentang tanggal, cabang (multi), status, jenis produk, C&C, PI. | Must |
+| AP-REP-02 | Filter mencakup rentang tanggal, cabang, status, dan kategori produk. API juga menerima filter jenis item, Deposit, dan PI. | Must |
 | AP-REP-03 | Tabel laporan dan sheet utama ekspor memakai urutan: No, Serial Number, Nama Instansi, Cabang, Jml Pcs, Produk, Harga/Pcs, Produksi, PI, Expres, Bea SPV, Total Tagihan, Ket. Metadata tanggal, invoice, status, jenis, C&C, dan flag PI tetap tersedia sebagai filter laporan. | Must |
 | AP-REP-04 | Sistem memproses ekspor Excel secara asinkron dengan header tetap dan format angka Rupiah. Hasil siap diunduh saat pekerjaan selesai. | Must |
 | AP-REP-05 | Ringkasan bulanan per cabang (rekap) sebagai sheet kedua. | Should |
+
+Neraca menghitung saldo awal, mutasi, dan saldo akhir Deposit dan Piutang Tempo secara terpisah. Filter kategori membatasi item pesanan. Saldo mengikuti cakupan cabang dan periode. Sheet Saldo Deposit dan Piutang Tempo ikut di ekspor Excel. Beranda cabang menampilkan saldo Deposit. Dashboard admin menghitung produk terlaris berdasarkan pcs dari pesanan Selesai dan Tempo yang sudah disetujui meski belum lunas.
 
 **Riwayat Transfer** menyediakan daftar bukti transfer lintas cabang, filter cabang dan tanggal transfer, pratinjau bukti, serta ekspor Excel. Superadmin dapat mengoreksi tanggal transfer atau nominal untuk riwayat dan ekspor. Sistem menyimpan nilai sebelumnya dan jejak perubahan. Koreksi ini hanya memengaruhi keluaran Riwayat Transfer.
 
@@ -270,7 +275,7 @@ Superadmin mengelola rekening BCA dan BRI, nama pemilik, status aktif, serta pen
 | `ai.digit_rek` | 4 | Jumlah digit akhir rekening yang dicocokkan |
 | `ai.mundur` | 1 | Toleransi mundur tanggal transfer (hari) |
 
-Pengaturan juga menampilkan status cadangan dan konfigurasi OCR. Superadmin dapat membuka **Reset data** di halaman ini (§4.12).
+Pengaturan juga menampilkan status cadangan, konfigurasi OCR, dan daftar penerima email Hasil, Invoice, Surat Jalan, serta Surat Tagihan Tempo. Superadmin dapat membuka **Reset data** di halaman ini (§4.12).
 
 ### 4.10 Profil admin
 
@@ -293,6 +298,16 @@ Superadmin memilih cakupan di Pengaturan lalu mengonfirmasi penghapusan permanen
 | Master data dan transaksi | Seluruh data pada kedua cakupan. Akun admin, pengaturan, dan audit administrasi tetap tersedia. |
 
 Server hanya menyelesaikan reset jika mendapat akses eksklusif ke data dan pekerjaan terkait sedang tidak berjalan. Jika pemeriksaan gagal, penghapusan dibatalkan tanpa perubahan sebagian. Berkas di penyimpanan dan cadangan mengikuti retensi yang berlaku.
+
+### 4.13 Upload Hasil
+
+Superadmin mengunggah Excel `.xlsx` berisi satu sheet. Sel A1 menentukan kategori `Klasikal` atau `Individual`. Baris kedua memuat `NAMA`, `INSTANSI`, `KODE HASIL`, dan `KODE CABANG`. Kode hasil dicocokkan dengan kode produk dalam kategori di A1. Grup Klasikal dihitung per kode cabang, kode produk, dan instansi. Grup Individual dihitung per kode cabang, kode produk, dan nama. Setiap baris sumber menambah satu pcs.
+
+Cabang memilih hasil miliknya dari editor Pesanan. Hasil tersedia berstatus **Belum dipesan**, lalu menampilkan status pesanan yang memakainya. Sistem mencegah satu kelompok masuk dua kali. Tenggat dihitung sejak impor berhasil dan memakai satu bulan kalender atau jumlah hari yang ditentukan saat unggah. Cabang diingatkan pada H-3, H-1, dan hari H. Hasil lewat tenggat yang masih belum dipesan ikut masuk ke draft berikutnya yang kompatibel.
+
+Manager dan Superadmin dapat mengunggah satu hingga enam PDF hasil resmi per kelompok dengan pesanan **Selesai**, masing-masing maksimal 100 MB. Cabang menerima email dan dapat membuka PDF dari Portal Cabang. Email memakai lampiran bila ukuran total mencapai paling banyak 17 MiB dan memakai tautan portal untuk ukuran yang lebih besar. Portal menampilkan status email serta menyediakan kirim ulang untuk kegagalan.
+
+Pengguna yang memasang portal dan masih login dapat mengaktifkan push dari Profil. Cabang menerima notifikasi hasil siap dipesan dan verifikasi pesanan, top-up, atau pelunasan Tempo. Admin menerima notifikasi pesanan masuk, impor hasil berhasil, dan email hasil resmi berhasil dikirim.
 
 ---
 
@@ -405,7 +420,7 @@ Sistem mendukung cadangan terenkripsi untuk PostgreSQL dan penyimpanan objek. Tu
 
 1. **Periode tagihan** mengikuti bulan kalender WIB dari tanggal pesanan dikirim. Pesanan yang dikirim 31 Oktober dan disetujui 2 November tetap masuk periode Oktober. Konversi ke Tempo memakai tanggal konversi. Sistem menerbitkan Surat Tagihan pada tanggal 1 bulan berikutnya. Persetujuan terlambat atau revisi yang mengubah tagihan dapat menerbitkan versi baru, dengan PDF lama tetap tersedia.
 2. **Jatuh tempo** memakai tanggal bayar 1–28 yang tersimpan pada pesanan, pada bulan setelah periode tagihan. Jika persetujuan melewati jatuh tempo semula, sistem memakai tanggal bayar berikutnya setelah persetujuan. Status lewat jatuh tempo mulai keesokan hari. Hari libur tidak menggeser tanggal bayar.
-3. **Pengiriman dan persetujuan**. Cabang dapat membayar sebagian atau seluruh total dengan Deposit saat submit Tempo, sampai batas saldo yang tersedia. Sisa masuk pemeriksaan plafon. Manager atau Superadmin menyetujui setelah rekening efektif cabang tersedia. Invoice dan Surat Jalan terbit saat disetujui. Status menjadi `approved_unpaid` bila ada sisa dan `done` bila saldo tagihan nol.
+3. **Pengiriman dan persetujuan**. Cabang dapat membayar sebagian atau seluruh total dengan Deposit saat submit Tempo, sampai batas saldo yang tersedia. Sisa masuk pemeriksaan plafon. Superadmin menyetujui setelah rekening efektif cabang tersedia. Invoice dan Surat Jalan terbit saat disetujui. Status menjadi `approved_unpaid` bila ada sisa dan `done` bila saldo tagihan nol.
 4. **Plafon bulanan** ditetapkan per cabang. Nilai 0 berarti tidak dibatasi. Pemakaian bulan berjalan mencakup sisa piutang yang berasal dari bulan itu dan nilai yang belum dibayar dari pesanan Tempo bulan itu yang menunggu persetujuan. Pembayaran awal dari Deposit mengurangi nilai yang memakai plafon. Konversi dan revisi yang menambah piutang juga tunduk pada plafon periode terkait.
 5. **Konversi pesanan** tersedia bagi Superadmin untuk pesanan Transfer atau Deposit yang sudah dikirim dan memenuhi syarat. Sistem mempertahankan alokasi Deposit dan transfer yang sah sebagai pembayaran awal lalu membukukan sisa sebagai piutang Tempo pada periode konversi. Konversi memerlukan alasan, izin Tempo cabang, dan rekening efektif, serta mengikuti plafon dan penahanan Tempo.
 6. **Pelunasan** boleh sebagian atau penuh dengan transfer, Deposit, atau keduanya. Deposit saja langsung dibukukan. Untuk pembayaran gabungan, sistem mencadangkan bagian Deposit sampai admin memutuskan bukti transfer, lalu mengembalikan bagian yang tidak terpakai atau seluruh cadangan bila ditolak. Sistem mengalokasikan pelunasan ke invoice terbuka tertua menurut tanggal pesanan, termasuk lintas periode. Kelebihan transfer yang disetujui Superadmin menambah saldo Deposit cabang. Migrasi 0033 memindahkan saldo kredit Tempo yang masih tersisa ke jurnal Deposit.

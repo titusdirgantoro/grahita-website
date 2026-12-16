@@ -36,9 +36,11 @@ import (
 	"github.com/grahita/portal/api/internal/platform/observability"
 	"github.com/grahita/portal/api/internal/platform/pdf"
 	"github.com/grahita/portal/api/internal/platform/storage"
+	"github.com/grahita/portal/api/internal/push"
 	"github.com/grahita/portal/api/internal/receivable"
 	"github.com/grahita/portal/api/internal/registration"
 	"github.com/grahita/portal/api/internal/report"
+	"github.com/grahita/portal/api/internal/results"
 	"github.com/grahita/portal/api/internal/settings"
 	"github.com/grahita/portal/api/internal/tutorial"
 	"github.com/grahita/portal/api/internal/users"
@@ -65,6 +67,8 @@ type Deps struct {
 		TestKey(context.Context, string) error
 	}
 	Catalog  *catalog.Service
+	Results  *results.Service
+	Push     *push.Service
 	Users    *users.Service
 	Branches *branch.Service
 	Bank     *bank.Service

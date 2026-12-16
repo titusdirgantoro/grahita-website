@@ -312,8 +312,8 @@ func TestPGDashboardMetrikChipDanRole(t *testing.T) {
 		}
 	}
 	terlaris, _ := d["produk_terlaris"].([]any)
-	if len(terlaris) != 1 || terlaris[0].(map[string]any)["product_id"] != produk || angka(t, terlaris[0].(map[string]any), "qty") != 5 {
-		t.Fatalf("product terlaris harus Produk Dashboard qty 5, dapat %v", terlaris)
+	if len(terlaris) != 1 || terlaris[0].(map[string]any)["product_id"] != produk || angka(t, terlaris[0].(map[string]any), "qty") != 1 {
+		t.Fatalf("product terlaris harus hanya menghitung 1 pcs dari pesanan selesai, dapat %v", terlaris)
 	}
 
 	// --- Filter satu cabang -------------------------------------------------

@@ -120,6 +120,9 @@ func (r *Repo) CreateDraft(ctx context.Context, branchID, createdBy, catatan str
 	if err != nil {
 		return order.Order{}, fmt.Errorf("query CreateOrderDraft: %w", err)
 	}
+	if err := attachResults(ctx, tx, id, branchID, lines); err != nil {
+		return order.Order{}, err
+	}
 	if err := insertLines(ctx, q, id, lines); err != nil {
 		return order.Order{}, err
 	}
@@ -177,6 +180,9 @@ func (r *Repo) UpdateDraft(ctx context.Context, id, branchID, catatan string, li
 	if err := q.ClearOrderLines(ctx, id); err != nil {
 		return order.Order{}, fmt.Errorf("query ClearOrderLines: %w", err)
 	}
+	if err := attachResults(ctx, tx, id, branchID, lines); err != nil {
+		return order.Order{}, err
+	}
 	if err := insertLines(ctx, q, id, lines); err != nil {
 		return order.Order{}, err
 	}
@@ -224,6 +230,7 @@ func insertLines(ctx context.Context, q *sqlc.Queries, orderID string, lines []o
 			continue
 		}
 		if err := q.InsertOrderLineProduct(ctx, sqlc.InsertOrderLineProductParams{
+			ResultGroupID: pgtypes.UUID(l.ResultID),
 			OrderID:       orderID,
 			LineNo:        int32(l.LineNo),
 			ProductID:     pgtypes.UUID(l.ProductID),
@@ -674,6 +681,7 @@ func loadOrder(ctx context.Context, q *sqlc.Queries, id, branchID string) (order
 	for _, l := range lines {
 		out.Lines = append(out.Lines, order.Line{
 			LineNo:        int(l.LineNo),
+			ResultID:      pgtypes.UUIDString(l.ResultGroupID),
 			Jenis:         l.Jenis,
 			ProductID:     pgtypes.UUIDString(l.ProductID),
 			Nama:          l.NamaSnapshot,

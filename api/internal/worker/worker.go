@@ -81,12 +81,18 @@ func (EmailScanArgs) Kind() string { return "email_outbox_pindai" }
 type EmailScanWorker struct {
 	river.WorkerDefaults[EmailScanArgs]
 	notif *notification.Service
+	hasil PengingatHasil
 }
 
 // Work menjalankan satu siklus pengiriman email.
 func (w *EmailScanWorker) Work(ctx context.Context, job *river.Job[EmailScanArgs]) error {
 	if w.notif == nil {
 		return nil
+	}
+	if w.hasil != nil {
+		if err := w.hasil.Remind(ctx); err != nil {
+			slog.ErrorContext(ctx, "gagal menjadwalkan pengingat hasil", "err", err)
+		}
 	}
 	hasil, err := w.notif.ProsesAntrean(ctx, 0)
 	slog.InfoContext(ctx, "pemindaian email outbox",
@@ -357,7 +363,41 @@ type PencatatJob interface {
 // Opsi menyesuaikan pembuatan worker tanpa mengubah pemanggil yang sudah ada.
 type Opsi func(*konfigurasiWorker)
 
+type PengingatHasil interface {
+	Remind(ctx context.Context) error
+}
+
+func DenganHasil(svc PengingatHasil) Opsi {
+	return func(k *konfigurasiWorker) { k.hasil = svc }
+}
+
+type PushSender interface {
+	Process(context.Context) error
+	PublicKey() string
+}
+
+type PushArgs struct{}
+
+func (PushArgs) Kind() string { return "portal_push" }
+
+type PushWorker struct {
+	river.WorkerDefaults[PushArgs]
+	svc PushSender
+}
+
+func (w *PushWorker) Timeout(*river.Job[PushArgs]) time.Duration { return 3 * time.Minute }
+
+func (w *PushWorker) Work(ctx context.Context, _ *river.Job[PushArgs]) error {
+	return w.svc.Process(ctx)
+}
+
+func DenganPush(svc PushSender) Opsi {
+	return func(k *konfigurasiWorker) { k.push = svc }
+}
+
 type konfigurasiWorker struct {
+	push          PushSender
+	hasil         PengingatHasil
 	pencatat      PencatatJob
 	tempo         *receivable.Service
 	tempoStore    storage.Store
@@ -435,8 +475,12 @@ func New(pool *database.Pool, cfg config.Config, notif *notification.Service, bk
 
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &PingWorker{})
+	pushEnabled := konf.push != nil && konf.push.PublicKey() != ""
+	if pushEnabled {
+		river.AddWorker(workers, &PushWorker{svc: konf.push})
+	}
 	if notif != nil {
-		river.AddWorker(workers, &EmailScanWorker{notif: notif})
+		river.AddWorker(workers, &EmailScanWorker{notif: notif, hasil: konf.hasil})
 	}
 	if bk != nil {
 		river.AddWorker(workers, &BackupWorker{svc: bk})
@@ -473,6 +517,11 @@ func New(pool *database.Pool, cfg config.Config, notif *notification.Service, bk
 	}
 
 	periodic := []*river.PeriodicJob{}
+	if pushEnabled {
+		periodic = append(periodic, river.NewPeriodicJob(river.PeriodicInterval(30*time.Second),
+			func() (river.JobArgs, *river.InsertOpts) { return PushArgs{}, nil },
+			&river.PeriodicJobOpts{ID: "portal-push", RunOnStart: true}))
+	}
 	if notif != nil {
 		interval := cfg.OutboxInterval
 		if interval < time.Second {

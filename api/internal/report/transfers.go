@@ -116,14 +116,14 @@ type TransferService struct {
 }
 
 func (s TransferService) List(ctx context.Context, actor auth.Actor, filter TransferFilter) (TransferPage, error) {
-	if !actor.Can(auth.CapAdminReports) {
+	if !actor.Can(auth.CapAdminSettings) {
 		return TransferPage{}, ErrForbidden
 	}
 	return s.Repo.ListTransfers(ctx, filter)
 }
 
 func (s TransferService) Proof(ctx context.Context, actor auth.Actor, id string) (string, string, error) {
-	if !actor.Can(auth.CapAdminReports) {
+	if !actor.Can(auth.CapAdminSettings) {
 		return "", "", ErrForbidden
 	}
 	if !uuidRe.MatchString(id) {
@@ -133,7 +133,7 @@ func (s TransferService) Proof(ctx context.Context, actor auth.Actor, id string)
 }
 
 func (s TransferService) Correct(ctx context.Context, actor auth.Actor, id string, correction TransferCorrection) error {
-	if !actor.Can(auth.CapAdminReports) {
+	if !actor.Can(auth.CapAdminSettings) {
 		return ErrForbidden
 	}
 	if !uuidRe.MatchString(id) {
@@ -156,7 +156,7 @@ func (s TransferService) Correct(ctx context.Context, actor auth.Actor, id strin
 }
 
 func (s TransferService) Changes(ctx context.Context, actor auth.Actor, id string, before int) (TransferChanges, error) {
-	if !actor.Can(auth.CapAdminReports) {
+	if !actor.Can(auth.CapAdminSettings) {
 		return TransferChanges{}, ErrForbidden
 	}
 	if !uuidRe.MatchString(id) {
@@ -180,7 +180,7 @@ func transferDescription(t Transfer) string {
 }
 
 func (s TransferService) Export(ctx context.Context, actor auth.Actor, filter TransferFilter, out io.Writer) error {
-	if !actor.Can(auth.CapAdminReports) {
+	if !actor.Can(auth.CapAdminSettings) {
 		return ErrForbidden
 	}
 

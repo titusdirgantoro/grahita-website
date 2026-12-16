@@ -6,7 +6,7 @@ import { usePublicPage } from "./use-public-page";
 import css from "./login.css?raw";
 
 /** Supplied login design connected to the existing host-only admin session. */
-export function HalamanMasuk() {
+export function HalamanMasuk({ hasil }: { hasil?: string } = {}) {
   usePublicPage("login");
   const { masuk } = useSesi();
   const navigate = useNavigate();
@@ -38,7 +38,10 @@ export function HalamanMasuk() {
     window.dispatchEvent(new CustomEvent("grahita:login"));
     try {
       await masuk(email, password);
-      if (mounted.current) await navigate({ to: "/" });
+      if (mounted.current) {
+        if (hasil) await navigate({ to: "/hasil", search: { id: hasil } });
+        else await navigate({ to: "/" });
+      }
     } catch (err) {
       if (mounted.current) setError(err instanceof ApiClientError ? err.message : "Terjadi kesalahan tak terduga.");
     } finally {

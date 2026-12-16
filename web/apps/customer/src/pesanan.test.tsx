@@ -145,6 +145,7 @@ const sertifikatCNC = {
  */
 function fetchPesanan(
   opsi: {
+    hasil?: { id: string; product_id: string; nama: string; qty: number }[];
     daftar?: unknown[];
     detail?: unknown;
     dokumen?: { id: string; versi: number }[];
@@ -196,6 +197,14 @@ function fetchPesanan(
       if (input.endsWith("/orders/o2/documents")) return json({ data: opsi.dokumen ?? [] });
       if (input.endsWith("/documents/invoice-revisi/download")) return json({ data: { url: "/files/invoice-revisi.pdf" } });
       if (input.endsWith("/catalog")) return json({ data: katalog });
+      if (input.includes("/results?tersedia=true")) return json({ data: (opsi.hasil ?? [
+        { id: "result-a", product_id: "p1", nama: "TK A", qty: 2 },
+        { id: "result-b", product_id: "p1", nama: "SD B", qty: 1 },
+        { id: "result-c", product_id: "p7", nama: "TK Sertifikat", qty: 1 },
+      ]).map((row) => ({
+        ...row, produk: katalog.find((p) => p.id === row.product_id)?.nama,
+        kategori: "Klasikal", status_pesanan: "unordered", tenggat: "2026-12-31", lewat_tenggat: false, jumlah_pdf: 0,
+      })) });
       if (input.endsWith("/bank-accounts")) {
         jumlahRekening += 1;
         if (opsi.rekeningGagalSetelah && jumlahRekening > opsi.rekeningGagalSetelah) {
@@ -452,17 +461,16 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
   });
 
   it("menghitung tambahan Express dan Super Express sekali per baris", async () => {
-    const panggilan = fetchPesanan();
+    const panggilan = fetchPesanan({ hasil: [
+      { id: "express-a", product_id: "p2", nama: "TK A", qty: 2 },
+      { id: "express-b", product_id: "p2", nama: "SD B", qty: 1 },
+    ] });
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
-    fireEvent.change(await screen.findByLabelText("Produk baris 1"), { target: { value: "p2" } });
-    fireEvent.change(screen.getByLabelText("Nama Instansi baris 1"), { target: { value: "TK A" } });
-    expect(screen.getByTestId("total-draft").textContent).toMatch(/112\.500/);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /TK A/ }));
+    expect(screen.getByTestId("total-draft").textContent).toMatch(/225\.000/);
     fireEvent.change(screen.getByLabelText("Layanan baris 1"), { target: { value: "express" } });
-    fireEvent.click(screen.getByRole("button", { name: "Tambah qty baris 1" }));
     expect(screen.getByTestId("total-draft").textContent).toMatch(/325\.000/);
-    fireEvent.click(screen.getByRole("button", { name: "Tambah baris" }));
-    fireEvent.change(screen.getByLabelText("Produk baris 2"), { target: { value: "p2" } });
-    fireEvent.change(screen.getByLabelText("Nama Instansi baris 2"), { target: { value: "SD B" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /SD B/ }));
     expect((screen.getByLabelText("Layanan baris 2") as HTMLSelectElement).value).toBe("regular");
     fireEvent.change(screen.getByLabelText("Layanan baris 2"), { target: { value: "super_express" } });
     expect(screen.getByTestId("total-draft").textContent).toMatch(/587\.500/);
@@ -478,17 +486,12 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
 
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
 
-    const pilih = await screen.findByLabelText("Produk baris 1");
-    fireEvent.change(pilih, { target: { value: "p1" } });
-    fireEvent.change(screen.getByLabelText("Nama Instansi baris 1"), { target: { value: "TK A" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /TK A/ }));
 
     // Harga satuan datang dari katalog cabang, bukan diisi pengguna.
     const subtotalAwal = await screen.findByTestId("total-draft");
-    expect(subtotalAwal.textContent).toMatch(/100\.000/);
-
-    fireEvent.click(screen.getByRole("button", { name: "Tambah qty baris 1" }));
-    expect((screen.getByLabelText("Qty baris 1") as HTMLInputElement).value).toBe("2");
-    expect(screen.getByTestId("total-draft").textContent).toMatch(/200\.000/);
+    expect(subtotalAwal.textContent).toMatch(/200\.000/);
+    expect(screen.queryByLabelText("Qty baris 1")).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Catatan (opsional)"), {
       target: { value: "dikirim pagi" },
@@ -501,55 +504,53 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
       // Harga/total dihitung server; nama instansi melekat pada baris.
       expect(JSON.parse(String(kirim?.init?.body))).toEqual({
         catatan: "dikirim pagi",
-        lines: [{ product_id: "p1", qty: 2, nama_instansi: "TK A", keterangan: "", service_level: "regular" }],
+        lines: [{ result_id: "result-a", keterangan: "", service_level: "regular" }],
       });
     });
   });
 
-  it("menolak menyimpan draft tanpa produk", async () => {
+  it("menahan penyimpanan draft tanpa hasil", async () => {
     const panggilan = fetchPesanan();
 
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
-    await screen.findByLabelText("Produk baris 1");
+    await screen.findByRole("checkbox", { name: /TK A/ });
 
     fireEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
 
-    expect(await screen.findByText("Pilih minimal satu produk sebelum menyimpan draft.")).toBeDefined();
+    expect((screen.getByRole("button", { name: "Simpan draft" }) as HTMLButtonElement).disabled).toBe(true);
     expect(panggilan.some((p) => p.init?.method === "POST")).toBe(false);
   });
 
   it("menjaga dua instansi pada dua baris produk yang sama", async () => {
     const panggilan = fetchPesanan();
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
-    fireEvent.change(await screen.findByLabelText("Produk baris 1"), { target: { value: "p1" } });
-    fireEvent.change(screen.getByLabelText("Nama Instansi baris 1"), { target: { value: "TK A" } });
-    fireEvent.click(screen.getByRole("button", { name: "Tambah baris" }));
-    const produkKedua = screen.getByLabelText("Produk baris 2") as HTMLSelectElement;
-    expect((within(produkKedua).getByRole("option", { name: "Bio Magnetik" }) as HTMLOptionElement).disabled).toBe(false);
-    fireEvent.change(produkKedua, { target: { value: "p1" } });
-    fireEvent.change(screen.getByLabelText("Nama Instansi baris 2"), { target: { value: "SD B" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /TK A/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /SD B/ }));
     fireEvent.click(screen.getByRole("button", { name: "Simpan draft" }));
     await waitFor(() => {
       const kirim = panggilan.find((p) => p.init?.method === "POST" && p.url.endsWith("/orders"));
       expect(kirim).toBeDefined();
       expect(JSON.parse(String(kirim?.init?.body)).lines).toEqual([
-        { product_id: "p1", qty: 1, nama_instansi: "TK A", keterangan: "", service_level: "regular" },
-        { product_id: "p1", qty: 1, nama_instansi: "SD B", keterangan: "", service_level: "regular" },
+        { result_id: "result-a", keterangan: "", service_level: "regular" },
+        { result_id: "result-b", keterangan: "", service_level: "regular" },
       ]);
     });
   });
 
   it("menandai Sertifikat terpisah dan tetap mengizinkan beberapa instansi", async () => {
-    fetchPesanan();
+    fetchPesanan({ hasil: [
+      { id: "sertifikat-a", product_id: "p7", nama: "TK Sertifikat A", qty: 1 },
+      { id: "sertifikat-b", product_id: "p7", nama: "TK Sertifikat B", qty: 1 },
+      { id: "reguler-a", product_id: "p1", nama: "TK Reguler", qty: 1 },
+    ] });
 
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
-    const pilih = await screen.findByLabelText("Produk baris 1");
-    fireEvent.change(pilih, { target: { value: "p7" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /TK Sertifikat A/ }));
 
     expect(await screen.findByText(/Sertifikat dipesan terpisah/)).toBeDefined();
-    expect((screen.getByRole("button", { name: "Tambah baris" }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Tambah baris" }));
-    expect(screen.getByLabelText("Nama Instansi baris 2")).toBeDefined();
+    expect((screen.getByRole("checkbox", { name: /TK Reguler/ }) as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: /TK Sertifikat B/ }));
+    expect(screen.getByRole("heading", { name: "TK Sertifikat B" })).toBeDefined();
   });
 
   it("memuat draft yang diubah dan mempertahankan nama instansi", async () => {
@@ -581,8 +582,7 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
     fetchPesanan();
 
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
-    const pilih = await screen.findByLabelText("Produk baris 1");
-    fireEvent.change(pilih, { target: { value: "p7" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /TK Sertifikat/ }));
 
     // Baris biaya packaging ditampilkan sebagai baris terkunci: dibuat server,
     // tidak bisa diubah atau dihapus dari editor (PRD CP-SER-02).
@@ -601,8 +601,7 @@ describe("Customer Portal — editor pesanan (F1-11)", () => {
     fetchPesanan();
 
     render(<RouterProvider router={buatRouter("/pesanan/baru")} />);
-    const pilih = await screen.findByLabelText("Produk baris 1");
-    fireEvent.change(pilih, { target: { value: "p1" } });
+    fireEvent.click(await screen.findByRole("checkbox", { name: /TK A/ }));
 
     await screen.findByTestId("total-draft");
     expect(screen.queryByTestId("baris-packaging")).toBeNull();

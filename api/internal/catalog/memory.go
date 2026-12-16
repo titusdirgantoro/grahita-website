@@ -183,6 +183,8 @@ func (m *Memory) ListProductsForAdmin(_ context.Context, f ProductFilter) ([]Pro
 		switch {
 		case q != "" && !strings.Contains(strings.ToLower(p.Nama), q) && !strings.Contains(strings.ToLower(p.Kode), q):
 			continue
+		case f.CategoryID != "" && p.CategoryID != f.CategoryID:
+			continue
 		case f.Jenis != "" && p.Jenis != f.Jenis:
 			continue
 		case f.Active != nil && p.IsActive != *f.Active:
@@ -209,7 +211,7 @@ func (m *Memory) GetProduct(_ context.Context, id string) (Product, error) {
 func (m *Memory) CreateProduct(_ context.Context, in Product, rec audit.Entry) (Product, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := m.cekKode(in.Kode, ""); err != nil {
+	if err := m.cekKode(in.Kode, in.CategoryID, ""); err != nil {
 		return Product{}, err
 	}
 	m.seq++
@@ -225,11 +227,14 @@ func (m *Memory) CreateProduct(_ context.Context, in Product, rec audit.Entry) (
 func (m *Memory) UpdateProduct(_ context.Context, in Product, rec audit.Entry) (Product, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if err := m.cekKode(in.Kode, in.ID); err != nil {
+	if err := m.cekKode(in.Kode, in.CategoryID, in.ID); err != nil {
 		return Product{}, err
 	}
 	for i, p := range m.products {
 		if p.ID == in.ID {
+			if in.KeepPrice {
+				in.HargaDefault = p.HargaDefault
+			}
 			m.products[i] = in
 			m.audit = append(m.audit, rec)
 			return in, nil
@@ -259,11 +264,11 @@ func (m *Memory) DeleteProduct(_ context.Context, id string, rec audit.Entry) er
 }
 
 // ProductKodeTaken melaporkan apakah kode sudah dipakai produk lain.
-func (m *Memory) ProductKodeTaken(_ context.Context, kode, exceptID string) (bool, error) {
+func (m *Memory) ProductKodeTaken(_ context.Context, kode, categoryID, exceptID string) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, p := range m.products {
-		if p.ID != exceptID && p.Kode != "" && p.Kode == kode {
+		if p.ID != exceptID && p.CategoryID == categoryID && p.Kode != "" && (p.Kode == kode || categoryID != "" && strings.EqualFold(p.Kode, kode)) {
 			return true, nil
 		}
 	}
@@ -358,12 +363,12 @@ func (m *Memory) terapkanSel(branchID, productID string, t *TarifSel) {
 }
 
 // cekKode menolak kode duplikat.
-func (m *Memory) cekKode(kode, exceptID string) error {
+func (m *Memory) cekKode(kode, categoryID, exceptID string) error {
 	if kode == "" {
 		return nil
 	}
 	for _, p := range m.products {
-		if p.ID != exceptID && p.Kode == kode {
+		if p.ID != exceptID && p.CategoryID == categoryID && (p.Kode == kode || categoryID != "" && strings.EqualFold(p.Kode, kode)) {
 			return ErrKodeTaken
 		}
 	}

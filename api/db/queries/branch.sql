@@ -23,7 +23,7 @@ SELECT branches.id, nama, COALESCE(nama_kepala, '') AS nama_kepala,
 -- name: ListBranchDetails :many
 -- Filter opsional memakai sqlc.narg: q (pola ILIKE nama/email), aktif, cnc,
 -- tempo. q dikirim sudah berbentuk pola '%kata%'.
-SELECT b.id,
+SELECT b.id, COALESCE(b.kode, '') AS kode,
        b.nama,
        COALESCE(b.nama_kepala, '')   AS nama_kepala,
        COALESCE(b.email::text, ''::text)::text   AS email,
@@ -61,7 +61,7 @@ SELECT b.id,
  ORDER BY b.nama;
 
 -- name: GetBranchDetail :one
-SELECT b.id,
+SELECT b.id, COALESCE(b.kode, '') AS kode,
        b.nama,
        COALESCE(b.nama_kepala, '')   AS nama_kepala,
        COALESCE(b.email::text, ''::text)::text   AS email,
@@ -93,9 +93,10 @@ SELECT b.id,
  WHERE b.id = $1;
 
 -- name: CreateBranchDetail :one
-INSERT INTO branches (nama, nama_kepala, email, jabatan_kepala, identity_status, telepon,
+INSERT INTO branches (kode, nama, nama_kepala, email, jabatan_kepala, identity_status, telepon,
                       is_cnc, is_tempo, allow_transfer, tanggal_bayar, tempo_monthly_limit, tahan_bila_telat, pajak_in, is_active)
 VALUES (
+    sqlc.narg(kode),
     sqlc.arg(nama),
     sqlc.narg(nama_kepala),
     sqlc.narg(email),
@@ -117,7 +118,8 @@ RETURNING id;
 -- Perubahan penuh satu cabang. Email cabang = email login akun cabang, jadi
 -- pemanggil wajib ikut menyelaraskan branch_users.email di transaksi yang sama.
 UPDATE branches
-   SET nama        = sqlc.arg(nama),
+   SET kode        = sqlc.narg(kode),
+       nama        = sqlc.arg(nama),
        nama_kepala = sqlc.narg(nama_kepala),
        email       = sqlc.narg(email),
        jabatan_kepala = sqlc.narg(jabatan_kepala),

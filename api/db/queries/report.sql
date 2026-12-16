@@ -69,6 +69,8 @@ SELECT o.tanggal,
         OR o.branch_id = ANY(sqlc.arg(cabang_ids)::uuid[]))
    AND (sqlc.arg(status)::text = '' OR o.status::text = sqlc.arg(status)::text)
    AND (sqlc.arg(jenis)::text  = '' OR l.jenis::text  = sqlc.arg(jenis)::text)
+   AND (sqlc.narg(category_id)::uuid IS NULL OR EXISTS (
+        SELECT 1 FROM products p WHERE p.id=l.product_id AND p.category_id=sqlc.narg(category_id)::uuid))
    AND (sqlc.narg(is_cnc)::bool     IS NULL OR o.is_cnc     = sqlc.narg(is_cnc)::bool)
    AND (sqlc.narg(pajak_in)::bool   IS NULL OR b.pajak_in   = sqlc.narg(pajak_in)::bool)
    AND (sqlc.arg(setelah_tanggal)::text = ''
@@ -93,6 +95,8 @@ SELECT count(*)::bigint            AS jumlah_baris,
         OR o.branch_id = ANY(sqlc.arg(cabang_ids)::uuid[]))
    AND (sqlc.arg(status)::text = '' OR o.status::text = sqlc.arg(status)::text)
    AND (sqlc.arg(jenis)::text  = '' OR l.jenis::text  = sqlc.arg(jenis)::text)
+   AND (sqlc.narg(category_id)::uuid IS NULL OR EXISTS (
+        SELECT 1 FROM products p WHERE p.id=l.product_id AND p.category_id=sqlc.narg(category_id)::uuid))
    AND (sqlc.narg(is_cnc)::bool     IS NULL OR o.is_cnc     = sqlc.narg(is_cnc)::bool)
    AND (sqlc.narg(pajak_in)::bool   IS NULL OR b.pajak_in   = sqlc.narg(pajak_in)::bool);
 

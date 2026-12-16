@@ -36,6 +36,14 @@ a {
   color: inherit;
 }
 
+:where(a[href], button, summary, select, label[for], label:has(input:is([type="checkbox"], [type="radio"])), input:is([type="checkbox"], [type="radio"]), [role="button"], [role="tab"], [role="switch"]) {
+  cursor: pointer;
+}
+
+:where(:disabled, [aria-disabled="true"], label:has(input:disabled)) {
+  cursor: not-allowed;
+}
+
 h1,
 h2,
 h3,

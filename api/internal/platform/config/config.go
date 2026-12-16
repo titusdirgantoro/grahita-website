@@ -93,12 +93,15 @@ type Config struct {
 	// SMTP (Mailpit saat lokal, Gmail saat produksi). Timeout adalah batas
 	// waktu TOTAL satu operasi kirim supaya peer SMTP yang diam tidak
 	// menggantung worker (temuan QA F1-05).
-	SMTPHost    string
-	SMTPPort    int
-	SMTPUser    string
-	SMTPPass    string
-	MailFrom    string
-	SMTPTimeout time.Duration
+	PushPublicKey  string
+	PushPrivateKey string
+	PushContact    string
+	SMTPHost       string
+	SMTPPort       int
+	SMTPUser       string
+	SMTPPass       string
+	MailFrom       string
+	SMTPTimeout    time.Duration
 
 	// Email outbox (F1-16): jeda pemindaian, batas percobaan kirim per email,
 	// dan ukuran batch worker pengirim email.
@@ -258,6 +261,9 @@ func Load() (Config, error) {
 		S3SecretKey:            env("S3_SECRET_KEY", ""),
 		S3UsePathStyle:         envBool("S3_USE_PATH_STYLE", true),
 		SMTPHost:               env("SMTP_HOST", ""),
+		PushPublicKey:          env("PUSH_VAPID_PUBLIC_KEY", ""),
+		PushPrivateKey:         env("PUSH_VAPID_PRIVATE_KEY", ""),
+		PushContact:            env("PUSH_VAPID_CONTACT", ""),
 		SMTPPort:               envInt("SMTP_PORT", 1025),
 		SMTPUser:               env("SMTP_USER", ""),
 		SMTPPass:               env("SMTP_PASS", ""),

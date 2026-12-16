@@ -30,14 +30,14 @@ func (a reevaluateAIFake) AISettings(context.Context) (settings.AISettings, erro
 }
 
 func TestReevaluateServiceGuardDanIdempotensi(t *testing.T) {
-	manager := auth.Actor{UserID: "00000000-0000-0000-0000-000000000001", Kind: auth.KindAdmin, Role: auth.RoleManager}
+	superadmin := auth.Actor{UserID: "00000000-0000-0000-0000-000000000001", Kind: auth.KindAdmin, Role: auth.RoleSuperadmin}
 	branch := auth.Actor{UserID: "00000000-0000-0000-0000-000000000002", Kind: auth.KindBranch}
 	const orderID = "00000000-0000-0000-0000-000000000010"
 
-	t.Run("manager boleh dan outcome duplicate diteruskan", func(t *testing.T) {
+	t.Run("superadmin boleh dan outcome duplicate diteruskan", func(t *testing.T) {
 		repo := &reevaluateRepoFake{result: ReevaluateResult{Duplicate: true}}
 		svc := NewReevaluateService(repo, reevaluateAIFake{settings: settings.AISettings{Aktif: true}})
-		got, err := svc.Enqueue(context.Background(), manager, orderID)
+		got, err := svc.Enqueue(context.Background(), superadmin, orderID)
 		if err != nil || !got.Duplicate || got.Queued || repo.calls != 1 {
 			t.Fatalf("outcome tidak sesuai: %+v err=%v calls=%d", got, err, repo.calls)
 		}
@@ -46,7 +46,7 @@ func TestReevaluateServiceGuardDanIdempotensi(t *testing.T) {
 	t.Run("ai mati fail closed sebelum repository", func(t *testing.T) {
 		repo := &reevaluateRepoFake{}
 		svc := NewReevaluateService(repo, reevaluateAIFake{})
-		_, err := svc.Enqueue(context.Background(), manager, orderID)
+		_, err := svc.Enqueue(context.Background(), superadmin, orderID)
 		if !errors.Is(err, ErrAIDisabled) || repo.calls != 0 {
 			t.Fatalf("harus AI_DISABLED tanpa enqueue, err=%v calls=%d", err, repo.calls)
 		}

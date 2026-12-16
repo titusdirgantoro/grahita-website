@@ -488,7 +488,7 @@ function IsiDashboard({
       </Card>
 
       <Card className={styles.c6}>
-        <CardHead title="Product terlaris" tools={<span className="muted small">dalam qty</span>} />
+        <CardHead title="Product terlaris" tools={<span className="muted small">pcs terjual</span>} />
         {data.produk_terlaris.length ? (
           <div className={styles.rank} data-testid="produk-terlaris">
             {data.produk_terlaris.map((p) => (

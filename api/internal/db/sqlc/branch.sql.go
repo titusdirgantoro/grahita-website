@@ -79,28 +79,30 @@ func (q *Queries) BranchHasOrders(ctx context.Context, branchID string) (bool, e
 }
 
 const createBranchDetail = `-- name: CreateBranchDetail :one
-INSERT INTO branches (nama, nama_kepala, email, jabatan_kepala, identity_status, telepon,
+INSERT INTO branches (kode, nama, nama_kepala, email, jabatan_kepala, identity_status, telepon,
                       is_cnc, is_tempo, allow_transfer, tanggal_bayar, tempo_monthly_limit, tahan_bila_telat, pajak_in, is_active)
 VALUES (
     $1,
     $2,
     $3,
     $4,
-    $5::branch_identity_status,
-    $6,
+    $5,
+    $6::branch_identity_status,
     $7,
     $8,
     $9,
-    $10::smallint,
-    $11::bigint,
-    $12,
+    $10,
+    $11::smallint,
+    $12::bigint,
     $13,
-    $14
+    $14,
+    $15
 )
 RETURNING id
 `
 
 type CreateBranchDetailParams struct {
+	Kode              pgtype.Text          `json:"kode"`
 	Nama              string               `json:"nama"`
 	NamaKepala        pgtype.Text          `json:"nama_kepala"`
 	Email             pgtype.Text          `json:"email"`
@@ -119,6 +121,7 @@ type CreateBranchDetailParams struct {
 
 func (q *Queries) CreateBranchDetail(ctx context.Context, arg CreateBranchDetailParams) (string, error) {
 	row := q.db.QueryRow(ctx, createBranchDetail,
+		arg.Kode,
 		arg.Nama,
 		arg.NamaKepala,
 		arg.Email,
@@ -275,7 +278,7 @@ func (q *Queries) GetBranch(ctx context.Context, id string) (GetBranchRow, error
 }
 
 const getBranchDetail = `-- name: GetBranchDetail :one
-SELECT b.id,
+SELECT b.id, COALESCE(b.kode, '') AS kode,
        b.nama,
        COALESCE(b.nama_kepala, '')   AS nama_kepala,
        COALESCE(b.email::text, ''::text)::text   AS email,
@@ -309,6 +312,7 @@ SELECT b.id,
 
 type GetBranchDetailRow struct {
 	ID                        string      `json:"id"`
+	Kode                      string      `json:"kode"`
 	Nama                      string      `json:"nama"`
 	NamaKepala                string      `json:"nama_kepala"`
 	Email                     string      `json:"email"`
@@ -334,6 +338,7 @@ func (q *Queries) GetBranchDetail(ctx context.Context, id string) (GetBranchDeta
 	var i GetBranchDetailRow
 	err := row.Scan(
 		&i.ID,
+		&i.Kode,
 		&i.Nama,
 		&i.NamaKepala,
 		&i.Email,
@@ -358,7 +363,7 @@ func (q *Queries) GetBranchDetail(ctx context.Context, id string) (GetBranchDeta
 
 const listBranchDetails = `-- name: ListBranchDetails :many
 
-SELECT b.id,
+SELECT b.id, COALESCE(b.kode, '') AS kode,
        b.nama,
        COALESCE(b.nama_kepala, '')   AS nama_kepala,
        COALESCE(b.email::text, ''::text)::text   AS email,
@@ -405,6 +410,7 @@ type ListBranchDetailsParams struct {
 
 type ListBranchDetailsRow struct {
 	ID                        string      `json:"id"`
+	Kode                      string      `json:"kode"`
 	Nama                      string      `json:"nama"`
 	NamaKepala                string      `json:"nama_kepala"`
 	Email                     string      `json:"email"`
@@ -448,6 +454,7 @@ func (q *Queries) ListBranchDetails(ctx context.Context, arg ListBranchDetailsPa
 		var i ListBranchDetailsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kode,
 			&i.Nama,
 			&i.NamaKepala,
 			&i.Email,
@@ -492,25 +499,27 @@ func (q *Queries) ReplaceRegistrationToken(ctx context.Context, branchID string)
 
 const updateBranchDetail = `-- name: UpdateBranchDetail :exec
 UPDATE branches
-   SET nama        = $1,
-       nama_kepala = $2,
-       email       = $3,
-       jabatan_kepala = $4,
-       identity_status = $5::branch_identity_status,
-       telepon     = $6,
-       is_cnc      = $7,
-       is_tempo    = $8,
-       allow_transfer = $9,
-       tanggal_bayar = $10::smallint,
-       tempo_monthly_limit = $11::bigint,
-       tahan_bila_telat = $12,
-       pajak_in    = $13,
-       is_active   = $14,
+   SET kode        = $1,
+       nama        = $2,
+       nama_kepala = $3,
+       email       = $4,
+       jabatan_kepala = $5,
+       identity_status = $6::branch_identity_status,
+       telepon     = $7,
+       is_cnc      = $8,
+       is_tempo    = $9,
+       allow_transfer = $10,
+       tanggal_bayar = $11::smallint,
+       tempo_monthly_limit = $12::bigint,
+       tahan_bila_telat = $13,
+       pajak_in    = $14,
+       is_active   = $15,
        updated_at  = now()
- WHERE id = $15
+ WHERE id = $16
 `
 
 type UpdateBranchDetailParams struct {
+	Kode              pgtype.Text          `json:"kode"`
 	Nama              string               `json:"nama"`
 	NamaKepala        pgtype.Text          `json:"nama_kepala"`
 	Email             pgtype.Text          `json:"email"`
@@ -532,6 +541,7 @@ type UpdateBranchDetailParams struct {
 // pemanggil wajib ikut menyelaraskan branch_users.email di transaksi yang sama.
 func (q *Queries) UpdateBranchDetail(ctx context.Context, arg UpdateBranchDetailParams) error {
 	_, err := q.db.Exec(ctx, updateBranchDetail,
+		arg.Kode,
 		arg.Nama,
 		arg.NamaKepala,
 		arg.Email,

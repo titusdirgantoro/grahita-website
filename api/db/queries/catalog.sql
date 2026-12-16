@@ -6,13 +6,13 @@
 -- ---------- Pembacaan katalog ----------
 
 -- name: ListProducts :many
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  ORDER BY urutan, nama;
 
 -- name: ListActiveProducts :many
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  WHERE is_active
@@ -57,26 +57,29 @@ SELECT p.id, p.nama, p.jenis::text AS jenis,
 -- Daftar produk untuk halaman katalog admin: TERMASUK produk nonaktif supaya
 -- bisa diaktifkan kembali. Filter opsional: q (pola ILIKE nama/kode, sudah
 -- berbentuk '%kata%'), jenis, aktif.
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  WHERE (sqlc.narg(q)::text IS NULL
         OR nama ILIKE sqlc.narg(q)::text
-        OR COALESCE(kode, '') ILIKE sqlc.narg(q)::text)
+        OR (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END) ILIKE sqlc.narg(q)::text)
    AND (sqlc.narg(jenis)::product_kind IS NULL OR jenis = sqlc.narg(jenis)::product_kind)
    AND (sqlc.narg(aktif)::boolean IS NULL OR is_active = sqlc.narg(aktif)::boolean)
+   AND (sqlc.narg(filter_category_id)::uuid IS NULL OR category_id = sqlc.narg(filter_category_id)::uuid)
  ORDER BY urutan, nama;
 
 -- name: GetProductForAdmin :one
-SELECT id, kode, nama, jenis::text AS jenis,
+SELECT id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
        COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active
   FROM products
  WHERE id = $1;
 
 -- name: CreateProduct :one
-INSERT INTO products (kode, nama, jenis, deskripsi, harga_default, urutan, is_active)
+INSERT INTO products (category_id, kode, category_code, nama, jenis, deskripsi, harga_default, urutan, is_active)
 VALUES (
-    sqlc.narg(kode),
+    sqlc.narg(category_id)::uuid,
+    CASE WHEN sqlc.narg(category_id)::uuid IS NULL THEN sqlc.narg(kode)::text END,
+    CASE WHEN sqlc.narg(category_id)::uuid IS NOT NULL THEN sqlc.narg(kode)::text END,
     sqlc.arg(nama),
     sqlc.arg(jenis)::product_kind,
 
@@ -85,24 +88,26 @@ VALUES (
     sqlc.arg(urutan),
     sqlc.arg(is_active)
 )
-RETURNING id, kode, nama, jenis::text AS jenis,
+RETURNING id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
           COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active;
 
 -- name: UpdateProduct :one
 -- Perubahan penuh satu produk. Harga default bukan cadangan katalog: ia hanya
 -- dipakai sebagai nilai awal saat mengisi matriks harga.
 UPDATE products
-   SET kode          = sqlc.narg(kode),
+   SET category_id   = sqlc.narg(category_id)::uuid,
+       kode          = CASE WHEN sqlc.narg(category_id)::uuid IS NULL THEN sqlc.narg(kode)::text ELSE kode END,
+       category_code = CASE WHEN sqlc.narg(category_id)::uuid IS NOT NULL THEN sqlc.narg(kode)::text END,
        nama          = sqlc.arg(nama),
        jenis         = sqlc.arg(jenis)::product_kind,
 
        deskripsi     = sqlc.narg(deskripsi),
-       harga_default = sqlc.arg(harga_default),
+       harga_default = CASE WHEN sqlc.arg(keep_price)::boolean THEN harga_default ELSE sqlc.arg(harga_default)::bigint END,
        urutan        = sqlc.arg(urutan),
        is_active     = sqlc.arg(is_active),
        updated_at    = now()
  WHERE id = sqlc.arg(id)
-RETURNING id, kode, nama, jenis::text AS jenis,
+RETURNING id, (CASE WHEN category_id IS NULL THEN COALESCE(kode, '') ELSE COALESCE(category_code, '') END)::text AS kode, category_id, nama, jenis::text AS jenis,
           COALESCE(deskripsi, '') AS deskripsi, harga_default, urutan, is_active;
 
 -- name: DeleteProduct :exec
@@ -113,7 +118,9 @@ DELETE FROM products WHERE id = $1;
 -- produk itu sendiri.
 SELECT EXISTS (
     SELECT 1 FROM products
-     WHERE kode = sqlc.arg(kode)
+     WHERE CASE WHEN sqlc.narg(category_id)::uuid IS NULL THEN kode = sqlc.arg(kode)::text
+                ELSE category_id = sqlc.narg(category_id)::uuid
+                 AND upper(btrim(category_code)) = upper(btrim(sqlc.arg(kode)::text)) END
        AND (sqlc.narg(except_id)::uuid IS NULL OR id <> sqlc.narg(except_id)::uuid)
 )::boolean;
 
@@ -122,6 +129,7 @@ SELECT EXISTS (
 -- tarif berversi (impor maupun edit matriks), tidak boleh dihapus — keduanya
 -- memakai ON DELETE RESTRICT; nonaktifkan saja produknya.
 SELECT (EXISTS (SELECT 1 FROM order_lines ol WHERE ol.product_id = sqlc.arg(product_id)::uuid)
+     OR EXISTS (SELECT 1 FROM result_groups rg WHERE rg.product_id = sqlc.arg(product_id)::uuid)
      OR EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = sqlc.arg(product_id)::uuid))::boolean;
 
 -- ---------- Matriks harga per cabang ----------

@@ -70,14 +70,14 @@ func TestPGKatalogHargaBerbedaDanProdukTanpaHarga(t *testing.T) {
 	}
 
 	// Admin melihat seluruh produk (termasuk yang belum punya harga).
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
-	status, body, _ = apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/products", "", cookiesMgr, "")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/products", "", cookiesSA, "")
 	if status != http.StatusOK || len(dataList(t, body)) != 2 {
 		t.Fatalf("admin harus melihat 2 produk, dapat %d (%v)", status, body)
 	}
 
 	// Matriks harga: 2 baris produk × 3 kolom cabang, hanya 3 sel berisi.
-	status, body, _ = apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/prices", "", cookiesMgr, "")
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/prices", "", cookiesSA, "")
 	if status != http.StatusOK {
 		t.Fatalf("matriks harga harus 200, dapat %d", status)
 	}
@@ -89,7 +89,7 @@ func TestPGKatalogHargaBerbedaDanProdukTanpaHarga(t *testing.T) {
 
 	// Isi sel lewat batch edit → katalog cabang A bertambah.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices",
-		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":50000}]}`, f.branchA, tanpaHarga), cookiesMgr, csrfMgr)
+		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":50000}]}`, f.branchA, tanpaHarga), cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("isi sel harus 200, dapat %d (%v)", status, body)
 	}
@@ -100,7 +100,7 @@ func TestPGKatalogHargaBerbedaDanProdukTanpaHarga(t *testing.T) {
 
 	// Kosongkan sel → produk hilang lagi dari katalog cabang A.
 	status, _, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices",
-		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":null}]}`, f.branchA, tanpaHarga), cookiesMgr, csrfMgr)
+		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":null}]}`, f.branchA, tanpaHarga), cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("kosongkan sel harus 200, dapat %d", status)
 	}
@@ -126,11 +126,11 @@ func TestPGKatalogHargaBerbedaDanProdukTanpaHarga(t *testing.T) {
 func TestPGEditKomponenTarifBerversi(t *testing.T) {
 	f := newPGFixture(t)
 	ctx := context.Background()
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	produk := insertProdukFull(t, ctx, f.pool, "P-KMP", "Produk Berkomponen", "reguler", 0, 7)
 	put := func(body string) {
 		t.Helper()
-		status, resp, _ := apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices", body, cookiesMgr, csrfMgr)
+		status, resp, _ := apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices", body, cookiesSA, csrfSA)
 		if status != http.StatusOK {
 			t.Fatalf("PUT harga harus 200, dapat %d (%v)", status, resp)
 		}
@@ -181,7 +181,7 @@ func TestPGEditKomponenTarifBerversi(t *testing.T) {
 		t.Fatalf("branch_prices harus memproyeksikan tarif master 41.510, dapat %d %v", harga, ok)
 	}
 	// Matriks admin mengembalikan komponennya.
-	_, body, _ := apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/prices?branch_id="+f.branchA, "", cookiesMgr, "")
+	_, body, _ := apiReq(t, http.DefaultClient, http.MethodGet, f.srv.URL+"/api/v1/admin/prices?branch_id="+f.branchA, "", cookiesSA, "")
 	var sel map[string]any
 	for _, c := range dataMap(t, body)["sel"].([]any) {
 		if c.(map[string]any)["product_id"] == produk {
@@ -244,7 +244,7 @@ func TestPGEditKomponenTarifBerversi(t *testing.T) {
 	}
 
 	// Riwayat tarif membuat produk tidak bisa dihapus (bukan 500 dari FK).
-	status, body, _ := apiReq(t, http.DefaultClient, http.MethodDelete, f.srv.URL+"/api/v1/admin/products/"+produk, "", cookiesMgr, csrfMgr)
+	status, body, _ := apiReq(t, http.DefaultClient, http.MethodDelete, f.srv.URL+"/api/v1/admin/products/"+produk, "", cookiesSA, csrfSA)
 	if status != http.StatusConflict {
 		t.Fatalf("hapus produk bertarif berversi harus 409, dapat %d (%v)", status, body)
 	}
@@ -276,9 +276,9 @@ func TestPGPerubahanHargaTidakMengubahPesananLama(t *testing.T) {
 	}
 
 	// Ubah harga master cabang A.
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices",
-		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":222000}]}`, f.branchA, produkID), cookiesMgr, csrfMgr)
+		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":222000}]}`, f.branchA, produkID), cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("ubah harga harus 200, dapat %d (%v)", status, body)
 	}
@@ -307,7 +307,7 @@ func TestPGPerubahanHargaTidakMengubahPesananLama(t *testing.T) {
 	}
 
 	// Produk yang sudah dipakai pesanan tidak boleh dihapus (ON DELETE RESTRICT).
-	status, body, _ = apiReq(t, http.DefaultClient, http.MethodDelete, f.srv.URL+"/api/v1/admin/products/"+produkID, "", cookiesMgr, csrfMgr)
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodDelete, f.srv.URL+"/api/v1/admin/products/"+produkID, "", cookiesSA, csrfSA)
 	if status != http.StatusConflict {
 		t.Fatalf("hapus produk terpakai harus 409, dapat %d (%v)", status, body)
 	}
@@ -328,9 +328,9 @@ func TestPGPenyalinanHargaMenggantikanCabangTujuan(t *testing.T) {
 		t.Fatalf("seed harga cabang B: %v", err)
 	}
 
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/prices/copy",
-		fmt.Sprintf(`{"from_branch_id":%q,"semua":true}`, f.branchA), cookiesMgr, csrfMgr)
+		fmt.Sprintf(`{"from_branch_id":%q,"semua":true}`, f.branchA), cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("salin harga harus 200, dapat %d (%v)", status, body)
 	}
@@ -370,7 +370,7 @@ func TestPGPenyalinanHargaMenggantikanCabangTujuan(t *testing.T) {
 	var audit int
 	if err := f.pool.QueryRow(ctx,
 		`SELECT count(*) FROM audit_logs WHERE entity = 'branch_price' AND action = 'copy'
-		   AND actor_nama = 'Budi' AND ip IS NOT NULL AND after IS NOT NULL`).Scan(&audit); err != nil {
+		   AND actor_nama = 'Rina' AND ip IS NOT NULL AND after IS NOT NULL`).Scan(&audit); err != nil {
 		t.Fatalf("hitung audit salin: %v", err)
 	}
 	if audit != 2 {
@@ -383,7 +383,7 @@ func TestPGPenyalinanHargaMenggantikanCabangTujuan(t *testing.T) {
 func TestPGMasterProdukValidasiDanAudit(t *testing.T) {
 	f := newPGFixture(t)
 	ctx := context.Background()
-	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookiesSA, csrfSA := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	var produkA string
 	if err := f.pool.QueryRow(ctx, `SELECT id FROM products WHERE kode = 'P-01'`).Scan(&produkA); err != nil {
 		t.Fatalf("baca produk unggulan: %v", err)
@@ -391,7 +391,7 @@ func TestPGMasterProdukValidasiDanAudit(t *testing.T) {
 
 	// Buat produk reguler.
 	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/products",
-		`{"kode":"P-QA","nama":"Produk QA","jenis":"reguler","harga_default":12345,"urutan":9}`, cookiesMgr, csrfMgr)
+		`{"kode":"P-QA","nama":"Produk QA","jenis":"reguler","harga_default":12345,"urutan":9}`, cookiesSA, csrfSA)
 	if status != http.StatusCreated {
 		t.Fatalf("buat produk harus 201, dapat %d (%v)", status, body)
 	}
@@ -400,7 +400,7 @@ func TestPGMasterProdukValidasiDanAudit(t *testing.T) {
 
 	// Kode duplikat ditolak.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/products",
-		`{"kode":"P-QA","nama":"Duplikat"}`, cookiesMgr, csrfMgr)
+		`{"kode":"P-QA","nama":"Duplikat"}`, cookiesSA, csrfSA)
 	if status != http.StatusConflict {
 		t.Fatalf("kode duplikat harus 409, dapat %d (%v)", status, body)
 	}
@@ -408,12 +408,12 @@ func TestPGMasterProdukValidasiDanAudit(t *testing.T) {
 
 	// Sertifikat berbayar ditolak; sertifikat 0 diterima.
 	status, _, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/products",
-		`{"nama":"Sertifikat Mahal","jenis":"sertifikat","harga_default":1000}`, cookiesMgr, csrfMgr)
+		`{"nama":"Sertifikat Mahal","jenis":"sertifikat","harga_default":1000}`, cookiesSA, csrfSA)
 	if status != http.StatusBadRequest {
 		t.Fatalf("sertifikat berbayar harus 400, dapat %d", status)
 	}
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, f.srv.URL+"/api/v1/admin/products",
-		`{"nama":"Sertifikat","jenis":"sertifikat","harga_default":0}`, cookiesMgr, csrfMgr)
+		`{"nama":"Sertifikat","jenis":"sertifikat","harga_default":0}`, cookiesSA, csrfSA)
 	if status != http.StatusCreated {
 		t.Fatalf("sertifikat harga 0 harus 201, dapat %d (%v)", status, body)
 	}
@@ -421,30 +421,30 @@ func TestPGMasterProdukValidasiDanAudit(t *testing.T) {
 
 	// Sertifikat tidak boleh diberi harga cabang selain 0.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices",
-		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":5000}]}`, f.branchA, serID), cookiesMgr, csrfMgr)
+		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":5000}]}`, f.branchA, serID), cookiesSA, csrfSA)
 	if status != http.StatusBadRequest {
 		t.Fatalf("harga cabang sertifikat harus 400, dapat %d (%v)", status, body)
 	}
 	status, _, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices",
-		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":0}]}`, f.branchA, serID), cookiesMgr, csrfMgr)
+		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":0}]}`, f.branchA, serID), cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("harga cabang sertifikat 0 harus 200, dapat %d", status)
 	}
 
 	// Ubah produk, lalu nonaktifkan; hapus hanya boleh saat belum dipakai.
 	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/products/"+id,
-		`{"nama":"Produk QA v2","harga_default":15000}`, cookiesMgr, csrfMgr)
+		`{"nama":"Produk QA v2","harga_default":15000}`, cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("ubah produk harus 200, dapat %d (%v)", status, body)
 	}
-	status, _, _ = apiReq(t, http.DefaultClient, http.MethodDelete, f.srv.URL+"/api/v1/admin/products/"+id, "", cookiesMgr, csrfMgr)
+	status, _, _ = apiReq(t, http.DefaultClient, http.MethodDelete, f.srv.URL+"/api/v1/admin/products/"+id, "", cookiesSA, csrfSA)
 	if status != http.StatusNoContent {
 		t.Fatalf("hapus produk harus 204, dapat %d", status)
 	}
 
 	// Ubah harga sel yang sudah ada → entri audit update dengan before/after.
 	status, _, _ = apiReq(t, http.DefaultClient, http.MethodPut, f.srv.URL+"/api/v1/admin/prices",
-		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":111000}]}`, f.branchA, produkA), cookiesMgr, csrfMgr)
+		fmt.Sprintf(`{"items":[{"branch_id":%q,"product_id":%q,"hjm":111000}]}`, f.branchA, produkA), cookiesSA, csrfSA)
 	if status != http.StatusOK {
 		t.Fatalf("ubah harga sel lama harus 200, dapat %d", status)
 	}
@@ -453,7 +453,7 @@ func TestPGMasterProdukValidasiDanAudit(t *testing.T) {
 	var audit int
 	if err := f.pool.QueryRow(ctx, `
 		SELECT count(*) FROM audit_logs
-		 WHERE entity = 'product' AND actor_nama = 'Budi' AND ip IS NOT NULL
+		 WHERE entity = 'product' AND actor_nama = 'Rina' AND ip IS NOT NULL
 		   AND action IN ('create','update','delete')`).Scan(&audit); err != nil {
 		t.Fatalf("hitung audit produk: %v", err)
 	}
@@ -463,7 +463,7 @@ func TestPGMasterProdukValidasiDanAudit(t *testing.T) {
 	var before, after string
 	if err := f.pool.QueryRow(ctx, `
 		SELECT before->>'harga', after->>'harga' FROM audit_logs
-		 WHERE entity = 'branch_price' AND action = 'update' AND actor_nama = 'Budi'
+		 WHERE entity = 'branch_price' AND action = 'update' AND actor_nama = 'Rina'
 		   AND before IS NOT NULL AND after IS NOT NULL
 		 ORDER BY at DESC LIMIT 1`).Scan(&before, &after); err != nil {
 		t.Fatalf("baca audit harga: %v", err)

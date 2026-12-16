@@ -223,7 +223,7 @@ export function TagihanAdminPage() {
                     </div>
                     {galatDokumen?.id === row.id ? <Notice tone="danger">{galatDokumen.pesan}</Notice> : null}
                   </div>
-                  <div className={styles.review}>
+                  {peran === "superadmin" ? <div className={styles.review}>
                     <Field
                       label="Nominal terverifikasi (Rp)"
                       htmlFor={`nominal-${row.id}`}
@@ -256,7 +256,7 @@ export function TagihanAdminPage() {
                         Tolak bukti
                       </Button>
                     </div>
-                  </div>
+                  </div> : null}
                 </li>
               ))}
             </ul>

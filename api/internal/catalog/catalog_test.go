@@ -10,7 +10,7 @@ import (
 )
 
 func adminActor() auth.Actor {
-	return auth.Actor{UserID: "adm-1", Kind: auth.KindAdmin, Role: auth.RoleManager, Nama: "Budi", Email: "budi@example.test"}
+	return auth.Actor{UserID: "adm-1", Kind: auth.KindAdmin, Role: auth.RoleSuperadmin, Nama: "Budi", Email: "budi@example.test"}
 }
 
 func branchActor(branchID string) auth.Actor {
@@ -411,4 +411,22 @@ func TestOtorisasiKatalog(t *testing.T) {
 // komp membentuk komponen tarif satu sel untuk pengujian.
 func komp(hjm int64, p1 string, spv int64) *Komponen {
 	return &Komponen{HJM: hjm, P1: p1, SPV: spv}
+}
+
+func TestManagerBolehBacaHargaTanpaMengubahnya(t *testing.T) {
+	s, m := svc()
+	m.PutProduct(Product{ID: "p1", Nama: "Produk", Jenis: JenisReguler, IsActive: true, HargaDefault: 10000})
+	actor := adminActor()
+	actor.Role = auth.RoleManager
+	ctx := t.Context()
+	price := int64(20000)
+	if _, err := s.UpdateProduct(ctx, actor, "p1", ProductPatch{HargaDefault: &price}); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("ubah harga produk: %v", err)
+	}
+	if _, err := s.SetPrices(ctx, actor, nil); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("ubah matriks harga: %v", err)
+	}
+	if saved, err := s.UpdateProduct(ctx, actor, "p1", ProductPatch{Nama: ptr("Produk Baru")}); err != nil || saved.HargaDefault != 10000 {
+		t.Fatalf("ubah nama dan pertahankan harga: %+v %v", saved, err)
+	}
 }

@@ -446,7 +446,7 @@ func TestPGVerifikasiSetujuMenghasilkanDokumenDanEmailSekali(t *testing.T) {
 	}
 }
 
-// VER-01: Manager memeriksa dua bukti transfer dalam satu keputusan. Nominal
+// VER-01: Superadmin memeriksa dua bukti transfer dalam satu keputusan. Nominal
 // tiap bukti harus terikat ke bukti dan rekening yang dipilih, jumlahnya harus
 // tepat sama dengan total order, dan seluruh efek Done tetap lahir satu kali.
 func TestPGVerifikasiDuaBuktiTransferMenyimpanSplitTepat(t *testing.T) {
@@ -458,14 +458,14 @@ func TestPGVerifikasiDuaBuktiTransferMenyimpanSplitTepat(t *testing.T) {
 	bagianA := int64(100000)
 	bagianB := total - bagianA
 
-	cookies, csrf := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookies, csrf := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	body := settlementBody(f, 0, nil, []splitUji{
 		{proof: proofA, approved: bagianA, apply: bagianA},
 		{proof: proofB, approved: bagianB, apply: bagianB},
 	})
 	status, res := verifyKey(t, f, cookies, csrf, id, body, "")
 	if status != http.StatusOK {
-		t.Fatalf("Manager harus dapat menyetujui dua bukti tepat total: %d %v", status, res)
+		t.Fatalf("Superadmin harus dapat menyetujui dua bukti tepat total: %d %v", status, res)
 	}
 
 	st, verif, _, doneAt := statusPesanan(t, f, id)
@@ -713,7 +713,7 @@ func TestPGVerifikasiPerluReviewTidakMenyelesaikan(t *testing.T) {
 // menutupi.
 func TestPGVerifikasiEmpatAlasanReviewTetapSubmitted(t *testing.T) {
 	f := newPGFixture(t)
-	cookies, csrf := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
+	cookies, csrf := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
 	kasus := []struct {
 		nama, alasan string
 		suffix       int
@@ -948,10 +948,13 @@ func TestPGVerifikasiOtorisasiDanBentukId(t *testing.T) {
 		assertErrorShape(t, resp, "ORDER_NOT_SUBMITTED")
 	}
 
-	// Manager juga boleh memverifikasi (PRD §2.1).
+	// Manager tidak boleh memverifikasi pesanan.
 	cookiesMgr, csrfMgr := pgLogin(t, f.srv, "budi@example.test", "rahasia123")
-	if status, resp := verifyHTTP(t, f, cookiesMgr, csrfMgr, id, body); status != http.StatusOK {
-		t.Fatalf("manager harus boleh verifikasi, dapat %d (%v)", status, resp)
+	if status, resp := verifyHTTP(t, f, cookiesMgr, csrfMgr, id, body); status != http.StatusForbidden {
+		t.Fatalf("manager harus ditolak saat verifikasi, dapat %d (%v)", status, resp)
+	}
+	if status, resp := verifyHTTP(t, f, cookiesSA, csrfSA, id, body); status != http.StatusOK {
+		t.Fatalf("Superadmin harus boleh verifikasi: %d %v", status, resp)
 	}
 	// Verifikasi kedua: 409 tanpa efek samping tambahan.
 	status, resp = verifyHTTP(t, f, cookiesSA, csrfSA, id, body)

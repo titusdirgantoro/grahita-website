@@ -12,7 +12,7 @@ import (
 const transactionTables = `branch_deposit_accounts, branch_deposit_transactions, cnc_reminders,
 delivery_note_numbers, deposit_allocations, deposit_topups, deposit_verification_logs, documents,
 email_outbox, invoice_revision_requests, invoice_revisions, order_events, order_lines, orders,
-payment_ai_assessments, payment_proof_economic_decisions, payment_proofs, report_jobs, tempo_adjustments,
+payment_ai_assessments, payment_proof_economic_decisions, payment_proofs, push_queue, report_jobs, result_files, result_groups, result_imports, result_reminders, result_rows, tempo_adjustments,
 tempo_allocations, tempo_charges, tempo_conversion_payments, tempo_credit_entries, tempo_hold_grace,
 tempo_receipts, tempo_reminders, tempo_statement_lines, tempo_statements, transfer_history_corrections,
 verification_deposit_sources, verification_logs, verification_proof_splits`
@@ -50,6 +50,7 @@ password_reset_tokens, product_variants, products, registration_tokens, sessions
     UNION ALL SELECT 1 FROM tempo_reminders
     UNION ALL SELECT 1 FROM tempo_statements
     UNION ALL SELECT 1 FROM report_jobs
+    UNION ALL SELECT 1 FROM result_imports
     UNION ALL SELECT 1 FROM email_outbox WHERE jenis NOT IN ('reset_password','undangan_admin')
 )`).Scan(&inUse)
 		if err != nil {
@@ -78,7 +79,7 @@ func lockTransactionReset(ctx context.Context, tx pgx.Tx) error {
 	var busy bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (
     SELECT 1 FROM river_job WHERE state = 'running'
-    AND (kind = ANY($1::text[]) OR kind IN ('tempo_daily','email_outbox_pindai','backup_jadwal'))
+    AND (kind = ANY($1::text[]) OR kind IN ('tempo_daily','email_outbox_pindai','backup_jadwal','portal_push'))
 )`, transactionJobKinds).Scan(&busy)
 	if err != nil {
 		return err

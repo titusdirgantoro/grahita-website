@@ -91,6 +91,8 @@ const LABEL_AKUN: Record<AkunCabang["status"], string> = {
 interface FormCabang {
   /** Kosong berarti cabang baru. */
   id?: string;
+  kode: string;
+  kodeAwal?: string;
   nama: string;
   nama_kepala: string;
   jabatan_kepala: string;
@@ -115,6 +117,7 @@ interface FormCabang {
 }
 
 const CABANG_BARU: FormCabang = {
+  kode: "",
   nama: "",
   nama_kepala: "",
   jabatan_kepala: "",
@@ -276,6 +279,8 @@ export function CabangPage() {
     setTokenBaru(null);
     setForm({
       id: row.id,
+      kode: row.kode ?? "",
+      kodeAwal: row.kode,
       nama: row.nama,
       nama_kepala: row.nama_kepala,
       jabatan_kepala: row.jabatan_kepala ?? "",
@@ -304,6 +309,7 @@ export function CabangPage() {
       const fields = { ...err.mapFields };
       // EMAIL_TAKEN dikirim tanpa `fields`; tampilkan di input email (PRD §4.4).
       if (err.code === "EMAIL_TAKEN") fields.email = err.message;
+      if (err.code === "BRANCH_CODE_TAKEN") fields.kode = err.message;
       if (Object.keys(fields).length > 0) {
         setErrorFields(fields);
         setGalatForm(null);
@@ -332,6 +338,7 @@ export function CabangPage() {
     setSibuk("form");
     setGalatForm(null);
     const muatan = {
+      ...(form.kode.trim() || form.kodeAwal ? { kode: form.kode.trim() } : {}),
       nama: form.nama.trim(),
       nama_kepala: form.nama_kepala.trim(),
       jabatan_kepala: form.jabatan_kepala.trim(),
@@ -584,6 +591,7 @@ export function CabangPage() {
                   </>
                 }
               >
+                {c.kode ? <span className="muted small">Kode cabang {c.kode}</span> : null}
                 <span className="muted small">{c.email || "Email belum diisi"}</span>
                 {c.telepon ? <span className="muted small">{c.telepon}</span> : null}
               </KartuMaster>
@@ -657,6 +665,10 @@ export function CabangPage() {
         {form ? (
           <Form>
             {galatForm ? <Notice tone="danger">{galatForm}</Notice> : null}
+            <Field label="Kode cabang" htmlFor="cf-kode" hint="Kode ini dicocokkan dengan kolom KODE CABANG di Excel." error={errorFields.kode}>
+              <Input id="cf-kode" maxLength={40} value={form.kode}
+                onChange={(e) => setForm({ ...form, kode: e.target.value })} />
+            </Field>
             <Field label="Nama cabang" htmlFor="cf-nama" error={errorFields.nama}>
               <Input
                 id="cf-nama"

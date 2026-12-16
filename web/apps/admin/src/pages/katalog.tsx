@@ -18,16 +18,20 @@ import {
   SkeletonList,
   SwitchRow,
   useToast,
+  type ProductCategory,
 } from "@grahita/ui";
 
 import styles from "./admin-pages.module.css";
 import { BarAlat, GridKartu, KartuMaster, kartuMasterStyles } from "./kartu-master";
 import { hitungTarif, persenKeRasio, rasioKePersen } from "./tarif";
+import { useSesi } from "../session";
+import { useApi } from "../useApi";
 
 /** Produk pada master katalog (PRD §4.5 AP-KAT-01). */
 export interface Produk {
   id: string;
   kode?: string;
+  category_id?: string;
   nama: string;
   jenis: "reguler" | "sertifikat";
   deskripsi?: string;
@@ -75,6 +79,7 @@ interface Matriks {
 interface FormProduk {
   id?: string;
   kode: string;
+  category_id: string;
   nama: string;
   jenis: "reguler" | "sertifikat";
   harga_default: string;
@@ -84,6 +89,7 @@ interface FormProduk {
 
 const PRODUK_BARU: FormProduk = {
   kode: "",
+  category_id: "",
   nama: "",
   jenis: "reguler",
   harga_default: "0",
@@ -136,7 +142,9 @@ function angkaTarif(raw: string): number | null {
  *  - harga default bukan cadangan katalog: ia hanya nilai awal saat mengisi
  *    sel matriks.
  */
-export function KatalogPage() {
+export function KatalogPage({ categoryId }: { categoryId?: string } = {}) {
+  const { peran } = useSesi();
+  const canPrice = peran === "superadmin";
   const [tab, setTab] = useState<"produk" | "matriks">("produk");
   return (
     <>
@@ -155,14 +163,15 @@ export function KatalogPage() {
           />
         }
       />
-      {tab === "produk" ? <TabProduk /> : <TabMatriks />}
+      {tab === "produk" ? <TabProduk canPrice={canPrice} initialCategory={categoryId} /> : <TabMatriks canPrice={canPrice} />}
     </>
   );
 }
 
 /** TabProduk menampilkan master produk beserta CRUD-nya. */
-export function TabProduk() {
+export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?: boolean; initialCategory?: string } = {}) {
   const { tampilkan } = useToast();
+  const categories = useApi<ProductCategory[]>("/product-categories");
   const [rows, setRows] = useState<Produk[] | null>(null);
   const [memuat, setMemuat] = useState(true);
   const [galat, setGalat] = useState<string | null>(null);
@@ -172,17 +181,19 @@ export function TabProduk() {
   const [errorFields, setErrorFields] = useState<Record<string, string>>({});
 
   const [q, setQ] = useState("");
+  const [category, setCategory] = useState(initialCategory);
   const [jenis, setJenis] = useState("");
   const [aktif, setAktif] = useState("");
 
   const query = useMemo(() => {
     const p = new URLSearchParams();
     if (q.trim()) p.set("q", q.trim());
+    if (category) p.set("category_id", category);
     if (jenis) p.set("jenis", jenis);
     if (aktif) p.set("aktif", aktif);
     const s = p.toString();
     return s ? `?${s}` : "";
-  }, [q, jenis, aktif]);
+  }, [q, jenis, aktif, category]);
 
   const muat = useCallback(async () => {
     setMemuat(true);
@@ -207,9 +218,10 @@ export function TabProduk() {
     setErrorFields({});
     const muatan = {
       kode: form.kode.trim(),
+      ...(form.category_id || formRow?.category_id ? { category_id: form.category_id } : {}),
       nama: form.nama.trim(),
       jenis: form.jenis,
-      harga_default: angka(form.harga_default) ?? 0,
+      ...(canPrice ? { harga_default: angka(form.harga_default) ?? 0 } : {}),
       urutan: angka(form.urutan) ?? 0,
       is_active: form.is_active,
     };
@@ -250,6 +262,7 @@ export function TabProduk() {
     setForm({
       id: p.id,
       kode: p.kode ?? "",
+      category_id: p.category_id ?? "",
       nama: p.nama,
       jenis: p.jenis,
       harga_default: String(p.harga_default),
@@ -279,13 +292,17 @@ export function TabProduk() {
           <option value="true">Aktif</option>
           <option value="false">Nonaktif</option>
         </Select>
+        <Select aria-label="Kategori produk" value={category} onChange={(e) => setCategory(e.target.value)} disabled={categories.memuat || !!categories.galat}>
+          <option value="">Semua kategori</option>
+          {(categories.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}
+        </Select>
         <Button
           variant="primary"
           icon="plus"
           onClick={() => {
             setGalatForm(null);
             setErrorFields({});
-            setForm({ ...PRODUK_BARU });
+            setForm({ ...PRODUK_BARU, category_id: category });
           }}
         >
           Tambah produk
@@ -313,7 +330,7 @@ export function TabProduk() {
               redup={!p.is_active}
               onBuka={() => bukaDetail(p)}
               status={<Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Aktif" : "Nonaktif"}</Badge>}
-              sub={p.kode ? `Kode ${p.kode}` : "Tanpa kode"}
+              sub={[p.kode ? `Kode ${p.kode}` : "Tanpa kode", categories.data?.find((item) => item.id === p.category_id)?.nama].filter(Boolean).join(" · ")}
               kaki={
                 <>
                   {p.jenis === "sertifikat" ? <Badge tone="info">Sertifikat</Badge> : <Badge tone="neutral">Reguler</Badge>}
@@ -340,7 +357,7 @@ export function TabProduk() {
         onClose={() => setForm(null)}
         footer={
           <>
-            {formRow ? (
+            {formRow && canPrice ? (
               <div className={kartuMasterStyles.footKiri}>
                 <Button
                   variant="danger-ghost"
@@ -375,13 +392,21 @@ export function TabProduk() {
             <Field label="Nama produk" htmlFor="kat-nama" error={errorFields.nama || errorFields.katalog}>
               <Input id="kat-nama" value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} />
             </Field>
-            <Field label="Kode" htmlFor="kat-kode" hint="Opsional, unik bila diisi." error={errorFields.kode}>
-              <Input id="kat-kode" value={form.kode} onChange={(e) => setForm({ ...form, kode: e.target.value })} />
+            <Field label="Kode produk" htmlFor="kat-kode" hint="Kode harus unik dalam kategori yang sama." error={errorFields.kode}>
+              <Input id="kat-kode" value={form.kode} maxLength={40} onChange={(e) => setForm({ ...form, kode: e.target.value })} />
+            </Field>
+            <Field label="Kategori produk" htmlFor="kat-kategori" error={categories.galat ?? errorFields.category_id}>
+              <Select id="kat-kategori" value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+                disabled={categories.memuat || !!categories.galat}>
+                <option value="">Tanpa kategori</option>
+                {(categories.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}
+              </Select>
             </Field>
             <Field label="Jenis" htmlFor="kat-jenis">
               <Select
                 id="kat-jenis"
                 value={form.jenis}
+                disabled={!canPrice && !!form.id}
                 onChange={(e) => {
                   const j = e.target.value as FormProduk["jenis"];
                   setForm({ ...form, jenis: j, harga_default: j === "sertifikat" ? "0" : form.harga_default });
@@ -405,7 +430,7 @@ export function TabProduk() {
               <Input
                 id="kat-harga"
                 inputMode="numeric"
-                disabled={form.jenis === "sertifikat"}
+                disabled={form.jenis === "sertifikat" || !canPrice}
                 value={form.harga_default}
                 onChange={(e) => setForm({ ...form, harga_default: e.target.value })}
               />
@@ -438,7 +463,7 @@ function rincianSel(sel: SelHarga): string {
 }
 
 /** TabMatriks menampilkan grid Produk × Cabang; tiap sel dibuka di editor tarif. */
-export function TabMatriks() {
+export function TabMatriks({ canPrice = true }: { canPrice?: boolean } = {}) {
   const { tampilkan } = useToast();
   const [data, setData] = useState<Matriks | null>(null);
   const [memuat, setMemuat] = useState(true);
@@ -551,8 +576,8 @@ export function TabMatriks() {
       ) : null}
       <p className="muted small" style={{ marginBottom: 12 }}>
         Setiap sel berisi tarif per item = <strong>HJM + (HJM × PI) + SPV</strong>, dihitung server dan
-        dibulatkan ke rupiah terdekat. Baris kecil di bawah tarif: HJM · PI · SPV. Klik sel untuk mengubah
-        komponennya.
+        dibulatkan ke rupiah terdekat. Baris kecil di bawah tarif menunjukkan HJM, PI, dan SPV.
+        {canPrice ? " Pilih sel untuk mengubah tarifnya." : ""}
       </p>
       {memuat ? (
         <SkeletonList rows={4} />
@@ -587,7 +612,9 @@ export function TabMatriks() {
                     const sel = selDari(c.id, p.id);
                     return (
                       <td key={c.id}>
-                        <button
+                        {!canPrice ? (
+                          <span className={styles.selRincian}>{sel ? `${rupiah.format(sel.harga - (sel.express ?? 0))} · ${rincianSel(sel)}` : "Tidak dijual"}</span>
+                        ) : <button
                           type="button"
                           className={sel ? styles.selTarif : `${styles.selTarif} ${styles.selKosong}`}
                           aria-label={`Tarif ${p.nama} untuk ${c.nama}`}
@@ -603,7 +630,7 @@ export function TabMatriks() {
                           ) : (
                             <span className={styles.selRincian}>Tidak dijual</span>
                           )}
-                        </button>
+                        </button>}
                       </td>
                     );
                   })}
@@ -618,7 +645,7 @@ export function TabMatriks() {
         dipesan. Setiap perubahan tersimpan sebagai versi tarif baru dan tercatat di audit log.
       </p>
 
-      <div className={styles.salinBar}>
+      {canPrice ? <><div className={styles.salinBar}>
         <Field label="Salin harga dari" htmlFor="kat-sumber">
           <Select id="kat-sumber" value={sumber} onChange={(e) => setSumber(e.target.value)}>
             <option value="">Pilih cabang sumber</option>
@@ -647,7 +674,7 @@ export function TabMatriks() {
       <p className="muted small">
         Salin harga <strong>menggantikan</strong> matriks cabang tujuan dengan isi cabang sumber, termasuk HJM,
         PI dan SPV-nya.
-      </p>
+      </p></> : null}
 
       {edit ? (
         <EditorTarif
