@@ -166,6 +166,61 @@ describe("Admin Portal — /katalog (F1-08)", () => {
     });
   });
 
+  it("Duplikat menyalin detail produk dan hanya membuat produk baru dengan kombinasi kode dan kategori berbeda", async () => {
+    const sumber = { ...PRODUK[0], category_id: "klasikal", deskripsi: "Deskripsi produk" };
+    const panggilan = stubFetch((url, init) => {
+      if (url.endsWith("/product-categories")) {
+        return json({ data: [{ id: "klasikal", nama: "Klasikal" }, { id: "individual", nama: "Individual" }] });
+      }
+      if (url.endsWith("/admin/products") && (init?.method ?? "GET") === "GET") {
+        return json({ data: [sumber] });
+      }
+      if (url.endsWith("/admin/products") && init?.method === "POST" && JSON.parse(String(init.body)).kode === "P-02") {
+        return json({ error: { code: "KODE_TAKEN", message: "Kode produk tersebut sudah dipakai produk lain." } }, 409);
+      }
+      return undefined;
+    });
+
+    render(<RouterProvider router={buatRouter("/katalog")} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Bio Magnetik/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Duplikat" }));
+
+    expect(screen.getByRole("dialog", { name: "Duplikat produk" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Hapus" })).toBeNull();
+    const kode = screen.getByLabelText("Kode produk") as HTMLInputElement;
+    expect(document.activeElement).toBe(kode);
+    expect(kode.value).toBe("P-01");
+
+    fireEvent.change(kode, { target: { value: " p-01 " } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(screen.getByText("Gunakan kode lain atau pilih kategori lain.")).toBeDefined();
+    expect(panggilan.some((p) => p.init?.method === "POST")).toBe(false);
+
+    fireEvent.change(kode, { target: { value: "P-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(await screen.findByText("Kode ini sudah dipakai dalam kategori yang dipilih.")).toBeDefined();
+
+    fireEvent.change(kode, { target: { value: "P-01" } });
+    fireEvent.change(screen.getByLabelText("Kategori produk", { selector: "#kat-kategori" }), { target: { value: "individual" } });
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+
+    await waitFor(() => {
+      const posts = panggilan.filter((p) => p.url.endsWith("/admin/products") && p.init?.method === "POST");
+      expect(posts).toHaveLength(2);
+      expect(JSON.parse(String(posts[1]?.init?.body))).toEqual({
+        kode: "P-01",
+        category_id: "individual",
+        nama: sumber.nama,
+        jenis: sumber.jenis,
+        deskripsi: sumber.deskripsi,
+        harga_default: sumber.harga_default,
+        urutan: sumber.urutan,
+        is_active: sumber.is_active,
+      });
+      expect(panggilan.some((p) => p.init?.method === "PUT")).toBe(false);
+    });
+  });
+
   it("Mengubah urutan dan status produk lalu menghapus produk yang belum dipakai", async () => {
     const konfirmasi = vi.spyOn(window, "confirm").mockReturnValue(true);
     const panggilan = stubFetch((url, init) => {
@@ -199,7 +254,7 @@ describe("Admin Portal — /katalog (F1-08)", () => {
     await waitFor(() => {
       expect(panggilan.some((p) => p.url.endsWith("/admin/products/pr-1") && p.init?.method === "DELETE")).toBe(true);
     });
-    expect(konfirmasi).toHaveBeenCalledWith("Hapus produk Bio Magnetik? Tindakan ini tidak bisa dibatalkan.");
+    expect(konfirmasi).toHaveBeenCalledWith("Hapus produk Bio Magnetik beserta variannya? Tindakan ini tidak bisa dibatalkan.");
     konfirmasi.mockRestore();
   });
 

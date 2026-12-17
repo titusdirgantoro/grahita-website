@@ -378,6 +378,78 @@ func TestPGPenyalinanHargaMenggantikanCabangTujuan(t *testing.T) {
 	}
 }
 
+func TestPGKodeProdukPerKategoriDanHapusVarian(t *testing.T) {
+	f := newPGFixture(t)
+	ctx := context.Background()
+	cookies, csrf := pgLogin(t, f.srv, "rina@example.test", "rahasia123")
+	var klasikal, individual string
+	if err := f.pool.QueryRow(ctx, `SELECT k.id, i.id FROM product_categories k
+		CROSS JOIN product_categories i WHERE k.nama='Klasikal' AND i.nama='Individual'`).Scan(&klasikal, &individual); err != nil {
+		t.Fatal(err)
+	}
+
+	endpoint := f.srv.URL + "/api/v1/admin/products"
+	muatan := func(category, kode string) string {
+		return fmt.Sprintf(`{"category_id":%q,"kode":%q,"nama":"Produk hasil uji"}`, category, kode)
+	}
+	status, body, _ := apiReq(t, http.DefaultClient, http.MethodPost, endpoint, muatan(klasikal, "P-DUP"), cookies, csrf)
+	if status != http.StatusCreated {
+		t.Fatalf("buat produk harus 201, dapat %d (%v)", status, body)
+	}
+	produkID := dataMap(t, body)["id"].(string)
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, endpoint, muatan(klasikal, " p-dup "), cookies, csrf)
+	if status != http.StatusConflict {
+		t.Fatalf("kode yang sama dalam satu kategori harus 409, dapat %d (%v)", status, body)
+	}
+	assertErrorShape(t, body, "KODE_TAKEN")
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodPost, endpoint, muatan(individual, "P-DUP"), cookies, csrf)
+	if status != http.StatusCreated {
+		t.Fatalf("kode yang sama di kategori lain harus membuat produk baru, dapat %d (%v)", status, body)
+	}
+	produkLainID := dataMap(t, body)["id"].(string)
+	if produkLainID == produkID {
+		t.Fatal("produk di kategori lain harus mendapat ID baru")
+	}
+
+	if _, err := f.pool.Exec(ctx, `INSERT INTO product_variants (product_id, code, nama)
+		VALUES ($1, 'p-dup-varian', 'Varian tanpa tarif')`, produkID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, `INSERT INTO product_variants (product_id, code, nama, tariff_parent_variant_id)
+		SELECT $1, 'p-dup-turunan', 'Varian produk lain', id
+		FROM product_variants WHERE code = 'p-dup-varian'`, produkLainID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, `INSERT INTO product_variants (product_id, code, nama, tariff_parent_variant_id)
+		SELECT product_id, 'p-dup-internal', 'Varian produk yang sama', id
+		FROM product_variants WHERE code = 'p-dup-varian'`); err != nil {
+		t.Fatal(err)
+	}
+	status, body, _ = apiReq(t, http.DefaultClient, http.MethodDelete, endpoint+"/"+produkID, "", cookies, csrf)
+	if status != http.StatusConflict {
+		t.Fatalf("varian yang dirujuk produk lain harus mencegah penghapusan, dapat %d (%v)", status, body)
+	}
+	assertErrorShape(t, body, "PRODUCT_IN_USE")
+
+	for _, id := range []string{produkLainID, produkID} {
+		status, body, _ = apiReq(t, http.DefaultClient, http.MethodDelete, endpoint+"/"+id, "", cookies, csrf)
+		if status != http.StatusNoContent {
+			t.Fatalf("hapus produk dan varian yang tidak dirujuk harus 204, dapat %d (%v)", status, body)
+		}
+	}
+	var produk, varian, auditHapus int
+	if err := f.pool.QueryRow(ctx, `
+		SELECT (SELECT count(*) FROM products WHERE id IN ($1, $2)),
+		       (SELECT count(*) FROM product_variants WHERE product_id IN ($1, $2)),
+		       (SELECT count(*) FROM audit_logs WHERE entity = 'product' AND action = 'delete'
+		        AND entity_id IN ($1, $2) AND before IS NOT NULL)`, produkID, produkLainID).Scan(&produk, &varian, &auditHapus); err != nil {
+		t.Fatal(err)
+	}
+	if produk != 0 || varian != 0 || auditHapus != 2 {
+		t.Fatalf("dua produk dan variannya harus hilang dengan dua audit, dapat produk=%d varian=%d audit=%d", produk, varian, auditHapus)
+	}
+}
+
 // TestPGMasterProdukValidasiDanAudit memverifikasi CRUD produk, aturan
 // Sertifikat, kode unik, dan catatan auditnya.
 func TestPGMasterProdukValidasiDanAudit(t *testing.T) {

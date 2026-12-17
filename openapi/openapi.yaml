@@ -1366,12 +1366,11 @@ paths:
     delete:
       tags: [admin]
       operationId: deleteProduct
-      summary: Hapus produk yang belum dipakai pesanan (Manager & Superadmin)
+      summary: Hapus produk dan variannya (Superadmin)
       description: |
-        Produk yang sudah dipakai order line, atau sudah punya riwayat tarif
-        berversi (impor Impact maupun edit matriks harga), TIDAK bisa dihapus
-        — dijawab 409 `PRODUCT_IN_USE`; nonaktifkan saja produknya
-        (PRD AP-KAT-01).
+        Produk dapat dihapus bersama variannya jika tidak dipakai di pesanan
+        atau Upload Hasil, tidak punya riwayat tarif, dan tidak menjadi induk
+        varian produk lain. Referensi tersebut dijawab 409 `PRODUCT_IN_USE`.
       parameters:
         - name: id
           in: path

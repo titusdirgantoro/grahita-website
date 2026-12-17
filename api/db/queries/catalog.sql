@@ -125,12 +125,9 @@ SELECT EXISTS (
 )::boolean;
 
 -- name: ProductHasHistory :one
--- Produk yang sudah dipakai order line, atau sudah punya varian dengan riwayat
--- tarif berversi (impor maupun edit matriks), tidak boleh dihapus — keduanya
--- memakai ON DELETE RESTRICT; nonaktifkan saja produknya.
+-- Produk yang sudah dipakai pada pesanan atau Upload Hasil tidak boleh dihapus.
 SELECT (EXISTS (SELECT 1 FROM order_lines ol WHERE ol.product_id = sqlc.arg(product_id)::uuid)
-     OR EXISTS (SELECT 1 FROM result_groups rg WHERE rg.product_id = sqlc.arg(product_id)::uuid)
-     OR EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = sqlc.arg(product_id)::uuid))::boolean;
+     OR EXISTS (SELECT 1 FROM result_groups rg WHERE rg.product_id = sqlc.arg(product_id)::uuid))::boolean;
 
 -- ---------- Matriks harga per cabang ----------
 

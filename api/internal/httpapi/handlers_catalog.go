@@ -207,9 +207,7 @@ func (a *API) adminProductUpdate(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// adminProductDelete menghapus produk yang belum dipakai pesanan; produk yang
-// sudah dipakai hanya boleh dinonaktifkan lewat PUT (order_lines.product_id
-// memakai ON DELETE RESTRICT).
+// adminProductDelete menghapus produk dan varian yang tidak dirujuk data lain.
 func (a *API) adminProductDelete(w http.ResponseWriter, r *http.Request) error {
 	if a.d.Catalog == nil {
 		return catalogUnavailable()

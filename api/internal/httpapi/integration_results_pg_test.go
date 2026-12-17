@@ -92,6 +92,9 @@ func TestPGResultsImportAndDraft(t *testing.T) {
 		t.Fatalf("hasil cabang tidak terisolasi: %+v %v", groups, err)
 	}
 	catalogService := catalog.NewService(catalogpg.New(f.pool))
+	if err := catalogService.DeleteProduct(ctx, admin, groups[0].ProductID); !errors.Is(err, catalog.ErrProductUsed) {
+		t.Fatalf("produk yang sudah ada di Upload Hasil harus dilindungi sebelum ada pesanan: %v", err)
+	}
 	orders := order.NewService(orderpg.New(f.pool), catalogService, settings.NewService(settingspg.New(f.pool)), order.WithResults(svc))
 	if _, err := orders.CreateDraft(ctx, b, order.DraftInput{Lines: []order.LineInput{{ResultID: groups[0].ID}}}); !errors.Is(err, order.ErrResultUnavailable) {
 		t.Fatalf("hasil cabang lain harus ditolak: %v", err)

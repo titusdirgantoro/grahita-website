@@ -224,8 +224,8 @@ func (r *Repo) UpdateProduct(ctx context.Context, in catalog.Product, rec audit.
 	return saved, nil
 }
 
-// DeleteProduct menghapus produk beserta catatan auditnya. Pemanggil sudah
-// memastikan produk ini belum dipakai order line.
+// DeleteProduct menghapus varian dan produk dalam transaksi yang sama dengan
+// audit. Foreign key tetap melindungi referensi yang muncul setelah cek service.
 func (r *Repo) DeleteProduct(ctx context.Context, id string, rec audit.Entry) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -233,9 +233,12 @@ func (r *Repo) DeleteProduct(ctx context.Context, id string, rec audit.Entry) er
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
+	if _, err := tx.Exec(ctx, `DELETE FROM product_variants WHERE product_id = $1`, id); err != nil {
+		return mapProductDeleteError(err)
+	}
 	tag, err := tx.Exec(ctx, `DELETE FROM products WHERE id = $1`, id)
 	if err != nil {
-		return fmt.Errorf("hapus produk: %w", err)
+		return mapProductDeleteError(err)
 	}
 	if tag.RowsAffected() == 0 {
 		return catalog.ErrNotFound
@@ -247,6 +250,17 @@ func (r *Repo) DeleteProduct(ctx context.Context, id string, rec audit.Entry) er
 		return fmt.Errorf("commit hapus produk: %w", err)
 	}
 	return nil
+}
+
+func mapProductDeleteError(err error) error {
+	var constraint *pgconn.PgError
+	if errors.As(err, &constraint) {
+		switch constraint.Code {
+		case "23001", "23503": // restrict_violation, foreign_key_violation
+			return catalog.ErrProductUsed
+		}
+	}
+	return fmt.Errorf("hapus produk dan varian: %w", err)
 }
 
 // ProductKodeTaken melaporkan apakah kode sudah dipakai produk lain.
@@ -262,8 +276,7 @@ func (r *Repo) ProductKodeTaken(ctx context.Context, kode, categoryID, exceptID 
 	return ada, nil
 }
 
-// ProductUsed melaporkan apakah produk sudah dipakai order line atau punya
-// riwayat tarif berversi.
+// ProductUsed melaporkan apakah produk sudah dipakai pesanan atau Upload Hasil.
 func (r *Repo) ProductUsed(ctx context.Context, id string) (bool, error) {
 	ada, err := r.q.ProductHasHistory(ctx, id)
 	if err != nil {

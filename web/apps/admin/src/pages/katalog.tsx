@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ApiClientError, api } from "@grahita/api-client";
 import {
@@ -78,6 +78,7 @@ interface Matriks {
 
 interface FormProduk {
   id?: string;
+  sumber?: Produk;
   kode: string;
   category_id: string;
   nama: string;
@@ -179,6 +180,12 @@ export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?
   const [form, setForm] = useState<FormProduk | null>(null);
   const [galatForm, setGalatForm] = useState<string | null>(null);
   const [errorFields, setErrorFields] = useState<Record<string, string>>({});
+  const kodeInput = useRef<HTMLInputElement>(null);
+  const sumberDuplikat = form?.sumber;
+
+  useEffect(() => {
+    if (sumberDuplikat) kodeInput.current?.focus();
+  }, [sumberDuplikat]);
 
   const [q, setQ] = useState("");
   const [category, setCategory] = useState(initialCategory);
@@ -213,14 +220,28 @@ export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?
 
   async function simpan() {
     if (!form) return;
-    setSibuk("form");
     setGalatForm(null);
     setErrorFields({});
+    const kode = form.kode.trim();
+    if (form.sumber) {
+      if (!kode) {
+        setErrorFields({ kode: "Isi kode produk untuk salinan ini." });
+        return;
+      }
+      if (form.category_id === (form.sumber.category_id ?? "") &&
+          kode.toUpperCase() === form.sumber.kode?.trim().toUpperCase()) {
+        setErrorFields({ kode: "Gunakan kode lain atau pilih kategori lain." });
+        return;
+      }
+    }
+
+    setSibuk("form");
     const muatan = {
-      kode: form.kode.trim(),
+      kode,
       ...(form.category_id || formRow?.category_id ? { category_id: form.category_id } : {}),
       nama: form.nama.trim(),
       jenis: form.jenis,
+      ...(form.sumber?.deskripsi ? { deskripsi: form.sumber.deskripsi } : {}),
       ...(canPrice ? { harga_default: angka(form.harga_default) ?? 0 } : {}),
       urutan: angka(form.urutan) ?? 0,
       is_active: form.is_active,
@@ -231,13 +252,17 @@ export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?
         tampilkan(`Produk ${muatan.nama} disimpan`);
       } else {
         await api.post("/admin/products", muatan);
-        tampilkan(`Produk ${muatan.nama} ditambahkan`);
+        tampilkan(`Produk ${muatan.nama} ${form.sumber ? "diduplikat" : "ditambahkan"}`);
       }
       setForm(null);
       await muat();
     } catch (err) {
-      setGalatForm(pesanGalat(err));
-      if (err instanceof ApiClientError) setErrorFields(err.mapFields);
+      if (err instanceof ApiClientError && err.code === "KODE_TAKEN") {
+        setErrorFields({ kode: "Kode ini sudah dipakai dalam kategori yang dipilih." });
+      } else {
+        setGalatForm(pesanGalat(err));
+        if (err instanceof ApiClientError) setErrorFields(err.mapFields);
+      }
     } finally {
       setSibuk("");
     }
@@ -256,16 +281,16 @@ export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?
     }
   }
 
-  function bukaDetail(p: Produk) {
+  function bukaFormProduk(p: Produk, duplikat = false) {
     setGalatForm(null);
     setErrorFields({});
     setForm({
-      id: p.id,
+      ...(duplikat ? { sumber: p } : { id: p.id }),
       kode: p.kode ?? "",
       category_id: p.category_id ?? "",
       nama: p.nama,
       jenis: p.jenis,
-      harga_default: String(p.harga_default),
+      harga_default: duplikat && !canPrice ? "0" : String(p.harga_default),
       urutan: String(p.urutan),
       is_active: p.is_active,
     });
@@ -328,7 +353,7 @@ export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?
               key={p.id}
               judul={p.nama}
               redup={!p.is_active}
-              onBuka={() => bukaDetail(p)}
+              onBuka={() => bukaFormProduk(p)}
               status={<Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Aktif" : "Nonaktif"}</Badge>}
               sub={[p.kode ? `Kode ${p.kode}` : "Tanpa kode", categories.data?.find((item) => item.id === p.category_id)?.nama].filter(Boolean).join(" · ")}
               kaki={
@@ -347,30 +372,40 @@ export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?
       )}
       <p className="muted small" style={{ marginTop: 12 }}>
         Klik kartu untuk melihat dan mengubah detail produk. Harga jual per cabang diatur di tab Matriks
-        harga. Produk nonaktif tidak muncul di portal cabang. Produk yang sudah dipakai pesanan atau punya
-        riwayat tarif tidak bisa dihapus &mdash; nonaktifkan saja.
+        harga. Produk nonaktif tidak muncul di portal cabang. Produk yang sudah dipakai di pesanan
+        atau Upload Hasil hanya bisa dinonaktifkan.
       </p>
 
       <Modal
         open={form !== null}
-        title={form?.id ? "Detail produk" : "Tambah produk"}
+        title={form?.sumber ? "Duplikat produk" : form?.id ? "Detail produk" : "Tambah produk"}
         onClose={() => setForm(null)}
         footer={
           <>
-            {formRow && canPrice ? (
+            {formRow ? (
               <div className={kartuMasterStyles.footKiri}>
                 <Button
-                  variant="danger-ghost"
-                  icon="trash"
-                  disabled={sibuk === formRow.id}
-                  onClick={() => {
-                    if (!window.confirm(`Hapus produk ${formRow.nama}? Tindakan ini tidak bisa dibatalkan.`)) return;
-                    setForm(null);
-                    void hapus(formRow);
-                  }}
+                  variant="secondary"
+                  icon="copy"
+                  disabled={sibuk === "form"}
+                  onClick={() => bukaFormProduk(formRow, true)}
                 >
-                  Hapus
+                  Duplikat
                 </Button>
+                {canPrice ? (
+                  <Button
+                    variant="danger-ghost"
+                    icon="trash"
+                    disabled={sibuk === "form" || sibuk === formRow.id}
+                    onClick={() => {
+                      if (!window.confirm(`Hapus produk ${formRow.nama} beserta variannya? Tindakan ini tidak bisa dibatalkan.`)) return;
+                      setForm(null);
+                      void hapus(formRow);
+                    }}
+                  >
+                    Hapus
+                  </Button>
+                ) : null}
               </div>
             ) : null}
             <Button variant="secondary" onClick={() => setForm(null)}>
@@ -393,10 +428,23 @@ export function TabProduk({ canPrice = true, initialCategory = "" }: { canPrice?
               <Input id="kat-nama" value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} />
             </Field>
             <Field label="Kode produk" htmlFor="kat-kode" hint="Kode harus unik dalam kategori yang sama." error={errorFields.kode}>
-              <Input id="kat-kode" value={form.kode} maxLength={40} onChange={(e) => setForm({ ...form, kode: e.target.value })} />
+              <Input
+                ref={kodeInput}
+                id="kat-kode"
+                value={form.kode}
+                maxLength={40}
+                aria-required={!!form.sumber}
+                onChange={(e) => {
+                  setForm({ ...form, kode: e.target.value });
+                  setErrorFields(({ kode: _kode, ...lainnya }) => lainnya);
+                }}
+              />
             </Field>
             <Field label="Kategori produk" htmlFor="kat-kategori" error={categories.galat ?? errorFields.category_id}>
-              <Select id="kat-kategori" value={form.category_id} onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+              <Select id="kat-kategori" value={form.category_id} onChange={(e) => {
+                setForm({ ...form, category_id: e.target.value });
+                setErrorFields(({ kode: _kode, ...lainnya }) => lainnya);
+              }}
                 disabled={categories.memuat || !!categories.galat}>
                 <option value="">Tanpa kategori</option>
                 {(categories.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.nama}</option>)}

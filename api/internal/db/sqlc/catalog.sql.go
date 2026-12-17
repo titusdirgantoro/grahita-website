@@ -611,13 +611,10 @@ func (q *Queries) PrimaryVariantOfProduct(ctx context.Context, productID string)
 
 const productHasHistory = `-- name: ProductHasHistory :one
 SELECT (EXISTS (SELECT 1 FROM order_lines ol WHERE ol.product_id = $1::uuid)
-     OR EXISTS (SELECT 1 FROM result_groups rg WHERE rg.product_id = $1::uuid)
-     OR EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = $1::uuid))::boolean
+     OR EXISTS (SELECT 1 FROM result_groups rg WHERE rg.product_id = $1::uuid))::boolean
 `
 
-// Produk yang sudah dipakai order line, atau sudah punya varian dengan riwayat
-// tarif berversi (impor maupun edit matriks), tidak boleh dihapus — keduanya
-// memakai ON DELETE RESTRICT; nonaktifkan saja produknya.
+// Produk yang sudah dipakai pada pesanan atau Upload Hasil tidak boleh dihapus.
 func (q *Queries) ProductHasHistory(ctx context.Context, productID string) (bool, error) {
 	row := q.db.QueryRow(ctx, productHasHistory, productID)
 	var column_1 bool

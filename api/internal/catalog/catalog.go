@@ -52,9 +52,9 @@ var (
 	ErrInvalidData = errors.New("data katalog tidak valid")
 	// ErrKodeTaken dikembalikan bila kode produk sudah dipakai produk lain.
 	ErrKodeTaken = errors.New("kode produk sudah dipakai")
-	// ErrProductUsed dikembalikan bila produk sudah dipakai order line atau
-	// punya riwayat tarif berversi sehingga tidak boleh dihapus.
-	ErrProductUsed = errors.New("produk sudah dipakai pesanan atau punya riwayat tarif")
+	// ErrProductUsed dikembalikan bila ada referensi yang melindungi produk
+	// atau variannya dari penghapusan.
+	ErrProductUsed = errors.New("produk masih dirujuk data lain")
 )
 
 // Jenis produk (Database.md §3, tipe enum product_kind).
@@ -568,9 +568,8 @@ func (s *Service) UpdateProduct(ctx context.Context, actor auth.Actor, id string
 	return saved, nil
 }
 
-// DeleteProduct menghapus produk yang belum dipakai order line. Produk yang
-// sudah dipakai hanya boleh dinonaktifkan (PRD AP-KAT-01, order_lines
-// .product_id ON DELETE RESTRICT).
+// DeleteProduct menghapus produk yang belum dipakai pesanan atau Upload Hasil.
+// Repository memeriksa referensi varian saat menghapus data.
 func (s *Service) DeleteProduct(ctx context.Context, actor auth.Actor, id string) error {
 	if !actor.Can(auth.CapAdminPricing) {
 		return ErrForbidden
