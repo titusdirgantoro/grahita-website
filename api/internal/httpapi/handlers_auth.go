@@ -3,7 +3,10 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"mime"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/grahita/portal/api/internal/auth"
@@ -69,9 +72,23 @@ func loginAccountKey(email string) string { return "akun:" + email }
 
 // login menangani POST /api/v1/auth/login untuk kedua portal.
 //
-// Pembatas laju menghitung percobaan GAGAL per akun DAN per IP; percobaan
-// yang sudah melewati batas ditolak 429 sebelum kata sandi diperiksa.
+// Pembatas menghitung kegagalan per akun dan IP. Request yang masih berjalan
+// memegang reservasi, sehingga jatah penuh ditolak 429 sebelum verifikasi.
 func (a *API) login(w http.ResponseWriter, r *http.Request) error {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" {
+		return apierr.New(http.StatusUnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Permintaan masuk harus memakai JSON.")
+	}
+	if site := r.Header.Get("Sec-Fetch-Site"); site == "cross-site" || site == "same-site" {
+		return apierr.Forbidden("Buka halaman masuk pada portal yang sama lalu coba lagi.")
+	}
+	if origin := r.Header.Get("Origin"); origin != "" {
+		u, err := url.Parse(origin)
+		schemeOK := err == nil && (u.Scheme == a.d.Config.PublicScheme || (a.d.Config.IsLocal() && u.Scheme == "http"))
+		if !schemeOK || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || !strings.EqualFold(u.Host, r.Host) {
+			return apierr.Forbidden("Buka halaman masuk pada portal yang sama lalu coba lagi.")
+		}
+	}
 	kind, allowed := a.portalAccountKind(r)
 	if !allowed {
 		return apierr.Forbidden("Buka Portal Admin atau Portal Cabang untuk masuk.")
@@ -84,19 +101,22 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 	email := auth.NormalizeEmail(req.Email)
 	accountKey := loginAccountKey(email)
 	ipKey := httpx.ByIP(r)
+	var attempt *httpx.RateReservation
 	if a.d.LoginLimiter != nil {
-		if a.d.LoginLimiter.Exceeded(accountKey) || a.d.LoginLimiter.Exceeded(ipKey) {
+		var reserved bool
+		attempt, reserved = a.d.LoginLimiter.Reserve(accountKey, ipKey)
+		if !reserved {
 			return apierr.RateLimited(rateLimitedLoginMsg)
 		}
 	}
+	defer attempt.Release()
 
 	issued, err := a.d.Auth.LoginForPortal(r.Context(), email, req.Password, kind, requestMeta(r))
 	if err != nil {
-		if a.d.LoginLimiter != nil && !errors.Is(err, auth.ErrSessionInvalid) {
+		if !errors.Is(err, auth.ErrSessionInvalid) {
 			// Hanya kegagalan yang menambah hitungan; login yang berhasil
 			// tidak boleh memakan jatah percobaan pengguna.
-			a.d.LoginLimiter.Allow(accountKey)
-			a.d.LoginLimiter.Allow(ipKey)
+			attempt.Fail()
 		}
 		if errors.Is(err, auth.ErrWrongPortal) {
 			if kind == auth.KindAdmin {
@@ -106,12 +126,9 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 		}
 		return mapDomainErr(err)
 	}
-	if a.d.LoginLimiter != nil {
-		// Jatah akun dibersihkan saat login berhasil. Jatah IP sengaja
-		// dibiarkan kedaluwarsa sendiri agar kegagalan lintas akun dari satu
-		// IP tetap terhitung.
-		a.d.LoginLimiter.Reset(accountKey)
-	}
+	// Sukses membersihkan kegagalan akun; kegagalan IP dan reservasi login
+	// lain tetap berlaku. Pelepasan dan pembersihan dilakukan dalam satu lock.
+	attempt.Succeed(accountKey)
 
 	http.SetCookie(w, sessionCookie(a.d.Config, issued.Token, issued.ExpiresAt))
 	httpx.OK(w, data(map[string]any{"user": actorDTO(issued.Actor)}))
@@ -120,8 +137,8 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) error {
 
 // logout menangani POST /api/v1/auth/logout (idempoten).
 func (a *API) logout(w http.ResponseWriter, r *http.Request) error {
-	if auth.ActorFrom(r.Context()).IsAuthenticated() {
-		_ = a.d.Auth.Logout(r.Context(), sessionToken(a.d.Config, r))
+	if err := a.d.Auth.Logout(r.Context(), sessionToken(a.d.Config, r)); err != nil {
+		return apierr.Wrap(err, http.StatusServiceUnavailable, apierr.CodeUnavailable, "Belum berhasil mengakhiri sesi. Coba lagi.")
 	}
 	http.SetCookie(w, clearSessionCookie(a.d.Config))
 	httpx.NoContent(w)

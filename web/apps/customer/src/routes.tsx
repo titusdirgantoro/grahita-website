@@ -11,7 +11,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 
-import { CustomerShell, RestorePush, SkeletonList, type ShellLinkProps } from "@grahita/ui";
+import { CustomerShell, Notice, RestorePush, SkeletonList, type ShellLinkProps } from "@grahita/ui";
 import { api } from "@grahita/api-client";
 
 import { SessionProvider, useSesi } from "./session";
@@ -46,7 +46,10 @@ function RouterLink({ to, className, active, children, title }: ShellLinkProps) 
  * bila belum masuk alihkan ke /masuk (guard rute; API tetap penentu akhir).
  */
 function ShellLayout() {
-  const { status, pengguna } = useSesi();
+  const { status, pengguna, galatKeluar } = useSesi();
+  useEffect(() => {
+    if (galatKeluar) document.querySelector<HTMLElement>("[data-logout-error]")?.focus();
+  }, [galatKeluar]);
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const search = useRouterState({ select: (s) => s.location.searchStr });
@@ -80,6 +83,7 @@ function ShellLayout() {
       Link={RouterLink}
     >
       <RestorePush api={api} userId={pengguna.id} />
+      {galatKeluar ? <Notice tone="danger" data-logout-error tabIndex={-1}>{galatKeluar}</Notice> : null}
       <Outlet />
     </CustomerShell>
   );

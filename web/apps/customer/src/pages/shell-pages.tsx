@@ -152,12 +152,11 @@ export function KatalogPage() {
  */
 export function ProfilPage() {
   const { data, memuat, galat } = useApi<Cabang>("/me/branch");
-  const { keluar } = useSesi();
+  const { keluar, sedangKeluar } = useSesi();
   const navigate = useNavigate();
 
   async function tindakKeluar() {
-    await keluar();
-    await navigate({ to: "/masuk", replace: true });
+    if (await keluar()) await navigate({ to: "/masuk", replace: true });
   }
 
   return (
@@ -202,8 +201,8 @@ export function ProfilPage() {
                 {data.pajak_in ? <Badge tone="info">PI</Badge> : null}
               </div>
               <div className={styles.tools}>
-                <Button variant="secondary" icon="sign-out" onClick={() => void tindakKeluar()}>
-                  Keluar
+                <Button variant="secondary" icon="sign-out" disabled={sedangKeluar} style={{ minHeight: 44 }} onClick={() => void tindakKeluar()}>
+                  {sedangKeluar ? "Mengakhiri sesi..." : "Keluar"}
                 </Button>
               </div>
             </Form>

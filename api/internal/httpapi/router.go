@@ -367,12 +367,11 @@ func NewRouter(d Deps) http.Handler {
 }
 
 // csrfExempt adalah endpoint yang memang belum punya sesi/CSRF cookie:
-// login, lupa/atur ulang kata sandi, serta pendaftaran akun cabang. Semuanya
+// lupa/atur ulang kata sandi serta pendaftaran akun cabang. Semuanya
 // dipanggil dari halaman publik, dan permintaannya tidak mengubah data apa pun
 // atas nama sesi yang ada.
 func csrfExempt() map[string]bool {
 	return map[string]bool{
-		"/api/v1/auth/login":                 true,
 		"/api/v1/auth/password/forgot":       true,
 		"/api/v1/auth/password/reset":        true,
 		"/api/v1/auth/registration/validate": true,

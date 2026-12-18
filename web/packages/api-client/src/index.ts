@@ -103,6 +103,29 @@ export class ApiClient {
     this.cookieReader = config.cookieReader ?? bacaCookie;
   }
 
+  login<T>(email: string, password: string): Promise<T> {
+    return this.authPost<T>("/auth/login", { email, password });
+  }
+
+  logout(): Promise<void> {
+    return this.authPost<void>("/auth/logout");
+  }
+
+  private async authPost<T>(path: string, body?: unknown): Promise<T> {
+    if (!this.cookieReader(CSRF_COOKIE)) {
+      await this.get("/meta");
+    }
+    try {
+      return await this.post<T>(path, body);
+    } catch (err) {
+      if (!(err instanceof ApiClientError) || err.status !== 403 || err.code !== "CSRF_INVALID") {
+        throw err;
+      }
+      await this.get("/meta");
+      return this.post<T>(path, body);
+    }
+  }
+
   /** get mengambil data dari endpoint yang tidak mengubah state. */
   get<T>(path: string, options: RequestOptions = {}): Promise<T> {
     return this.request<T>("GET", path, undefined, options);

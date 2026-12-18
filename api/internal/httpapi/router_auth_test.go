@@ -167,6 +167,11 @@ func newAuthServer(t *testing.T, tune func(*Deps)) *authServer {
 // cookie pada respons.
 func apiReq(t *testing.T, client *http.Client, method, url, body string, cookies []*http.Cookie, csrf string) (int, map[string]any, []*http.Cookie) {
 	t.Helper()
+	var bootstrap []*http.Cookie
+	if method == http.MethodPost && strings.HasSuffix(url, "/auth/login") && csrf == "" {
+		cookies, csrf = csrfLoginCookies(t, client, url, cookies)
+		bootstrap = cookies
+	}
 	req, err := http.NewRequest(method, url, strings.NewReader(body))
 	if err != nil {
 		t.Fatalf("buat request: %v", err)
@@ -190,7 +195,7 @@ func apiReq(t *testing.T, client *http.Client, method, url, body string, cookies
 	if resp.StatusCode != http.StatusNoContent {
 		_ = json.NewDecoder(resp.Body).Decode(&decoded)
 	}
-	return resp.StatusCode, decoded, resp.Cookies()
+	return resp.StatusCode, decoded, append(resp.Cookies(), bootstrap...)
 }
 
 func TestApiLupaPasswordSelaluSuksesDanNonEnumeratif(t *testing.T) {
@@ -369,6 +374,7 @@ func TestApiRateLimitLoginGagalPerAkuDanPerIP(t *testing.T) {
 		for k, v := range headers {
 			req.Header.Set(k, v)
 		}
+		attachRouterCSRF(t, as.router, req)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatalf("kirim login: %v", err)
@@ -393,6 +399,7 @@ func TestApiRateLimitLoginGagalPerAkuDanPerIP(t *testing.T) {
 		strings.NewReader(`{"email":"a@example.test","password":"rahasia123"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Forwarded-For", "203.0.113.99")
+	attachRouterCSRF(t, as.router, req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("kirim login: %v", err)
@@ -413,6 +420,7 @@ func TestApiRateLimitLoginPerIPLintasAkun(t *testing.T) {
 			strings.NewReader(`{"email":"`+email+`","password":"salahsekali"}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Forwarded-For", ip)
+		attachRouterCSRF(t, as.router, req)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatalf("kirim login: %v", err)
@@ -428,6 +436,7 @@ func TestApiRateLimitLoginPerIPLintasAkun(t *testing.T) {
 		strings.NewReader(`{"email":"b@example.test","password":"rahasia123"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Forwarded-For", ip)
+	attachRouterCSRF(t, as.router, req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("kirim login: %v", err)
@@ -482,6 +491,7 @@ func TestApiSesiTidakBocorAntarSubdomain(t *testing.T) {
 	req, _ := http.NewRequest(http.MethodPost, customerHost+"/api/v1/auth/login",
 		strings.NewReader(`{"email":"b@example.test","password":"rahasia123"}`))
 	req.Header.Set("Content-Type", "application/json")
+	attachRouterCSRF(t, as.router, req)
 	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatalf("login: %v", err)
@@ -521,6 +531,7 @@ func TestApiLoginDanSesiSesuaiPortal(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "https://"+tc.host+"/api/v1/auth/login", strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("X-Forwarded-Host", tc.forwardedHost)
+			attachRouterCSRF(t, as.router, req)
 			resp := httptest.NewRecorder()
 			as.router.ServeHTTP(resp, req)
 			if resp.Code != tc.status {

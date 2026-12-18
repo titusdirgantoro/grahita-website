@@ -46,6 +46,9 @@ func NewMemory() *Memory {
 func (m *Memory) PutAdmin(c Credentials) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if old, ok := m.admins[c.UserID]; ok && (old.PasswordHash != c.PasswordHash || NormalizeEmail(old.Email) != NormalizeEmail(c.Email)) {
+		m.revokeResetTokensLocked(KindAdmin, c.UserID)
+	}
 	if c.Kind == "" {
 		c.Kind = KindAdmin
 	}
@@ -61,6 +64,9 @@ func (m *Memory) PutAdmin(c Credentials) {
 func (m *Memory) PutBranch(c Credentials) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if old, ok := m.branches[c.UserID]; ok && (old.PasswordHash != c.PasswordHash || NormalizeEmail(old.Email) != NormalizeEmail(c.Email)) {
+		m.revokeResetTokensLocked(KindBranch, c.UserID)
+	}
 	if c.Kind == "" {
 		c.Kind = KindBranch
 	}
@@ -126,6 +132,9 @@ func (m *Memory) UpdatePassword(_ context.Context, kind Kind, id, passwordHash s
 		if !ok {
 			return ErrNoUser
 		}
+		if c.PasswordHash != passwordHash {
+			m.revokeResetTokensLocked(kind, id)
+		}
 		c.PasswordHash = passwordHash
 		m.admins[id] = c
 		return nil
@@ -133,6 +142,9 @@ func (m *Memory) UpdatePassword(_ context.Context, kind Kind, id, passwordHash s
 	c, ok := m.branches[id]
 	if !ok {
 		return ErrNoUser
+	}
+	if c.PasswordHash != passwordHash {
+		m.revokeResetTokensLocked(kind, id)
 	}
 	c.PasswordHash = passwordHash
 	m.branches[id] = c
@@ -164,6 +176,7 @@ func (m *Memory) ChangePassword(_ context.Context, kind Kind, id, sessionID, exp
 		return ErrSessionInvalid
 	}
 	creds.PasswordHash = passwordHash
+	m.revokeResetTokensLocked(kind, id)
 	if kind == KindAdmin {
 		m.admins[id] = creds
 	} else {
@@ -177,6 +190,14 @@ func (m *Memory) ChangePassword(_ context.Context, kind Kind, id, sessionID, exp
 	return nil
 }
 
+func (m *Memory) revokeResetTokensLocked(kind Kind, userID string) {
+	for _, r := range m.resets {
+		if r.token.Kind == kind && r.token.UserID == userID {
+			r.used = true
+		}
+	}
+}
+
 // ActivateAdmin menyimpan kata sandi DAN menandai admin sudah diaktivasi —
 // padanan memory dari password_hash + activated_at (kewajiban F1-04).
 func (m *Memory) ActivateAdmin(_ context.Context, id, passwordHash string) error {
@@ -185,6 +206,9 @@ func (m *Memory) ActivateAdmin(_ context.Context, id, passwordHash string) error
 	c, ok := m.admins[id]
 	if !ok {
 		return ErrNoUser
+	}
+	if c.PasswordHash != passwordHash {
+		m.revokeResetTokensLocked(KindAdmin, id)
 	}
 	c.PasswordHash = passwordHash
 	if c.IsActive {

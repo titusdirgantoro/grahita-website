@@ -18,6 +18,31 @@ function buatRouter(path: string) {
   });
 }
 
+it("memfokuskan galat logout tanpa meninggalkan profil, lalu bisa mencoba lagi", async () => {
+  fetchAdminProfil();
+  const fetchSebelumnya = globalThis.fetch;
+  let gagal = true;
+  vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    if (input.endsWith("/meta")) return json({ data: {} });
+    if (input.endsWith("/auth/logout")) {
+      if (gagal) throw new TypeError("jaringan fixture terputus");
+      return new Response(null, { status: 204 });
+    }
+    return fetchSebelumnya(input, init);
+  }));
+  const router = buatRouter("/profil");
+  render(<RouterProvider router={router} />);
+  await screen.findByLabelText("Nama");
+  fireEvent.click(screen.getAllByRole("button", { name: "Keluar" }).at(-1)!);
+  const notice = await screen.findByRole("alert");
+  expect(notice.textContent).toContain("Belum berhasil keluar");
+  await waitFor(() => expect(document.activeElement).toBe(notice));
+  expect(router.state.location.pathname).toBe("/profil");
+  gagal = false;
+  fireEvent.click(screen.getAllByRole("button", { name: "Keluar" }).at(-1)!);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/masuk"));
+});
+
 interface Panggilan {
   url: string;
   init?: RequestInit;

@@ -26,7 +26,9 @@ export interface Sesi {
   pengguna: Pengguna | null;
   peran: Role;
   masuk: (email: string, password: string) => Promise<void>;
-  keluar: () => Promise<void>;
+  keluar: () => Promise<boolean>;
+  galatKeluar: string | null;
+  sedangKeluar: boolean;
   /**
    * perbaruiPengguna menimpa sebagian data pengguna di sesi klien — dipakai
    * setelah PUT /auth/me (ganti nama tampilan sendiri) supaya shell langsung
@@ -52,6 +54,8 @@ export function SessionProvider({
 }) {
   const [status, setStatus] = useState<StatusSesi>(penggunaAwal !== undefined ? "masuk" : "memuat");
   const [pengguna, setPengguna] = useState<Pengguna | null>(penggunaAwal ?? null);
+  const [galatKeluar, setGalatKeluar] = useState<string | null>(null);
+  const [sedangKeluar, setSedangKeluar] = useState(false);
 
   useEffect(() => {
     if (penggunaAwal !== undefined) return;
@@ -74,15 +78,26 @@ export function SessionProvider({
   }, [penggunaAwal]);
 
   const masuk = useCallback(async (email: string, password: string) => {
-    const hasil = await api.post<{ user: Pengguna }>("/auth/login", { email, password });
+    const hasil = await api.login<{ user: Pengguna }>(email, password);
+    setGalatKeluar(null);
     setPengguna(hasil.user);
     setStatus("masuk");
   }, []);
 
   const keluar = useCallback(async () => {
-    await api.post("/auth/logout").catch(() => undefined);
-    setPengguna(null);
-    setStatus("belum");
+    setSedangKeluar(true);
+    setGalatKeluar(null);
+    try {
+      await api.logout();
+      setPengguna(null);
+      setStatus("belum");
+      return true;
+    } catch {
+      setGalatKeluar("Belum berhasil keluar. Coba lagi melalui tombol Keluar.");
+      return false;
+    } finally {
+      setSedangKeluar(false);
+    }
   }, []);
 
   const perbaruiPengguna = useCallback((patch: Partial<Pengguna>) => {
@@ -90,8 +105,8 @@ export function SessionProvider({
   }, []);
 
   const nilai = useMemo<Sesi>(
-    () => ({ status, pengguna, peran: peranDari(pengguna?.role), masuk, keluar, perbaruiPengguna }),
-    [status, pengguna, masuk, keluar, perbaruiPengguna],
+    () => ({ status, pengguna, peran: peranDari(pengguna?.role), masuk, keluar, galatKeluar, sedangKeluar, perbaruiPengguna }),
+    [status, pengguna, masuk, keluar, galatKeluar, sedangKeluar, perbaruiPengguna],
   );
 
   return <SesiContext.Provider value={nilai}>{children}</SesiContext.Provider>;

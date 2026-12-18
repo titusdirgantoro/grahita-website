@@ -18,6 +18,47 @@ function mockFetch(impl: FetchImpl) {
 }
 
 describe("ApiClient", () => {
+  it("mengambil CSRF sebelum login pertama", async () => {
+    let token: string | null = null;
+    const fetchImpl = mockFetch(async (url, init) => {
+      if (url.endsWith("/meta")) {
+        token = "csrf-baru";
+        return respon('{"data":{}}');
+      }
+      expect((init?.headers as Record<string, string>)[CSRF_HEADER]).toBe("csrf-baru");
+      return respon('{"data":{"user":{"id":"dummy"}}}');
+    });
+    const client = new ApiClient({ fetchImpl, cookieReader: () => token });
+    expect(await client.login("dummy@example.test", "Dummy1234")).toEqual({ user: { id: "dummy" } });
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(["/api/v1/meta", "/api/v1/auth/login"]);
+  });
+
+  it("memperbarui CSRF dan mengulang logout hanya sekali", async () => {
+    let token = "csrf-lama";
+    let attempts = 0;
+    const fetchImpl = mockFetch(async (url, init) => {
+      if (url.endsWith("/meta")) { token = "csrf-baru"; return respon('{"data":{}}'); }
+      attempts++;
+      if (attempts === 1) return respon('{"error":{"code":"CSRF_INVALID","message":"ulang"}}', 403);
+      expect((init?.headers as Record<string, string>)[CSRF_HEADER]).toBe("csrf-baru");
+      return respon(null, 204);
+    });
+    await new ApiClient({ fetchImpl, cookieReader: () => token }).logout();
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(["/api/v1/auth/logout", "/api/v1/meta", "/api/v1/auth/logout"]);
+    expect(attempts).toBe(2);
+  });
+
+  it("tidak mengulang tanpa batas atau menelan kegagalan logout", async () => {
+    const fetchImpl = mockFetch(async (url) => url.endsWith("/meta")
+      ? respon('{"data":{}}')
+      : respon('{"error":{"code":"CSRF_INVALID","message":"gagal"}}', 403));
+    await expect(new ApiClient({ fetchImpl, cookieReader: () => "ada" }).logout()).rejects.toMatchObject({ code: "CSRF_INVALID" });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    const offline = mockFetch(async () => { throw new TypeError("offline"); });
+    await expect(new ApiClient({ fetchImpl: offline, cookieReader: () => "ada" }).logout()).rejects.toThrow("offline");
+    expect(offline).toHaveBeenCalledOnce();
+  });
+
   it("membuka amplop { data } pada respons sukses", async () => {
     const fetchImpl = mockFetch(async () => respon(JSON.stringify({ data: { status: "ok" } })));
     const client = new ApiClient({ fetchImpl });

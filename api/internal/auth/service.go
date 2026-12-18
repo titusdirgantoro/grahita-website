@@ -219,7 +219,10 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	}
 	sess, err := s.sessions.ByTokenHash(ctx, HashToken(token))
 	if err != nil {
-		return nil
+		if errors.Is(err, ErrSessionInvalid) {
+			return nil
+		}
+		return err
 	}
 	return s.sessions.Revoke(ctx, sess.ID)
 }

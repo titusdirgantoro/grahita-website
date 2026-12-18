@@ -1,37 +1,102 @@
 # Grahita Portal — Sistem Pemesanan Cabang
 
-Modular monolith Go + dua SPA React untuk sistem pemesanan cabang Grahita Indonesia.
-Dokumen perencanaan: `docs/PRD.md`, `docs/SystemDesign.md`, `docs/Architecture.md`, `docs/Database.md`.
+Grahita menghubungkan hasil pemeriksaan, pemesanan cabang, pembayaran,
+pengiriman dokumen resmi, dan pelaporan. Dua portal React memakai satu API Go
+dan PostgreSQL. Worker River menjalankan pekerjaan latar belakang seperti
+pembuatan dokumen, pengiriman email, ekspor Excel, dan notifikasi perangkat.
 
-> **Status (F1-03):** sistem desain shared (`web/packages/ui`) dan shell responsif
-> dua portal selesai diport dari prototype — token, komponen (tombol, form,
-> tabel, chip/badge, modal, notice, segmented, switch, avatar, state kosong,
-> skeleton, toast, accordion), serta `CustomerShell` (sidebar + bottom-nav) dan
-> `AdminShell` (sidebar ciut + drawer) dengan menu yang siap diguard per peran.
-> Font Plus Jakarta Sans dan ikon Phosphor di-self-host (tanpa CDN produksi).
-> Bukti kesesuaian visual dengan prototype ada di `docs/design/f1-03/`.
->
-> **Status (F1-01):** fondasi aplikasi berdiri — modular monolith dengan aturan
-> lapisan `http → service → repo`, dua SPA yang benar-benar build, API `/api/v1`
-> dengan sesi cookie host-only + otorisasi berbasis role, worker River, skema
-> awal + migrasi goose naik/turun, kontrak OpenAPI, dan CI. Endpoint bisnis
-> (pesanan, verifikasi, dokumen) menyusul pada kartu berikutnya.
->
-> Prototype desain asli disimpan di `docs/prototype/customer_v2.html` dan
-> `docs/prototype/admin_v2.html` sebagai acuan visual (kartu F1-03).
+Rujukan proyek mencakup [PRD](docs/PRD.md), [desain sistem](docs/SystemDesign.md),
+[arsitektur](docs/Architecture.md), [model data](docs/Database.md), dan
+[kontrak OpenAPI](openapi/openapi.yaml).
 
 ---
 
-## Domain (keputusan user — tidak boleh diubah tanpa persetujuan)
+## Portal produksi
 
-| Portal | Host | Isi |
-|---|---|---|
-| Customer Portal | `grahita-branch.tiusclaw.com` | SPA cabang + API `/api/v1` same-origin |
-| Admin Portal | `grahita-admin.tiusclaw.com` | SPA admin + API `/api/v1` same-origin |
+- [Portal Cabang](https://grahita-branch.tiusapp.com/) untuk hasil, pesanan,
+  pembayaran, invoice, dan laporan cabang sendiri.
+- [Portal Admin](https://grahita-admin.tiusapp.com/) untuk operasional Pusat,
+  pembayaran, master, dan laporan lintas cabang sesuai hak akses.
 
-Rute admin berada di **root host admin** (bukan `/admin` seperti dokumen lama).
-Endpoint API tetap `/api/v1/admin`. Karena API selalu same-origin di host
-masing-masing, browser tidak pernah melakukan request lintas-origin.
+Host lama `grahita-branch.tiusclaw.com` dan `grahita-admin.tiusclaw.com`
+mengalihkan ke host produksi masing-masing. Halaman Admin memakai rute di
+root, misalnya `/hasil`. Endpoint administrasi memakai `/api/v1/admin`. Kedua
+portal memanggil API pada origin masing-masing.
+
+## Alur dari impor hingga pelaporan
+
+### Upload Hasil dan draft pesanan
+
+1. Superadmin menyiapkan **Kode Cabang** di master **Cabang**, lalu memasangkan
+   **Kode Produk** dengan **Kategori Produk** di katalog. Kode produk unik
+   dalam satu kategori. Kode yang sama dapat dipakai di kategori lain.
+   Tetapkan tarif cabang untuk produk yang akan dipesan.
+2. Dari **Upload Hasil** (`/hasil`), unggah satu file `.xlsx` berisi satu sheet,
+   maksimal 10 MiB. Isi sel A1 dengan `Klasikal` atau `Individual`. Baris kedua
+   wajib memuat header `NAMA`, `INSTANSI`, `KODE HASIL`, dan `KODE CABANG`.
+   Kolom `NO` opsional. Isi `INSTANSI` wajib untuk Klasikal dan boleh kosong
+   untuk Individual. `KODE HASIL` merujuk ke kode produk dalam kategori di A1.
+   Untuk workbook dengan tab `KLASIKAL` dan `IDV`, pisahkan per tab dan ubah
+   A1 dari `INDIVIDU` menjadi `Individual` di file hasil pemisahan tab `IDV`.
+3. Sistem mengelompokkan Klasikal per cabang, produk, dan instansi. Individual
+   dikelompokkan per cabang, produk, dan nama. Setiap baris sumber dihitung
+   sebagai 1 pcs. Impor memerlukan kode cabang dan produk yang aktif. File
+   yang sama ditolak jika diunggah ulang.
+4. Di **Pesanan**, cabang memilih kelompok hasil miliknya yang siap dipesan.
+   Produk, nama atau instansi, dan jumlah berasal dari impor. Harga berasal
+   dari tarif cabang yang disimpan di server. Kelompok yang sudah dipakai
+   menampilkan status pesanan terkait dan terlindung dari pemakaian ganda.
+5. Tenggat bawaan adalah satu bulan kalender sejak impor berhasil. Superadmin
+   dapat menentukan jumlah hari saat unggah. Worker mengantre email pengingat
+   H-3, H-1, dan hari H ke alamat cabang aktif yang masih memiliki hasil belum
+   dipesan. Hasil yang lewat tenggat ikut masuk saat cabang membuat draft baru
+   yang kompatibel.
+
+### Pembayaran, dokumen, dan hasil resmi
+
+1. Cabang mengirim draft dengan metode yang tersedia untuk cabangnya. Transfer
+   memakai rekening efektif dan bukti. Deposit memakai saldo cabang dan
+   memerlukan bukti transfer bila ada selisih. Tempo dapat memakai Deposit
+   sebagai pembayaran awal dan tunduk pada plafon serta aturan penahanan
+   cabang. Pengajuan top-up menambah saldo Deposit setelah disetujui
+   Superadmin.
+2. Superadmin memverifikasi pesanan Transfer atau Deposit. Untuk Tempo,
+   Superadmin menyetujui pesanan agar Invoice dan Surat Jalan terbit. Tempo
+   berstatus `approved_unpaid` selama masih ada piutang, lalu `done` setelah
+   lunas. Portal Cabang menampilkan tagihan, pelunasan, dan Surat Tagihan
+   Tempo PDF.
+3. Pada pesanan Selesai, Manager atau Superadmin membuka **PDF hasil resmi**
+   dari **Upload Hasil**. Setiap kelompok menerima 1–6 PDF, maksimal 100 MiB
+   per file. **Kirim Hasil** mengantre email. Jika total PDF paling banyak
+   17 MiB, email menyertakan lampiran. Untuk total yang lebih besar, email
+   memakai tautan ke portal. Cabang masuk ke portal untuk membuka PDF dengan
+   hak akses cabangnya. Status dan aksi kirim ulang untuk email gagal tersedia
+   pada kelompok hasil.
+
+### Reporting dan notifikasi perangkat
+
+- **Beranda Cabang** menampilkan saldo Deposit. **Dashboard Admin** khusus
+  Superadmin menampilkan produk terlaris berdasarkan pcs pada periode
+  terpilih, dengan menghitung pesanan Selesai dan pesanan Tempo yang sudah
+  disetujui.
+- **Reporting** tersedia bagi cabang untuk datanya sendiri, serta bagi
+  Manager dan Superadmin untuk cakupan lintas cabang. Filter kategori berlaku
+  pada item pesanan. Neraca memakai cakupan cabang dan rentang tanggal untuk
+  menghitung saldo awal, mutasi, dan saldo akhir Deposit dan Piutang Tempo.
+  Ekspor Excel diproses worker dan memuat kedua lembar saldo tersebut.
+- **Riwayat Transfer**, termasuk koreksi dan ekspor buktinya, khusus
+  Superadmin. Ekspor piutang dari menu **Tagihan cabang** juga khusus
+  Superadmin. Manager tetap bisa melihat tagihan dan memakai ekspor
+  **Reporting**.
+- **Web Push** tersedia dari **Profil** setelah portal dipasang sebagai
+  aplikasi, pengguna masuk, dan izin notifikasi diberikan. Cabang menerima
+  pembaruan hasil siap dipesan dan verifikasi pesanan, top-up, atau pelunasan
+  Tempo. Admin menerima pembaruan pesanan masuk, impor hasil berhasil, dan
+  email hasil resmi terkirim.
+- API dan worker memakai konfigurasi `PUSH_VAPID_PUBLIC_KEY`,
+  `PUSH_VAPID_PRIVATE_KEY`, dan `PUSH_VAPID_CONTACT` dari environment.
+  Kedua portal menyajikan `manifest.webmanifest` dan mendaftarkan
+  `/push-worker.js?v=1`. Kunci privat disimpan pada konfigurasi server.
 
 ---
 
@@ -71,27 +136,173 @@ sengaja **tidak** melewati pemilih sehingga versinya tidak divalidasi; bila
 menunjuk biner lain yang selalu exit 0 (mis. `/usr/bin/true`), hasilnya memang
 exit 0 tanpa menjalankan tes/lint.
 
-## Menjalankan (lokal)
+## Instalasi di Ubuntu 24.04 LTS
+
+Langkah ini membuat instalasi lokal baru dengan database kosong, penyimpanan
+RustFS, dan email uji di Mailpit. Docker membangun API dan kedua portal, jadi
+Go dan Node.js di host hanya diperlukan jika menjalankan perkakas pengembangan
+di luar container. Untuk domain publik, lihat [Produksi](#produksi).
+
+### 1. Pasang Docker dan Compose
+
+Pasang perkakas dasar dengan akun yang memiliki akses `sudo`.
 
 ```bash
-cp .env.example .env
-make up                                  # build + jalankan stack
-make seed SEED_PASSWORD=rahasia123       # data contoh + akun uji
-make smoke                               # pastikan semua service hidup
+sudo apt update
+sudo apt install -y ca-certificates curl git make
 ```
 
-| Layanan | Alamat |
-|---|---|
-| Customer Portal | http://localhost:8080 |
-| Admin Portal | http://localhost:8081 |
-| API (langsung) | http://localhost:8088/healthz |
-| Mailpit | http://localhost:8025 |
-| MinIO console (`grahita` / `grahita123`) | http://localhost:9001 |
-| PostgreSQL | `localhost:5433` |
+Jika Docker belum terpasang, tambahkan repositori Docker untuk Ubuntu 24.04
+(`noble`) lalu pasang Engine dan plugin Compose. Jika Docker sudah berjalan,
+lanjutkan langsung ke pemeriksaan versi di bawah. Panduan ini memakai Docker
+Compose v2.24.4 atau lebih baru untuk mendukung `!override`.
+[Panduan Docker untuk Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Aturan penggabungan Compose](https://docs.docker.com/reference/compose-file/merge/)
 
-Data contoh: 7 produk, 4 cabang, matriks harga, 2 rekening, dan (bila
-`SEED_PASSWORD` diisi) akun uji `rina@grahitaindonesia.com` (Superadmin),
-`budi@grahitaindonesia.com` (Manager), dan satu akun per cabang.
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: noble
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+```
+
+```bash
+sudo docker compose version
+sudo docker run --rm hello-world
+```
+
+### 2. Ambil repo dan atur lingkungan lokal
+
+Gunakan akun GitHub yang punya akses ke repo. Branch berikut memuat alur
+Upload Hasil yang dijelaskan di README ini.
+
+```bash
+git clone --branch feat/hasil-pesanan-grahita https://github.com/titusdirgantoro/grahita-website.git
+cd grahita-website
+install -m 600 .env.example .env
+sed -i \
+  -e 's|^CUSTOMER_HOST=.*|CUSTOMER_HOST=localhost:8080|' \
+  -e 's|^ADMIN_HOST=.*|ADMIN_HOST=localhost:8081|' \
+  -e 's|^PUBLIC_SCHEME=.*|PUBLIC_SCHEME=http|' \
+  -e 's|^S3_ENDPOINT=.*|S3_ENDPOINT=http://grahita-storage.test:9000|' \
+  .env
+```
+
+Tambahkan `127.0.0.1 grahita-storage.test` ke `/etc/hosts` pada Ubuntu yang
+menjalankan browser. Nama ini dipakai oleh API dan browser agar tautan unduh
+S3 yang ditandatangani tetap memakai host yang sama.
+
+Di direktori repo, buat `docker-compose.override.yml` dengan isi berikut.
+Override membatasi port ke loopback, memasang volume PostgreSQL 18 di
+`/var/lib/postgresql`, dan memakai RustFS sebagai penyimpanan S3.
+AWS CLI menyiapkan bucket yang namanya diambil dari `.env`.
+[Volume image PostgreSQL](https://github.com/docker-library/docs/blob/master/postgres/README.md#pgdata) · [RustFS di Docker](https://docs.rustfs.com/en/installation/container/docker)
+
+```yaml
+name: grahita-lokal
+
+services:
+  postgres:
+    ports: !override ["127.0.0.1:${POSTGRES_PORT:-5433}:5432"]
+    volumes: !override ["pgdata:/var/lib/postgresql"]
+  minio:
+    image: rustfs/rustfs@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+    command: ["rustfs"]
+    ports: !override ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    environment: !override
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-grahita}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-grahita123}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+    networks:
+      default:
+        aliases: [grahita-storage.test]
+  minio-init:
+    image: amazon/aws-cli:2.37.12
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-grahita}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-grahita123}
+      AWS_DEFAULT_REGION: us-east-1
+      S3_BUCKET: ${S3_BUCKET:-grahita}
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "$$S3_BUCKET" ||
+          aws --endpoint-url http://minio:9000 s3api create-bucket --bucket "$$S3_BUCKET"
+  mailpit:
+    ports: !override ["127.0.0.1:8025:8025"]
+  api:
+    ports: !override ["127.0.0.1:8088:8080"]
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+  worker:
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+  web:
+    ports: !override ["127.0.0.1:8080:80", "127.0.0.1:8081:81"]
+```
+
+### 3. Jalankan instalasi pertama dan buat data uji
+
+```bash
+sudo docker compose config --quiet
+sudo docker compose up -d --build --wait --wait-timeout 180
+sudo docker compose ps -a
+make smoke
+```
+
+Service `migrate` dan `minio-init` selesai dengan kode `0` setelah skema
+dan bucket dibuat. Jika pemeriksaan gagal, lihat
+`sudo docker compose logs --tail=80 migrate minio-init api worker`.
+Gunakan `sudo docker restart grahita-lokal-api-1` jika hanya perlu
+me-restart container API yang sudah berjalan.
+
+Untuk membuat akun uji, masukkan kata sandi minimal 8 karakter yang memuat
+huruf dan angka. Gunakan hanya pada database lokal.
+
+```bash
+read -rsp 'Kata sandi akun uji: ' SEED_PASSWORD
+printf '\n'
+export SEED_PASSWORD
+sudo --preserve-env=SEED_PASSWORD docker compose run --rm -e SEED_PASSWORD seed
+unset SEED_PASSWORD
+```
+
+- Portal Cabang di <http://localhost:8080>. Masuk memakai
+  `bandung@grahitaindonesia.com` setelah seed.
+- Portal Admin di <http://localhost:8081>. Akun uji Superadmin adalah
+  `rina@grahitaindonesia.com` dan akun Manager adalah
+  `budi@grahitaindonesia.com`.
+- Mailpit di <http://localhost:8025>. Konsol RustFS di <http://localhost:9001>
+  memakai `S3_ACCESS_KEY` dan `S3_SECRET_KEY` dari `.env`.
+
+Seed juga menyiapkan produk, cabang, tarif, dan rekening contoh. Gunakan
+profil browser berbeda jika ingin masuk ke kedua portal bersamaan, karena
+cookie `localhost` berlaku di kedua port.
+
+Jika Ubuntu berjalan di VM, jalankan perintah berikut di komputer yang
+membuka browser. Ganti `user@alamat-vm` dengan akses SSH ke VM dan tambahkan
+entri `grahita-storage.test` ke file hosts di komputer tersebut.
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 -L 8081:127.0.0.1:8081 \
+  -L 8025:127.0.0.1:8025 -L 9000:127.0.0.1:9000 user@alamat-vm
+```
+
+### Uji browser lokal
 
 Untuk uji browser lokal tanpa mengetik kredensial ke tool browser, gunakan
 fixture sesi yang tetap menempuh login normal dengan password internal proses:
@@ -124,8 +335,8 @@ httpapi → service → repo → database
 
 - `internal/httpapi` adalah satu-satunya lapisan transport; ia **tidak boleh**
   mengimpor repository (`*/postgres`) maupun query sqlc.
-- `internal/<domain>` (auth, catalog, settings) berisi logika bisnis dan
-  **tidak boleh** mengimpor `net/http` atau `internal/httpapi`.
+- Pengujian arsitektur melarang dependensi pada HTTP dan repository di paket
+  domain yang dicakup, termasuk `auth`, `catalog`, `document`, dan `order`.
 - `internal/platform/*` adalah fondasi dan tidak bergantung pada domain.
 - Hanya `internal/*/postgres` dan `cmd/*` yang boleh mengimpor `internal/db/sqlc`.
 
@@ -149,8 +360,8 @@ membaca import graph kode sumber. Melanggarnya = CI merah.
 ├─ web/                         # monorepo SPA (npm workspaces)
 │  ├─ packages/api-client/      # klien /api/v1 (amplop data/error, CSRF)
 │  ├─ packages/ui/              # sistem desain: token, komponen, shell (F1-03)
-│  ├─ apps/customer/            # grahita-branch.tiusclaw.com
-│  └─ apps/admin/               # grahita-admin.tiusclaw.com
+│  ├─ apps/customer/            # grahita-branch.tiusapp.com
+│  └─ apps/admin/               # grahita-admin.tiusapp.com
 └─ api/
    ├─ Dockerfile
    ├─ sqlc.yaml
@@ -162,6 +373,8 @@ membaca import graph kode sumber. Melanggarnya = CI merah.
       ├─ auth catalog settings  # service + kontrak repository
       ├─ document fulfillment   # dokumen pesanan + pekerjaan setelah Done
       ├─ notification           # outbox email: template, retry, worker
+      ├─ results                # impor Excel, kelompok hasil, dan PDF resmi
+      ├─ report push            # pelaporan, ekspor Excel, dan notifikasi perangkat
       ├─ */postgres             # implementasi repository (sqlc)
       ├─ db/sqlc                # kode hasil generate
       ├─ platform/*             # config, database, httpx, apierr, clock, storage, mailer, pdf, pgtypes, jobs
@@ -176,9 +389,10 @@ membaca import graph kode sumber. Melanggarnya = CI merah.
 - Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code", "message", "fields"? } }`.
 - Sesi: cookie **host-only** `HttpOnly; SameSite=Lax` (`Secure` di luar lokal),
   tanpa atribut `Domain`, nilainya disimpan sebagai hash di PostgreSQL.
-- CSRF: double-submit — header `X-CSRF-Token` harus sama dengan cookie `grahita_csrf`
-  untuk semua request non-GET (login dikecualikan).
-- Otorisasi diperiksa di layer service berdasarkan role akun, bukan hostname.
+- Request yang mengubah data memakai header `X-CSRF-Token` dengan nilai
+  cookie `grahita_csrf`. Endpoint autentikasi dan registrasi publik yang
+  dikecualikan tercatat di router.
+- Otorisasi memakai role dan cakupan cabang dari sesi di API serta service.
 - Spesifikasi lengkap: `openapi/openapi.yaml` (`make openapi`).
 
 ## Perintah berguna
@@ -211,8 +425,9 @@ pengembang dan tidak pernah dipakai di produksi.
 
 ## Basis data
 
-Migrasi goose di `api/db/migrations` di-embed ke binary dan dijalankan dengan
-`make migrate` (atau `go run ./cmd/server --mode=migrate`):
+Migrasi Goose di `api/db/migrations` disertakan dalam binary. Pada lingkungan
+pengembangan gunakan `make migrate` atau `go run ./cmd/server --mode=migrate`
+dari direktori `api` untuk jalur Go langsung.
 
 | Versi | Isi |
 |---|---|
@@ -220,6 +435,9 @@ Migrasi goose di `api/db/migrations` di-embed ke binary dan dijalankan dengan
 | `0002_functions.sql` | `next_numbers()`, trigger `updated_at`, trigger total pesanan, seed pengaturan PRD §4.9 |
 | `0003_order_integrity.sql` | pengaman integritas: campur sertifikat/reguler, kewajiban packaging & serial saat submit, minimal satu superadmin aktif |
 | `0004_numbering.sql` | tanggal bisnis WIB (`wib_today()`), periode `invoice_periode()`/`serial_periode()`, format nomor |
+| `0035_order_results.sql` | kategori dan kode master, impor dan kelompok hasil, pengingat tenggat, serta berkas PDF |
+| `0036_result_email_kinds.sql` | jenis email hasil resmi dan pengingat hasil |
+| `0037_portal_push.sql` | langganan dan antrean Web Push |
 
 Aturan penting:
 
@@ -228,9 +446,9 @@ Aturan penting:
   transaksi submit. Karena memakai tabel (bukan `SEQUENCE`), rollback tidak
   membocorkan nomor dan reset periode (bulan untuk invoice, hari untuk serial)
   berjalan alami.
-- **Draft tidak pernah dihalangi.** Invariant (minimal satu baris produk,
-  kewajiban baris packaging pada pesanan sertifikat, serial wajib ada, total
-  konsisten) hanya diperiksa saat status berpindah `draft → submitted`.
+- **Integritas saat submit.** Saat status berpindah `draft → submitted`,
+  basis data memeriksa baris produk, packaging untuk produk sertifikat,
+  serial, dan konsistensi total.
 - **Revisi admin tetap sah.** Penguncian pesanan `Submitted`/`Done` untuk cabang
   ditegakkan di layer service (aktor), bukan trigger, sehingga revisi invoice
   admin (AP-REV-01) tidak terhalang.
@@ -265,13 +483,16 @@ Endpoint (semua di bawah `/api/v1`):
 - **Boleh login** ditentukan SQL (`boleh_login`): akun aktif DAN cabangnya aktif,
   atau admin yang `is_active` + sudah punya `password_hash` + `activated_at`.
   Cabang nonaktif kehilangan sesinya pada permintaan berikutnya.
-- **CSRF** dikecualikan hanya untuk `login`, `password/forgot`, dan
-  `password/reset`; sisanya wajib `X-CSRF-Token` (double-submit cookie
-  `grahita_csrf`).
-- **Otorisasi di service**: `Actor.RequireBranch`/`OwnsBranch` membaca
-  `branch_id` dari sesi, dan matriks kapabilitas (`Auth.Can`) menegakkan
-  Manager vs Superadmin (bank/reporting/pengaturan/user admin hanya Superadmin)
-  — bukan sekadar menyembunyikan menu.
+- Login, lupa atau atur ulang kata sandi, serta validasi dan registrasi akun
+  cabang merupakan endpoint publik yang dikecualikan dari CSRF.
+- `Actor.RequireBranch` dan `OwnsBranch` memakai `branch_id` dari sesi.
+  `Actor.Can` menentukan kapabilitas admin. Manager menangani riwayat
+  pemesanan, PDF hasil, Reporting, dan akun cabang. Revisi invoice oleh
+  Manager mengikuti `manager_boleh_revisi` dan batas perubahan yang ditetapkan
+  service. Superadmin mengelola rekening, pengaturan, master cabang, kategori,
+  harga, dan akun admin. Impor hasil, verifikasi pesanan, persetujuan Tempo,
+  keputusan pelunasan Tempo, dan kredit top-up memerlukan Superadmin.
+  Manager dapat meninjau atau menolak top-up sesuai kapabilitasnya.
 - Tautan email reset: `${portal}/lupa?token=...`; rutenya dapat diganti lewat
   `PASSWORD_RESET_PATH`. **Kedua portal punya rute `/lupa`**: portal cabang
   (`grahita-branch…`) dan portal admin (`grahita-admin…`) melayani form minta
@@ -306,10 +527,10 @@ Detail keputusan dan bukti: `docs/design/f1-04/HASIL.md`.
   ter-bundel; `index.html` tidak memuat URL eksternal (diuji di CI). **Logo
   GRAHITA INDONESIA juga self-host** (`src/assets/logo-grahita-*.png`, turunan
   langsung dari aset resmi) dan dipakai lewat komponen `Logo`.
-- **Guard menu per peran**: item `superadminOnly` (Rekening bank, Reporting,
-  Pengaturan) disaring `AdminShell`, halamannya menolak lewat `PenjagaSuperadmin`,
-  dan API tetap otoritas akhir. Manager melihat metrik jumlah, Superadmin melihat
-  rupiah.
+- Menu bertanda `superadminOnly` mencakup Dashboard, Cabang, Rekening bank,
+  Riwayat Transfer, Pengaturan, dan Audit log. Manager juga dapat membuka
+  Upload Hasil, Kategori Produk, dan Reporting dengan hak sesuai perannya.
+  API memeriksa kapabilitas saat tindakan dijalankan.
 - **Router**: TanStack Router dengan `beforeLoad`-style guard di layout shell
   (redirect ke `/masuk` bila belum ada sesi). Shell sendiri lepas dari router —
   aplikasi memasok komponen `Link`, sehingga shell mudah diuji.
@@ -317,9 +538,8 @@ Detail keputusan dan bukti: `docs/design/f1-04/HASIL.md`.
   memakai akun contoh tanpa memanggil API — dipakai perbandingan visual
   (`docs/design/f1-03/HASIL.md`).
 
-Perintah terkait: `npm run typecheck`, `npm run test`, `npm run build` di `web/`
-(103 tes: api-client 7, ui 56, admin 29, customer 11; termasuk suite profil &
-kata sandi F1-10).
+Jalankan `npm run typecheck`, `npm run test`, dan `npm run build` dari
+direktori `web/` untuk memeriksa kedua portal dan paket bersama.
 
 ## Profil & ganti kata sandi (F1-10)
 
@@ -341,13 +561,14 @@ kata sandi F1-10).
 
 ## Email transaksional: outbox, retry & kirim ulang (F1-16)
 
-Email tidak pernah dikirim dari handler HTTP. Service menulis baris ke
-`email_outbox` (di dalam transaksi bisnisnya lewat `EnqueueTx`), worker
-(`--mode=worker`, job periodik `email_outbox_pindai`) memindai, mengirim, lalu
-memperbarui status (`queued` → `sending` → `sent`/`failed`).
+Email transaksi seperti Invoice, Surat Jalan, Surat Tagihan Tempo, dan PDF
+hasil masuk ke `email_outbox`. Worker (`--mode=worker`, job
+`email_outbox_pindai`) mengirimnya dan memperbarui status dari `queued` ke
+`sending`, lalu `sent` atau `failed`.
 
-- **Jenis**: `reset_password`, `undangan_admin`, `invoice_cabang`,
-  `invoice_admin`, `surat_jalan_admin`, `reminder_cnc` (Database.md §3).
+- Jenis outbox mencakup `reset_password`, `undangan_admin`, `invoice_cabang`,
+  `invoice_admin`, `surat_jalan_admin`, `tempo_statement`, `tempo_reminder`,
+  `hasil_resmi`, dan `hasil_reminder`. `reminder_cnc` adalah jenis lama.
 - **Retry**: 1m, 5m, 30m, 2j, 6j — maksimum 5 percobaan **ulang** (jadi 6 kali
   kirim), setelah itu `failed` dengan `last_error` (PRD EM-01). Baris `sent`
   tidak pernah dikirim ulang worker.
@@ -363,9 +584,10 @@ memperbarui status (`queued` → `sending` → `sent`/`failed`).
   `JobTimeout` River 2 menit), baris yang **belum** sempat dicoba dilepas
   kembali ke `queued` dengan `attempts` seperti sebelum klaim, sehingga jatah
   retry tidak habis oleh email yang tidak pernah dikirim.
-- **Penerima**: email Pusat hanya ke admin **aktif & sudah diaktivasi** yang
-  ber-flag `notif_invoice`/`notif_surat_jalan`; admin undangan/nonaktif tidak
-  pernah menerima. Email cabang memakai `branches.email`.
+- Superadmin memilih penerima admin untuk **Hasil**, **Invoice**,
+  **Surat Jalan**, dan **Surat Tagihan Tempo** secara terpisah di
+  **Pengaturan → Penerima email**. Pengiriman ke admin menggunakan akun aktif
+  yang sudah diaktivasi. Email cabang memakai `branches.email`.
 - **Lampiran**: email dokumen menunggu baris `documents` pada versi pesanan
   yang diminta (`409 DOCUMENT_NOT_READY` bila belum) dan melampirkan berkas
   dari object storage (invoice PDF; surat jalan PDF + XLSX).
@@ -392,29 +614,31 @@ memperbarui status (`queued` → `sending` → `sent`/`failed`).
 
 ## Dokumen pesanan: Invoice PDF & Surat Jalan XLSX/PDF (F1-17)
 
-Saat pesanan selesai (Done), sistem membuat **tiga dokumen** dan menyimpannya di
-object storage dengan kunci `documents/{order_id}/{jenis}-{versi}.{ext}` serta
-satu baris `documents` per `(order_id, jenis, versi)`:
+Invoice PDF dan Surat Jalan XLSX/PDF dapat terbit saat pesanan berstatus
+`done` atau Tempo sudah disetujui dan berstatus `approved_unpaid`. Worker
+menyimpan berkas di object storage dan mencatat versi dokumen per pesanan.
 
 | Jenis | Cara | Isi |
 |---|---|---|
-| `invoice_pdf` | template HTML A4 → Gotenberg | identitas PT, nomor + versi revisi, tanggal, data cabang, order line + serial, biaya packaging, total, rekening AKTIF, penanda `LUNAS` / `CASH & CARRY — jatuh tempo …` |
+| `invoice_pdf` | template HTML A4 → Gotenberg | identitas PT, nomor dan versi revisi, tanggal, data cabang, order line dan serial, biaya packaging, total, rekening, status pembayaran, dan jatuh tempo khusus Tempo |
 | `surat_jalan_xlsx` | `excelize` | header tetap `No \| Nama Barang \| Satuan \| Qty \| Serial Number`, **satu baris per order line**, A4 tegak, header diulang saat cetak |
 | `surat_jalan_pdf` | template HTML (data sama) → Gotenberg | kolom & baris sama dengan XLSX-nya |
 
-- **Hanya untuk pesanan Done** (PRD §6.1); status lain dijawab
-  `409 ORDER_NOT_DONE`.
+- Nomor Surat Jalan PDF dan XLSX sama untuk satu pesanan. Nomor
+  `YYYY-MM-XXX` dan nama penerima disimpan saat nomor pertama diterbitkan
+  dan dipakai kembali saat render ulang atau revisi.
 - **Idempoten**: kunci memuat versi dan `documents` unik per
   `(order_id, jenis, versi)`, sehingga render ulang tidak menggandakan dokumen
   dan **tidak menimpa berkas versi yang sudah ada**. Revisi invoice (versi +1,
   F2-25) menghasilkan berkas baru; berkas lama tetap utuh (PRD §9 no.8).
-- **Satu permintaan = satu unit kerja**: seluruh isi dirender lebih dulu, lalu
-  ditulis ke storage, lalu seluruh barisnya disimpan dalam satu transaksi —
-  gagal di tengah jalan tidak meninggalkan berkas yatim/dokumen separuh jadi.
+- **Penyimpanan dokumen.** Seluruh isi dirender dan ditulis ke object storage
+  sebelum metadata disimpan dalam satu transaksi. Objek yang sudah tertulis
+  saat terjadi kegagalan bisa tertinggal. Worker mencatatnya untuk rekonsiliasi.
 - **Akses selalu lewat presigned URL berumur pendek** (300 detik); kunci storage
   tidak pernah dikirim ke klien. Akun cabang hanya boleh melihat/mengunduh
-  **invoice** pesanan cabang sesinya; surat jalan adalah dokumen Pusat (dikirim
-  ke admin ber-flag `surat_jalan`), jadi dijawab `404` untuk cabang.
+  **invoice** pesanan cabang sesinya. Surat Jalan dikirim ke penerima admin
+  yang dipilih di Pengaturan. Permintaan unduh Surat Jalan oleh cabang
+  dijawab `404`.
 - **Endpoint**:
 
 | Method | Path | Peran | Catatan |
@@ -430,29 +654,23 @@ satu baris `documents` per `(order_id, jenis, versi)`:
 - **Paket**: `internal/document` (service + generator + repository in-memory),
   `internal/document/postgres`, query `db/queries/document.sql`.
 - **Uji**: `internal/document` (unit: idempotensi, versi, otorisasi, isi HTML &
-  XLSX, kegagalan tanpa sisa), `internal/httpapi` (integrasi PG + uji PDF nyata
+  XLSX, dan kegagalan tulis), `internal/httpapi` (integrasi PG + uji PDF nyata
   lewat Chromium lokal sebagai tiruan protokol Gotenberg — dilewati bila
   `google-chrome` tidak ada), dan `web/apps/admin` (tombol Unduh/Buat dokumen).
-- **Catatan bisnis terbuka**: PRD §8 no.7 (format Surat Jalan resmi) dan no.9
-  (tanda tangan/stempel digital) belum diputuskan → dokumen memakai template
-  awal tanpa tanda tangan/stempel.
 
-## Verifikasi pembayaran manual & transisi Done (F1-18)
+## Verifikasi pembayaran manual
 
-Satu jalur transisi untuk semua cara verifikasi: `payment.VerificationService.MarkVerified`
-(dipakai endpoint admin sekarang sebagai `metode = manual`; kelak OCR/AI dan
-Virtual Account memakai method yang sama). Efek sampingnya selalu identik.
+Superadmin memakai `POST /api/v1/admin/orders/{id}/verify` untuk
+memverifikasi pesanan Transfer atau Deposit. Endpoint memerlukan
+`admin.verify`. Lihat [kontrak API](openapi/openapi.yaml) untuk payload
+verifikasi, rekening tujuan per bukti, dan rincian saldo Deposit.
 
-- **Endpoint**: `POST /api/v1/admin/orders/{id}/verify` — Manager & Superadmin
-  (kapabilitas `admin.verify`). Body:
-  `{"hasil":"cocok"|"perlu_review","total_terbaca":<rupiah>,"alasan":<...>,"catatan":<...>}`.
-  `metode` **tidak** diterima dari klien: endpoint ini adalah verifikasi manual.
-- **`cocok` (setujui)** → `status = done`, `done_at` terisi,
-  `verif_status = cocok`.
-- **`perlu_review`** → pesanan **tetap `submitted`** (PRD §7.1: perlu review
-  adalah sub-status verifikasi) dengan `alasan_review` wajib dari
-  `kurang_bayar`, `lebih_bayar`, `tidak_terbaca`, `rekening_beda`, `lainnya`.
-  Admin boleh menimpanya nanti dengan persetujuan.
+- Keputusan `cocok` membuat pesanan berstatus `done` dan menjadwalkan
+  pekerjaan dokumen. Keputusan `perlu_review` mempertahankan status
+  `submitted` dan memerlukan alasan.
+- Bila OCR aktif, pembacaan bukti menjadi masukan untuk peninjauan. Keputusan
+  pembayaran tetap diambil oleh Superadmin. Untuk pesanan Tempo, gunakan
+  alur persetujuan Tempo dan ikuti status piutangnya.
 - **Satu transaksi**: `orders` (status/`verif_status`/`done_at`),
   `verification_logs` (`total_pesanan` dari baris terkunci, `total_terbaca`
   dari admin, `selisih` kolom generated), `order_events`, `audit_logs`, dan
@@ -465,9 +683,10 @@ Virtual Account memakai method yang sama). Efek sampingnya selalu identik.
   (`document.Ensure`) **lalu** mengantre email dokumen
   (`notification.EnqueueOrderEmailSekali`, idempoten per (pesanan, jenis)).
   Bila mesin PDF/storage belum siap, job gagal dan diulang — email tidak pernah
-  keluar tanpa lampiran. Penerima yang belum berflag dilewati (bukan gagal).
-- **C&C**: submit tanpa bukti tetap sah (BR-08) dan pesanan yang lewat jatuh
-  tempo **tidak** auto-Done — ia baru selesai setelah diverifikasi.
+  keluar tanpa lampiran.
+- **Cash & Carry** adalah istilah lama untuk pembayaran Deposit. Cabang dapat
+  mengirim pesanan tanpa bukti transfer apabila saldo Deposit mencukupi
+  seluruh tagihan. Pesanan selesai setelah diverifikasi.
 - **Paket**: `internal/payment` (`verify.go` + `payment/postgres/verify.go`),
   `internal/fulfillment`, `internal/platform/jobs`, `internal/worker`.
 - **Konfigurasi**: worker kini memakai object storage yang sama
@@ -475,14 +694,44 @@ Virtual Account memakai method yang sama). Efek sampingnya selalu identik.
 
 ## Produksi
 
+Pada produksi Grahita, Nginx di host menangani TLS. Host Cabang diteruskan ke
+`127.0.0.1:18180` dan host Admin ke `127.0.0.1:18181`. Kedua port menuju
+`grahita-prod-web-1`. Caddy di container melayani SPA dan meneruskan
+`/api/v1`, `/healthz`, dan `/readyz` ke API.
+
+- Checkout di host ada di `/srv/grahita`. Konfigurasi Caddy yang dipasang ke
+  container berasal dari `/srv/grahita/infra/caddy/Caddyfile.host`. Berkas
+  SPA dilayani dari `/srv/customer` dan `/srv/admin` di dalam image web.
+- API `grahita-prod-api-1` dan worker `grahita-prod-worker-1` memakai image
+  backend yang sama. PostgreSQL 18, penyimpanan S3-kompatibel, Gotenberg, dan
+  SMTP mendukung penyimpanan transaksi, PDF, dan email. API dan worker
+  mengakses penyimpanan melalui origin lokal untuk domain berkas produksi.
+- Snapshot rilis 16 Desember 2026 memakai `grahita-local/web:portal-0c2a0e4`
+  dan `grahita-local/api:portal-ec8897e`. Migrasi aktif adalah `37`. Sumber
+  rilis ada pada branch `feat/hasil-pesanan-grahita`.
+- Konfigurasi operator ada di `/srv/grahita-ops`, termasuk overlay web dan
+  API/worker. Rahasia disediakan lewat environment server. Simpan cadangan
+  sebelum menjalankan migrasi produksi dan ikuti prosedur rilis host. Untuk
+  restart layanan yang sudah ada, gunakan `docker restart <container>` pada
+  layanan yang dituju.
+- Nginx menetapkan `client_max_body_size 101m` untuk
+  `/api/v1/admin/results/{id}/files` agar satu PDF 100 MiB beserta metadata
+  unggah dapat diterima. Batas umum tetap `25m`.
+
+Pemeriksaan baca-saja melalui domain publik:
+
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+for host in grahita-branch.tiusapp.com grahita-admin.tiusapp.com; do
+  curl -fsS "https://$host/readyz"
+  curl -fsS "https://$host/api/v1/meta"
+  curl -fsSI "https://$host/push-worker.js?v=1"
+done
 ```
 
-Sebelum itu: arahkan DNS `grahita-branch.tiusclaw.com` dan
-`grahita-admin.tiusclaw.com` ke server, isi rahasia lewat environment
-(`POSTGRES_PASSWORD`, `SMTP_USER`, `SMTP_PASS`), dan siapkan backup harian
-sesuai `Architecture.md` §7. Caddy mengurus sertifikat TLS otomatis.
+`/readyz` melaporkan status database, migrasi, penyimpanan, Gotenberg, dan
+SMTP. Uji lengkap setelah login menggunakan akun uji pada [fixture browser
+lokal](docs/testing/browser-fixture-local.md) atau lingkungan pengujian
+yang disetujui.
 
 ## Operasional: observability, rilis & staging (F1-22)
 
@@ -493,16 +742,15 @@ Rincian tiap bagian ada di dokumennya masing-masing; ringkasannya:
 | Metrik, alarm, dasbor, log, runbook | `infra/observability/README.md` |
 | Overlay Prometheus/Alertmanager/Loki/Promtail/Grafana | `docker-compose.observability.yml` |
 | Aturan alarm (12 aturan) | `infra/observability/prometheus/rules/grahita-alerts.yml` |
-| Deploy SSH + rahasia yang dibutuhkan | `infra/deploy/README.md`, `infra/deploy/deploy.sh` |
+| Pipeline referensi staging dan produksi | [Panduan deployment](infra/deploy/README.md) dan `infra/deploy/deploy.sh` |
 | CI (lint/test/migrasi/build/scan rahasia+image) | `.github/workflows/ci.yml` |
 | Rilis: staging otomatis → produksi disetujui manual | `.github/workflows/release.yml` |
 | Uji asap alur kritis dua host | `scripts/smoke-staging.sh` |
 | Gerbang migrasi kompatibel mundur | `scripts/check-migration-kompatibel.sh` |
 
-Endpoint metrik (`api:8080/metrics` dan `worker:9091/metrics`) **tidak
-dipublikasikan**: Caddy hanya mem-proxy `/api/*` dan overlay produksi tidak
-memetakan port API ke host. Caddy juga memblokir `/metrics` di tepi (404)
-sebagai pertahanan berlapis.
+Endpoint metrik `api:8080/metrics` dan `worker:9091/metrics` dipakai untuk
+monitoring internal. Nginx memblokir jalur metrik pada host publik, dan API
+serta worker tidak menerbitkan port ke publik.
 
 ```bash
 make observability-up        # Prometheus + Alertmanager + Loki + Grafana

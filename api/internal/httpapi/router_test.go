@@ -281,6 +281,9 @@ func TestBrowserFixtureTidakTerdaftarDiProduction(t *testing.T) {
 
 func doJSON(t *testing.T, method, url, body string, cookies []*http.Cookie, csrf string) (*http.Response, map[string]any) {
 	t.Helper()
+	if method == http.MethodPost && strings.HasSuffix(url, "/auth/login") && csrf == "" {
+		cookies, csrf = csrfLoginCookies(t, http.DefaultClient, url, cookies)
+	}
 	var reader *strings.Reader
 	if body == "" {
 		reader = strings.NewReader("")
@@ -459,21 +462,54 @@ func TestLoginKredensialSalah(t *testing.T) {
 // login mengembalikan cookie sesi + token CSRF untuk request berikutnya.
 func login(t *testing.T, srv *httptest.Server, email string) ([]*http.Cookie, string) {
 	t.Helper()
+	cookies, csrf := csrfLoginCookies(t, http.DefaultClient, srv.URL+"/api/v1/auth/login", nil)
 	resp, body := doJSON(t, http.MethodPost, srv.URL+"/api/v1/auth/login",
-		`{"email":"`+email+`","password":"rahasia123"}`, nil, "")
+		`{"email":"`+email+`","password":"rahasia123"}`, cookies, csrf)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("login %s gagal: %d %v", email, resp.StatusCode, body)
-	}
-	var csrf string
-	for _, c := range resp.Cookies() {
-		if c.Name == httpx.CSRFCookieName {
-			csrf = c.Value
-		}
 	}
 	if csrf == "" {
 		t.Fatal("cookie CSRF tidak dipasang saat login")
 	}
-	return resp.Cookies(), csrf
+	return append(resp.Cookies(), cookies...), csrf
+}
+
+func csrfLoginCookies(t *testing.T, client *http.Client, loginURL string, previous []*http.Cookie) ([]*http.Cookie, string) {
+	t.Helper()
+	resp, err := client.Get(strings.TrimSuffix(loginURL, "/auth/login") + "/meta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	var cookies []*http.Cookie
+	var csrf string
+	for _, c := range resp.Cookies() {
+		if c.Name == httpx.CSRFCookieName {
+			cookies = append(cookies, c)
+			csrf = c.Value
+		}
+	}
+	if csrf == "" && client.Jar != nil {
+		u, err := http.NewRequest(http.MethodGet, loginURL, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range client.Jar.Cookies(u.URL) {
+			if c.Name == httpx.CSRFCookieName {
+				cookies = append(cookies, c)
+				csrf = c.Value
+			}
+		}
+	}
+	if csrf == "" {
+		t.Fatal("bootstrap tidak menerbitkan CSRF")
+	}
+	for _, c := range previous {
+		if c.Name != httpx.CSRFCookieName {
+			cookies = append(cookies, c)
+		}
+	}
+	return cookies, csrf
 }
 
 func TestLoginCookieSesiHostOnly(t *testing.T) {

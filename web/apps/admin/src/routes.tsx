@@ -10,7 +10,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 
-import { AdminShell, Button, RestorePush, SkeletonList, type ShellLinkProps } from "@grahita/ui";
+import { AdminShell, Button, Notice, RestorePush, SkeletonList, type ShellLinkProps } from "@grahita/ui";
 import { api } from "@grahita/api-client";
 
 import { SessionProvider, useSesi } from "./session";
@@ -66,7 +66,10 @@ function RouterLink({ to, className, active, children, title, "aria-label": aria
  * membuka pesanan yang masih menunggu penanganan.
  */
 function ShellLayout() {
-  const { status, pengguna, peran, keluar } = useSesi();
+  const { status, pengguna, peran, keluar, galatKeluar } = useSesi();
+  useEffect(() => {
+    if (galatKeluar) document.querySelector<HTMLElement>("[data-logout-error]")?.focus();
+  }, [galatKeluar]);
   useAdminTheme(status === "masuk" && !!pengguna);
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -130,6 +133,7 @@ function ShellLayout() {
       }
     >
       <RestorePush api={api} userId={pengguna.id} />
+      {galatKeluar ? <Notice tone="danger" data-logout-error tabIndex={-1}>{galatKeluar}</Notice> : null}
       <Outlet />
     </AdminShell>
   );

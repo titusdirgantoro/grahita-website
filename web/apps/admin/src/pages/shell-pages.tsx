@@ -79,7 +79,7 @@ export function PenjagaSuperadmin({ children }: { children: ReactNode }) {
  * (403).
  */
 export function ProfilAdminPage() {
-  const { pengguna, peran, perbaruiPengguna, keluar } = useSesi();
+  const { pengguna, peran, perbaruiPengguna, keluar, sedangKeluar } = useSesi();
   const navigate = useNavigate();
   const [nama, setNama] = useState<string | null>(null);
   const [galatNama, setGalatNama] = useState<string | null>(null);
@@ -115,8 +115,7 @@ export function ProfilAdminPage() {
   }
 
   async function tindakKeluar() {
-    await keluar();
-    await navigate({ to: "/masuk", replace: true });
+    if (await keluar()) await navigate({ to: "/masuk", replace: true });
   }
 
   return (
@@ -147,8 +146,8 @@ export function ProfilAdminPage() {
                 {sibuk ? "Menyimpan…" : "Simpan"}
               </Button>
               <Badge tone={peran === "superadmin" ? "rev" : "neutral"}>{labelPeran(peran)}</Badge>
-              <Button variant="ghost" icon="sign-out" onClick={() => void tindakKeluar()}>
-                Keluar
+              <Button variant="ghost" icon="sign-out" disabled={sedangKeluar} style={{ minHeight: 44 }} onClick={() => void tindakKeluar()}>
+                {sedangKeluar ? "Mengakhiri sesi..." : "Keluar"}
               </Button>
             </div>
           </Form>
